@@ -190,9 +190,9 @@ xcodebuild -project macos/Hako/Hako.xcodeproj -scheme Hako -configuration Debug 
 
 `xcuserdata/` исключён в `.gitignore`.
 
-CI: `.github/workflows/tests.yml` запускает тесты macOS, Windows и релизных скриптов, а также гейт версий на pull request в `main`.
+CI: `.github/workflows/tests.yml` запускает тесты macOS, Windows и релизных скриптов, а также гейт версий на pull request в `master`.
 На PR отдельный гейт вызывает `.github/scripts/detect_release.py --require-bump` и требует повысить версию
-каждой изменённой платформы. `.github/workflows/release.yml` на push в `main` запускает только рабочие места
+каждой изменённой платформы. `.github/workflows/release.yml` на push в `master` запускает только рабочие места
 платформ с повышенной версией: macOS-тесты и сборка выполняются для macOS-релиза, Windows-сборка — для Windows-релиза;
 общий per-push prerelease убран.
 Стабильные релизы имеют независимые теги `macos-vX.Y.Z` и `windows-vX.Y.Z`; старые релизы сохраняются.

@@ -12,7 +12,7 @@ macOS-клиент проверяет стабильные macOS-релизы `m
 
 | Файл | Значимый символ | Роль |
 |------|-----------------|------|
-| `.github/workflows/tests.yml` | — | Запускает тесты macOS, Windows и релизных скриптов, а также гейт повышения версии изменённой платформы на pull request в `main` |
+| `.github/workflows/tests.yml` | — | Запускает тесты macOS, Windows и релизных скриптов, а также гейт повышения версии изменённой платформы на pull request в `master` |
 | `.github/workflows/release.yml` | — | Публикует стабильные релизы только для платформ с повышенной версией; общего per-push prerelease нет |
 | `.github/scripts/detect_release.py` | — | Формирует eligibility и теги для релизов; с `--require-bump` требует повышения версии каждой изменённой платформы |
 | `.github/scripts/publish_release.py` | — | Создаёт или возобновляет draft GitHub Release, загружает ассеты и публикует его |
