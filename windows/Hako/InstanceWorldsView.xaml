@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Hako">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel MaxWidth="1000" HorizontalAlignment="Left" Padding="0,8,0,24" Spacing="14">
+        <StackPanel Padding="0,8,0,24" Spacing="14">
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                 <TextBlock x:Name="WorldsTitle" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" />
                 <Button x:Name="RefreshButton" Grid.Column="1" Click="RefreshButton_Click" />

@@ -727,4 +727,35 @@
   <data name="HakoPlaytimeLoading" xml:space="preserve"><value>Загружаем время игры…</value></data>
   <data name="HakoPlaytimePending" xml:space="preserve"><value>Ожидает отправки: {0}</value></data>
   <data name="HakoPlaytimeSyncError" xml:space="preserve"><value>Не удалось синхронизировать время. Сохранённые данные будут отправлены повторно автоматически.</value></data>
+  <data name="InstanceChangeVersionButton" xml:space="preserve"><value>Изменить версию…</value></data>
+  <data name="VersionChangeTitle" xml:space="preserve"><value>Смена версии сборки</value></data>
+  <data name="VersionChangeCurrent" xml:space="preserve"><value>Сейчас: {0}</value></data>
+  <data name="VersionChangeGameVersion" xml:space="preserve"><value>Версия Minecraft</value></data>
+  <data name="VersionChangeShowSnapshots" xml:space="preserve"><value>Показывать снапшоты</value></data>
+  <data name="VersionChangeLoaderVersion" xml:space="preserve"><value>Версия Fabric Loader</value></data>
+  <data name="VersionChangeLoadingCatalog" xml:space="preserve"><value>Загрузка списка версий…</value></data>
+  <data name="VersionChangePreparing" xml:space="preserve"><value>Проверка версии…</value></data>
+  <data name="VersionChangeCheckButton" xml:space="preserve"><value>Проверить совместимость</value></data>
+  <data name="VersionChangeChecking" xml:space="preserve"><value>Проверка модов, ресурспаков и датапаков…</value></data>
+  <data name="VersionChangeApplying" xml:space="preserve"><value>Смена версии…</value></data>
+  <data name="VersionChangeResultTitle" xml:space="preserve"><value>Переход на {0}</value></data>
+  <data name="VersionChangeNoIssues" xml:space="preserve"><value>Весь контент совместим с новой версией.</value></data>
+  <data name="VersionChangeIncompatibleHeader" xml:space="preserve"><value>Несовместимы ({0})</value></data>
+  <data name="VersionChangeUpdateHeader" xml:space="preserve"><value>Будут обновлены до совместимой версии ({0})</value></data>
+  <data name="VersionChangeUnknownHeader" xml:space="preserve"><value>Не удалось проверить, останутся включёнными ({0})</value></data>
+  <data name="VersionChangeUpdateLine" xml:space="preserve"><value>{0} → {1}</value></data>
+  <data name="VersionChangeItemFormat" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="VersionChangeWorldItem" xml:space="preserve"><value>{0} (мир «{1}»)</value></data>
+  <data name="VersionChangeKindMod" xml:space="preserve"><value>Мод</value></data>
+  <data name="VersionChangeKindResourcePack" xml:space="preserve"><value>Ресурспак</value></data>
+  <data name="VersionChangeKindDatapack" xml:space="preserve"><value>Датапак</value></data>
+  <data name="VersionChangeDowngradeWarning" xml:space="preserve"><value>Выбранная версия старше текущей. Миры, открытые в более новой версии, могут не загрузиться или повредиться: сначала сделайте резервную копию.</value></data>
+  <data name="VersionChangeReinstallNote" xml:space="preserve"><value>После смены версии сборка будет переустановлена.</value></data>
+  <data name="VersionChangeRemoveButton" xml:space="preserve"><value>Удалить несовместимые и обновить</value></data>
+  <data name="VersionChangeDisableButton" xml:space="preserve"><value>Отключить несовместимые и обновить</value></data>
+  <data name="VersionChangeApplyButton" xml:space="preserve"><value>Обновить</value></data>
+  <data name="VersionChangeDone" xml:space="preserve"><value>Версия изменена. Обновлено: {0}, удалено: {1}, отключено: {2}. Сборка переустанавливается.</value></data>
+  <data name="ContentFailureVersionUnchanged" xml:space="preserve"><value>Выбрана текущая версия сборки.</value></data>
+  <data name="ContentFailureVersionChangeLegacyPacks" xml:space="preserve"><value>Переход на {0} не поддерживается: у этой версии другая папка текстурпаков.</value></data>
+  <data name="ContentFailureFabricLoaderUnavailable" xml:space="preserve"><value>Fabric Loader {0} недоступен для Minecraft {1}.</value></data>
 </root>

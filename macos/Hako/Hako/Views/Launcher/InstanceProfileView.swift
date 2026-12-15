@@ -298,6 +298,7 @@ private struct InstanceSettingsView: View {
     @State private var manifest: MinecraftVersionManifest?
     @State private var manifestError: String?
     @State private var fabricProfile: FabricProfile?
+    @State private var changingVersion = false
 
     init(instance: GameInstance, name: Binding<String>, onSaveName: @escaping () -> Void) {
         self.instance = instance
@@ -325,7 +326,13 @@ private struct InstanceSettingsView: View {
                         .buttonStyle(.glass)
                         .disabled(renameBlocked || nameDraft == instance.name || nameError != nil)
                 }
-                Text("Minecraft \(instance.versionID) · \(instance.loaderTitle)").foregroundStyle(.secondary)
+                HStack {
+                    Text("Minecraft \(instance.versionID) · \(instance.loaderTitle)").foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Сменить версию…") { changingVersion = true }
+                        .buttonStyle(.glass)
+                        .disabled(renameBlocked)
+                }
                 Text("Папка: ~/.hako/\(instance.folderName)").font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
             }.instanceSurface()
             VStack(alignment: .leading, spacing: 18) {
@@ -351,6 +358,7 @@ private struct InstanceSettingsView: View {
         .onChange(of: draft.offlineUsername) { saveSettings() }
         .onChange(of: draft.parameters) { saveSettings() }
         .task(id: "\(instance.folderName):\(instance.state.rawValue)") { await loadManifest() }
+        .sheet(isPresented: $changingVersion) { InstanceVersionChangeView(instance: instance) }
     }
 
     private func saveSettings() {
