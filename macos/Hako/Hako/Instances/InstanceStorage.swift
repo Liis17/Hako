@@ -177,6 +177,28 @@ nonisolated struct InstanceStorage: Sendable {
         }
     }
 
+    /// Переводит сборку на другую версию игры или Fabric Loader и ставит её в очередь установки.
+    /// Профиль Fabric и Java установщик получит заново; загрузчик сборки не меняется.
+    func changeVersion(_ instance: GameInstance, to version: MinecraftVersion, javaMajorVersion: Int, fabric: FabricConfiguration?) throws {
+        guard instance.state != .installing, instance.state != .queued, !launchBusy.contains(instance.id) else {
+            throw InstanceFileError.message(String(appLocalized: "Остановите загрузку и закройте игру перед сменой версии."))
+        }
+        guard (fabric == nil) == (instance.modLoader == .vanilla), version.url.scheme == "https", !version.sha1.isEmpty else {
+            throw InstanceFileError.message(String(appLocalized: "Некорректная версия для сборки."))
+        }
+        let data = try fabric.map { try JSONEncoder().encode($0) }
+        instance.versionID = version.id
+        instance.metadataURL = version.url.absoluteString
+        instance.metadataSHA1 = version.sha1
+        instance.javaMajorVersion = javaMajorVersion
+        instance.fabricConfigurationData = data
+        instance.fabricProfileSHA1 = nil
+        instance.pauseRequested = false
+        instance.installationError = nil
+        instance.state = .queued
+        do { try persist() } catch { context.rollback(); throw error }
+    }
+
     func updateSettings(_ instance: GameInstance, with draft: InstanceDraft) throws {
         try validateOffline(draft)
         let directory = try storage.directory(instance.folderName)
