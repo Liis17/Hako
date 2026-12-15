@@ -12,6 +12,7 @@
 		23B7A7CE3562B8B430CBC697 /* Hako/Minecraft/MojangClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EFFAEAD1958802A70849B30 /* Hako/Minecraft/MojangClient.swift */; };
 		33BFFA4BCD294EA2B2C42E14 /* Hako/Minecraft/LaunchArguments.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A4EE77C8D0049BB9F58B4B7 /* Hako/Minecraft/LaunchArguments.swift */; };
 		384D5AE25096F2046BCB9D66 /* Hako/Instances/InstanceContentController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 480885C4F1990E806A222314 /* Hako/Instances/InstanceContentController.swift */; };
+		F7F3000000000000000000A1 /* Hako/Instances/InstanceContentController+VersionChange.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7F3000000000000000000B1 /* Hako/Instances/InstanceContentController+VersionChange.swift */; };
 		3969B149243F465D924013E7 /* Hako/Minecraft/MinecraftSkin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33A91ADF86C64DC8A53E1991 /* Hako/Minecraft/MinecraftSkin.swift */; };
 		436B78A4C6AD9546AADFB9E7 /* Hako/Instances/InstanceContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B6A550B2A7F7F3DEF381D8C /* Hako/Instances/InstanceContent.swift */; };
 		52A0AEB1BB084D53B5F5BA60 /* Hako/Account.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D928C9849034172A43769FB /* Hako/Account.swift */; };
@@ -110,6 +111,7 @@
 		2F6FE82857DF991B2EEBB00A /* Hako/GameLaunchDefaults.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hako/GameLaunchDefaults.swift; sourceTree = SOURCE_ROOT; };
 		33A91ADF86C64DC8A53E1991 /* Hako/Minecraft/MinecraftSkin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hako/Minecraft/MinecraftSkin.swift; sourceTree = SOURCE_ROOT; };
 		480885C4F1990E806A222314 /* Hako/Instances/InstanceContentController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hako/Instances/InstanceContentController.swift; sourceTree = SOURCE_ROOT; };
+		F7F3000000000000000000B1 /* Hako/Instances/InstanceContentController+VersionChange.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Hako/Instances/InstanceContentController+VersionChange.swift"; sourceTree = SOURCE_ROOT; };
 		6A4EE77C8D0049BB9F58B4B7 /* Hako/Minecraft/LaunchArguments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hako/Minecraft/LaunchArguments.swift; sourceTree = SOURCE_ROOT; };
 		6B64FAA21A8A4B4FBC8E1FC5 /* Hako/Auth/TokenKeychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hako/Auth/TokenKeychain.swift; sourceTree = SOURCE_ROOT; };
 		713B67E3DC294109979EF098 /* Hako/Auth/MinecraftSessionCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hako/Auth/MinecraftSessionCoordinator.swift; sourceTree = SOURCE_ROOT; };
@@ -252,6 +254,7 @@
 				F7F1000000000000000000B3 /* Hako/Updates/AppUpdateCoordinator.swift */,
 				F7D0000000000000000000B2 /* Hako/Minecraft/WorldMetadata.swift */,
 				480885C4F1990E806A222314 /* Hako/Instances/InstanceContentController.swift */,
+				F7F3000000000000000000B1 /* Hako/Instances/InstanceContentController+VersionChange.swift */,
 				1144EB16EEA816036B6A215B /* Hako/Minecraft/FabricClient.swift */,
 				D451EB603BA15CEF3FDC6D8E /* Hako/Minecraft/FabricModels.swift */,
 				F7B0000000000000000000A2 /* Hako/Minecraft/ModrinthClient.swift */,
@@ -446,6 +449,7 @@
 				F7F1000000000000000000A2 /* Hako/Updates/AppUpdateInstaller.swift in Sources */,
 				F7F1000000000000000000A3 /* Hako/Updates/AppUpdateCoordinator.swift in Sources */,
 				384D5AE25096F2046BCB9D66 /* Hako/Instances/InstanceContentController.swift in Sources */,
+				F7F3000000000000000000A1 /* Hako/Instances/InstanceContentController+VersionChange.swift in Sources */,
 				E38E63D0F70D7344DFBE6E28 /* Hako/Minecraft/FabricClient.swift in Sources */,
 				B4588F83C3B9F0485A2B8929 /* Hako/Minecraft/FabricModels.swift in Sources */,
 				F7B0000000000000000000A1 /* Hako/Minecraft/ModrinthClient.swift in Sources */,
