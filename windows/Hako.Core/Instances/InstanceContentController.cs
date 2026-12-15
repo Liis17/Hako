@@ -15,7 +15,8 @@ public enum InstanceContentOperation
     Install,
     CheckUpdates,
     Update,
-    UpdateAll
+    UpdateAll,
+    VersionChange
 }
 
 public enum ContentConfirmationCode
@@ -65,7 +66,10 @@ public enum ContentFailureCode
     ContentOperationFailed,
     BulkUpdateFailed,
     Cancelled,
-    WorldUnavailable
+    WorldUnavailable,
+    VersionUnchanged,
+    VersionChangeLegacyPacks,
+    FabricLoaderUnavailable
 }
 
 public readonly record struct InstanceContentStateKey(Guid InstanceId, ModrinthContentKind Kind, string? WorldId = null);
@@ -147,7 +151,7 @@ public sealed record ContentBulkUpdateResult(IReadOnlyList<ContentUpdateItemResu
 /// thread that changed the snapshot; UI consumers marshal them to their dispatcher.
 /// </summary>
 [SupportedOSPlatform("windows")]
-public sealed class InstanceContentController
+public sealed partial class InstanceContentController
 {
     private const int MaximumDependencyProjects = 30;
     private const int MaximumFabricMetadataBytes = 1024 * 1024;
@@ -1240,7 +1244,7 @@ public sealed class InstanceContentController
                 ChangeState(key, operation.Revision(key), state => state with
                 {
                     Items = items,
-                    Updates = RetainUpdates(state.Updates, items),
+                    Updates = operation.ClearsUpdates ? EmptyUpdates() : RetainUpdates(state.Updates, items),
                     Error = failure
                 });
             }
@@ -1265,7 +1269,7 @@ public sealed class InstanceContentController
                 ChangeState(key, operation.Revision(key), state => state with
                 {
                     Items = items,
-                    Updates = RetainUpdates(state.Updates, items),
+                    Updates = operation.ClearsUpdates ? EmptyUpdates() : RetainUpdates(state.Updates, items),
                     Error = failure
                 });
             }
@@ -1689,6 +1693,8 @@ public sealed class InstanceContentController
         public GameInstance? Instance { get; private set; }
         public string? Root { get; private set; }
         public bool CallbackEntered { get; set; }
+        /// <summary>Set when the build's game version changes: updates found for the old version no longer apply.</summary>
+        public bool ClearsUpdates { get; set; }
         public IEnumerable<InstanceContentTarget> TouchedTargets => _touched;
         public IEnumerable<InstanceContentStateKey> Keys => _revisions.Keys.ToArray();
 

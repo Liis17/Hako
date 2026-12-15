@@ -1667,6 +1667,185 @@ public sealed class InstanceContentControllerTests
         public Task<RecycleBinItemStatus> DeleteAsync(string path, CancellationToken cancellationToken) => action(path, cancellationToken);
     }
 
+    [TestMethod]
+    [DataRow(VersionChangeIncompatibleAction.Disable)]
+    [DataRow(VersionChangeIncompatibleAction.Remove)]
+    public async Task VersionChangeUpdatesCompatibleContentAndHandlesIncompatibleFiles(VersionChangeIncompatibleAction action)
+    {
+        await using var temporary = new TemporaryDirectory();
+        var (store, instance, root, content) = await CreateReadyInstanceAsync(temporary);
+        using var server = new ModrinthServer();
+        server.AddProject("updmod01", "Updated", "mod");
+        server.AddProject("oldpack1", "Old pack", "resourcepack");
+        var updOld = FabricJar("upd", "{\"minecraft\":\"1.20.4\"}");
+        var updNew = FabricJar("upd", "{\"minecraft\":\"1.21.1\"}");
+        var updOldVersion = server.AddVersion("updmod01", "updold01", "1.0", "release", "2025-01-01T00:00:00Z",
+            ModrinthContentKind.Mod, [server.File("upd.jar", updOld)]);
+        var updNewVersion = server.AddVersion("updmod01", "updnew01", "2.0", "release", "2025-02-01T00:00:00Z",
+            ModrinthContentKind.Mod, [server.File("upd-2.jar", updNew)], gameVersions: ["1.21.1"]);
+        server.Recognize(Hash(updOld), updOldVersion);
+        server.AddUpdate(Hash(updOld), updNewVersion);
+        server.AddUpdate(Hash(updOld), server.AddVersion("updmod01", "updmid01", "1.5", "release", "2025-01-15T00:00:00Z",
+            ModrinthContentKind.Mod, [server.File("upd-15.jar", FabricJar("upd", "{\"minecraft\":\"~1.20.4\"}"))]));
+        var packBytes = Encoding.UTF8.GetBytes("old pack");
+        server.Recognize(Hash(packBytes), server.AddVersion("oldpack1", "packold1", "1.0", "release", "2025-01-01T00:00:00Z",
+            ModrinthContentKind.ResourcePack, [server.File("pack.zip", packBytes)]));
+        await ImportAsync(temporary, content, instance, ModrinthContentKind.Mod, "upd.jar", updOld);
+        await ImportAsync(temporary, content, instance, ModrinthContentKind.Mod, "keep.jar", FabricJar("keep", "{\"minecraft\":\">=1.20\"}"));
+        await ImportAsync(temporary, content, instance, ModrinthContentKind.Mod, "old.jar", FabricJar("old", "{\"minecraft\":\"1.20.x\"}"));
+        await ImportAsync(temporary, content, instance, ModrinthContentKind.Mod, "nometa.jar", FabricJar("nometa", "{}"));
+        await ImportAsync(temporary, content, instance, ModrinthContentKind.ResourcePack, "pack.zip", packBytes);
+        await ImportAsync(temporary, content, instance, ModrinthContentKind.ResourcePack, "local.zip", Encoding.UTF8.GetBytes("local pack"));
+        CreateWorldFolder(root, "World");
+        server.AddProject("olddata1", "Old datapack", "datapack");
+        var datapackBytes = DatapackZip("old datapack");
+        server.Recognize(Hash(datapackBytes), server.AddVersion("olddata1", "dataold1", "1.0", "release", "2025-01-01T00:00:00Z",
+            ModrinthContentKind.Datapack, [server.File("data.zip", datapackBytes)]));
+        var datapackSource = Path.Combine(temporary.Root, "data.zip");
+        await File.WriteAllBytesAsync(datapackSource, datapackBytes);
+        await content.ImportAsync(instance.Id, InstanceContentTarget.WorldDatapacks("World"), datapackSource);
+        Directory.CreateDirectory(Path.Combine(root, "java", "bin"));
+        await File.WriteAllTextAsync(Path.Combine(root, "java", "bin", "old"), "17");
+        await File.WriteAllTextAsync(Path.Combine(root, ModpackPlan.Filename), "{}");
+        using var modrinth = server.CreateModrinth(temporary.Paths);
+        using var fabric = server.CreateFabric(temporary.Paths);
+        var controller = new InstanceContentController(store, content, modrinth, fabric);
+        await controller.CheckUpdatesAsync(instance.Id, ModrinthContentKind.Mod);
+        Assert.IsTrue(controller.GetState(instance.Id, ModrinthContentKind.Mod).HasUpdates, controller.GetState(instance.Id, ModrinthContentKind.Mod).UpdateMessage?.ToString());
+
+        using var plan = await controller.PlanVersionChangeAsync(instance.Id, Prepared("1.21.1", java: 25), "0.16.9");
+
+        var statuses = plan.Items.ToDictionary(item => item.Item.Name, item => item.Status);
+        Assert.AreEqual(VersionChangeItemStatus.Update, statuses["upd.jar"]);
+        Assert.AreEqual(VersionChangeItemStatus.Compatible, statuses["keep.jar"]);
+        Assert.AreEqual(VersionChangeItemStatus.Incompatible, statuses["old.jar"]);
+        Assert.AreEqual(VersionChangeItemStatus.Unknown, statuses["nometa.jar"]);
+        Assert.AreEqual(VersionChangeItemStatus.Incompatible, statuses["pack.zip"]);
+        Assert.AreEqual(VersionChangeItemStatus.Unknown, statuses["local.zip"]);
+        var datapack = plan.Items.Single(item => item.Item.Name == "data.zip");
+        Assert.AreEqual(VersionChangeItemStatus.Incompatible, datapack.Status);
+        Assert.AreEqual("World", datapack.Target.WorldId);
+        Assert.AreEqual("2.0", plan.Items.Single(item => item.Item.Name == "upd.jar").NewVersionNumber);
+        Assert.AreEqual("1.20.4", store.List().Single().VersionID, "Planning must not change the build.");
+
+        var result = await controller.ApplyVersionChangeAsync(plan, action);
+
+        Assert.IsTrue(result.Succeeded, result.Failure?.ToString());
+        Assert.AreEqual(1, result.Updated);
+        var mods = await content.ListAsync(instance.Id, ModrinthContentKind.Mod);
+        CollectionAssert.AreEqual(updNew, await File.ReadAllBytesAsync(mods.Single(item => item.LogicalName == "upd-2.jar").Path));
+        Assert.IsTrue(mods.Single(item => item.Name == "keep.jar").Enabled);
+        Assert.IsTrue(mods.Single(item => item.Name == "nometa.jar").Enabled);
+        var packs = await content.ListAsync(instance.Id, ModrinthContentKind.ResourcePack);
+        Assert.IsTrue(packs.Single(item => item.Name == "local.zip").Enabled);
+        if (action == VersionChangeIncompatibleAction.Remove)
+        {
+            Assert.AreEqual(3, result.Removed);
+            Assert.IsFalse(mods.Any(item => item.LogicalName == "old.jar"));
+            Assert.IsFalse(packs.Any(item => item.Name == "pack.zip"));
+            Assert.AreEqual(0, (await content.ListAsync(instance.Id, InstanceContentTarget.WorldDatapacks("World"))).Count);
+        }
+        else
+        {
+            Assert.AreEqual(3, result.Disabled);
+            Assert.IsFalse(mods.Single(item => item.LogicalName == "old.jar").Enabled);
+            Assert.IsFalse(packs.Single(item => item.Name == "pack.zip").Enabled);
+            Assert.IsFalse((await content.ListAsync(instance.Id, InstanceContentTarget.WorldDatapacks("World"))).Single().Enabled);
+        }
+
+        var changed = store.List().Single();
+        Assert.AreEqual("1.21.1", changed.VersionID);
+        Assert.AreEqual(25, changed.JavaMajorVersion);
+        Assert.AreEqual(InstanceInstallationState.Queued, changed.State);
+        Assert.AreEqual("0.16.9", changed.FabricConfiguration?.LoaderVersion);
+        Assert.IsNull(changed.ModpackVersionID);
+        Assert.IsFalse(Directory.Exists(Path.Combine(root, "java")), "A different Java major must be installed into an empty folder.");
+        Assert.IsFalse(File.Exists(Path.Combine(root, ModpackPlan.Filename)));
+        Assert.IsFalse(controller.GetState(instance.Id, ModrinthContentKind.Mod).HasUpdates,
+            "Updates found for the previous game version no longer apply.");
+    }
+
+    [TestMethod]
+    public async Task VersionChangeRejectsFilesChangedAfterPlanning()
+    {
+        await using var temporary = new TemporaryDirectory();
+        var (store, instance, root, content) = await CreateReadyInstanceAsync(temporary);
+        using var server = new ModrinthServer();
+        await ImportAsync(temporary, content, instance, ModrinthContentKind.Mod, "old.jar", FabricJar("old", "{\"minecraft\":\"1.20.x\"}"));
+        using var modrinth = server.CreateModrinth(temporary.Paths);
+        using var fabric = server.CreateFabric(temporary.Paths);
+        var controller = new InstanceContentController(store, content, modrinth, fabric);
+        using var plan = await controller.PlanVersionChangeAsync(instance.Id, Prepared("1.21.1", java: 21), "0.16.9");
+        var path = Path.Combine(root, "minecraft", "mods", "old.jar");
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(5));
+
+        var result = await controller.ApplyVersionChangeAsync(plan, VersionChangeIncompatibleAction.Remove);
+
+        Assert.IsFalse(result.Succeeded);
+        Assert.AreEqual(ContentFailureCode.StaleContent, result.Failure?.Code);
+        Assert.IsTrue(File.Exists(path));
+        Assert.AreEqual("1.20.4", store.List().Single().VersionID);
+        Assert.AreEqual(InstanceInstallationState.Ready, store.List().Single().State);
+    }
+
+    [TestMethod]
+    public async Task VersionChangeRejectsUnsupportedTargets()
+    {
+        await using var temporary = new TemporaryDirectory();
+        var (store, instance, _, content) = await CreateReadyInstanceAsync(temporary);
+        using var server = new ModrinthServer();
+        using var modrinth = server.CreateModrinth(temporary.Paths);
+        using var fabric = server.CreateFabric(temporary.Paths);
+        var controller = new InstanceContentController(store, content, modrinth, fabric);
+
+        async Task<ContentFailureCode?> Failure(PreparedInstallation prepared, string loader)
+        {
+            try
+            {
+                using var plan = await controller.PlanVersionChangeAsync(instance.Id, prepared, loader);
+                return null;
+            }
+            catch (Exception exception)
+            {
+                return InstanceContentController.FailureOf(exception).Code;
+            }
+        }
+
+        Assert.AreEqual(ContentFailureCode.VersionUnchanged, await Failure(Prepared("1.20.4", java: 21), "0.16.9"));
+        Assert.AreEqual(ContentFailureCode.FabricLoaderUnavailable, await Failure(Prepared("1.21.1", java: 21), "0.15.0"));
+        Assert.AreEqual(ContentFailureCode.VersionChangeLegacyPacks, await Failure(Prepared("1.5.2", java: 8, legacy: true), "0.16.9"));
+    }
+
+    private static async Task ImportAsync(TemporaryDirectory temporary, InstanceContent content, GameInstance instance,
+        ModrinthContentKind kind, string filename, byte[] bytes)
+    {
+        var source = Path.Combine(temporary.Root, Guid.NewGuid().ToString("N"), filename);
+        Directory.CreateDirectory(Path.GetDirectoryName(source)!);
+        await File.WriteAllBytesAsync(source, bytes);
+        await content.ImportAsync(instance.Id, kind, source);
+    }
+
+    private static PreparedInstallation Prepared(string versionId, int java, bool legacy = false) => new(
+        new MojangVersionEntry
+        {
+            Id = versionId,
+            Type = "release",
+            Url = $"https://test.invalid/{versionId}.json",
+            Sha1 = new string('a', 40)
+        },
+        GameArchitecture.X64,
+        new MojangVersionMetadata
+        {
+            Id = versionId,
+            Assets = legacy ? "pre-1.6" : null,
+            JavaVersion = new MojangJavaRequirement { Component = "java-runtime", MajorVersion = java }
+        },
+        [],
+        new MojangJavaRuntimePackage(),
+        new MojangJavaRuntimeManifest(),
+        [],
+        []);
+
     private static async Task<(InstanceStore Store, GameInstance Instance, string Root, InstanceContent Content)> CreateReadyInstanceAsync(
         TemporaryDirectory temporary, string name = "Build", string loader = "0.16.9", int java = 21,
         InstanceModLoader modLoader = InstanceModLoader.Fabric)
@@ -1725,6 +1904,7 @@ public sealed class InstanceContentControllerTests
     private sealed class ModrinthServer : IDisposable
     {
         private static readonly Uri ApiBase = new("https://api.test/v2/");
+        private static readonly Uri MetaBase = new("https://meta.test/v2/");
         private readonly Dictionary<string, ProjectData> _projects = new(StringComparer.Ordinal);
         private readonly Dictionary<string, List<VersionData>> _versions = new(StringComparer.Ordinal);
         private readonly Dictionary<string, VersionData> _versionsById = new(StringComparer.Ordinal);
@@ -1749,7 +1929,10 @@ public sealed class InstanceContentControllerTests
         public void ObserveContentDirectories(params string[] paths) => _observedContentDirectories = paths;
 
         public ModrinthClient CreateModrinth(HakoPaths paths) => new(_http, ApiBase, paths);
-        public FabricClient CreateFabric(HakoPaths paths) => new(_http, paths, modrinthBase: ApiBase);
+        public FabricClient CreateFabric(HakoPaths paths) => new(_http, paths, metaBase: MetaBase, modrinthBase: ApiBase);
+
+        /// <summary>Fabric Loader versions Fabric Meta lists for every Minecraft version.</summary>
+        public List<string> Loaders { get; } = ["0.16.9"];
 
         public ModrinthProject Project(string id)
         {
@@ -1830,6 +2013,21 @@ public sealed class InstanceContentControllerTests
                 return JsonBytes(HttpStatusCode.OK, _downloads[uri.AbsolutePath]);
             }
 
+            if (uri.Host == MetaBase.Host)
+            {
+                var segments = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+                if (segments is ["v2", "versions", "loader", _])
+                    return Json(HttpStatusCode.OK, JsonSerializer.Serialize(Loaders.Select(loader => new { loader = new { version = loader, stable = true } })));
+                if (segments is ["v2", "versions", "loader", var game, var loader, "profile", "json"])
+                    return Json(HttpStatusCode.OK, JsonSerializer.Serialize(new
+                    {
+                        id = $"fabric-loader-{loader}-{game}",
+                        inheritsFrom = game,
+                        mainClass = "net.fabricmc.loader.impl.launch.knot.KnotClient"
+                    }));
+                return Json(HttpStatusCode.NotFound, "{}");
+            }
+
             if (uri.AbsolutePath.EndsWith("/project", StringComparison.Ordinal))
                 return Json(HttpStatusCode.NotFound, "{}");
             if (uri.AbsolutePath.EndsWith("/version_files/update", StringComparison.Ordinal))
@@ -1838,11 +2036,13 @@ public sealed class InstanceContentControllerTests
                 var hashes = body.RootElement.GetProperty("hashes").EnumerateArray().Select(value => value.GetString()!).ToArray();
                 if (BeforeVersionUpdate is not null) await BeforeVersionUpdate(hashes, cancellationToken);
                 var channels = body.RootElement.GetProperty("version_types").EnumerateArray().Select(value => value.GetString()!).ToArray();
+                var games = body.RootElement.GetProperty("game_versions").EnumerateArray().Select(value => value.GetString()!).ToArray();
                 var result = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
                 foreach (var hash in hashes)
                 {
                     if (!_updates.TryGetValue(hash, out var candidates)) continue;
-                    var match = candidates.Where(candidate => channels.Contains(candidate.Channel, StringComparer.Ordinal))
+                    var match = candidates.Where(candidate => channels.Contains(candidate.Channel, StringComparer.Ordinal)
+                            && candidate.Games.Any(game => games.Contains(game, StringComparer.Ordinal)))
                         .OrderByDescending(candidate => candidate.Published, StringComparer.Ordinal).FirstOrDefault();
                     if (match is not null) result[hash] = JsonDocument.Parse(match.Json).RootElement.Clone();
                 }
@@ -1914,7 +2114,7 @@ public sealed class InstanceContentControllerTests
                     file_type = file.FileType
                 })
             });
-            return new VersionData(projectId, id, number, channel, published, loaders, files, dependencies, json);
+            return new VersionData(projectId, id, number, channel, published, loaders, files, dependencies, json, games);
         }
 
         private static string[] ReadQueryArray(Uri uri, string name)
@@ -1962,6 +2162,6 @@ public sealed class InstanceContentControllerTests
 
         public sealed record VersionData(string ProjectId, string Id, string Number, string Channel, string Published,
             IReadOnlyList<string> Loaders, IReadOnlyList<FileData> Files, IReadOnlyList<ModrinthDependency> Dependencies,
-            string Json);
+            string Json, IReadOnlyList<string> Games);
     }
 }

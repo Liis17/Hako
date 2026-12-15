@@ -709,6 +709,55 @@ public sealed class InstanceStore : INotifyPropertyChanged, IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Switches a build to another Minecraft version or Fabric Loader and queues its reinstallation. The caller holds
+    /// the build's content lease, so only installation and a running game block the change. The build stops being a
+    /// Modrinth modpack: its plan describes the previous version and would fail validation on the next install.
+    /// </summary>
+    internal void ChangeVersionUnderContentLease(Guid id, PreparedInstallation prepared, FabricConfiguration? fabric)
+    {
+        ArgumentNullException.ThrowIfNull(prepared);
+        _gate.Wait();
+        try
+        {
+            var registry = GetRegistrySnapshot();
+            var current = Find(registry, id);
+            if (current.State is InstanceInstallationState.Queued or InstanceInstallationState.Installing)
+                throw new InstanceStorageException(InstanceStorageError.BuildInstalling, ManagementMessage(InstanceStorageError.BuildInstalling));
+            if (Volatile.Read(ref _launchBusy).Contains(id))
+                throw new InstanceStorageException(InstanceStorageError.BuildRunning, ManagementMessage(InstanceStorageError.BuildRunning));
+            if ((current.ModLoader == InstanceModLoader.Fabric) != (fabric is not null)
+                || !string.Equals(prepared.Version.Id, prepared.Manifest.Id, StringComparison.Ordinal)
+                || string.IsNullOrWhiteSpace(prepared.Version.Url) || string.IsNullOrWhiteSpace(prepared.Version.Sha1)
+                || current.Architecture is { } pinned && !string.Equals(pinned, prepared.Architecture.ToString(), StringComparison.Ordinal))
+                throw new InstanceStorageException(InstanceStorageError.OperationFailed, "The prepared version does not match the build.");
+
+            var updated = current with
+            {
+                VersionID = prepared.Version.Id,
+                MetadataURL = prepared.Version.Url,
+                MetadataSHA1 = prepared.Version.Sha1,
+                JavaMajorVersion = prepared.Manifest.Java.MajorVersion,
+                FabricConfiguration = fabric,
+                FabricProfileSHA1 = null,
+                ModpackVersionID = null,
+                State = InstanceInstallationState.Queued,
+                PauseRequested = false,
+                ErrorCode = null,
+                ErrorMessage = null
+            };
+            WriteRegistry(registry with
+            {
+                Instances = registry.Instances.Select(instance => instance.Id == id ? updated : instance).ToList()
+            });
+            NotifyInstancesChanged();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     public void Rename(Guid id, string input)
     {
         _gate.Wait();
