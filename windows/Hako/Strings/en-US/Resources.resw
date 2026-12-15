@@ -727,4 +727,35 @@ Hako</value></data>
   <data name="HakoPlaytimeLoading" xml:space="preserve"><value>Loading playtime…</value></data>
   <data name="HakoPlaytimePending" xml:space="preserve"><value>Waiting to upload: {0}</value></data>
   <data name="HakoPlaytimeSyncError" xml:space="preserve"><value>Playtime could not be synchronized. Saved time will be retried automatically.</value></data>
+  <data name="InstanceChangeVersionButton" xml:space="preserve"><value>Change version…</value></data>
+  <data name="VersionChangeTitle" xml:space="preserve"><value>Change build version</value></data>
+  <data name="VersionChangeCurrent" xml:space="preserve"><value>Current: {0}</value></data>
+  <data name="VersionChangeGameVersion" xml:space="preserve"><value>Minecraft version</value></data>
+  <data name="VersionChangeShowSnapshots" xml:space="preserve"><value>Show snapshots</value></data>
+  <data name="VersionChangeLoaderVersion" xml:space="preserve"><value>Fabric Loader version</value></data>
+  <data name="VersionChangeLoadingCatalog" xml:space="preserve"><value>Loading versions…</value></data>
+  <data name="VersionChangePreparing" xml:space="preserve"><value>Checking the version…</value></data>
+  <data name="VersionChangeCheckButton" xml:space="preserve"><value>Check compatibility</value></data>
+  <data name="VersionChangeChecking" xml:space="preserve"><value>Checking mods, resource packs and datapacks…</value></data>
+  <data name="VersionChangeApplying" xml:space="preserve"><value>Changing the version…</value></data>
+  <data name="VersionChangeResultTitle" xml:space="preserve"><value>Switch to {0}</value></data>
+  <data name="VersionChangeNoIssues" xml:space="preserve"><value>All content is compatible with the new version.</value></data>
+  <data name="VersionChangeIncompatibleHeader" xml:space="preserve"><value>Incompatible ({0})</value></data>
+  <data name="VersionChangeUpdateHeader" xml:space="preserve"><value>Will be updated to a compatible version ({0})</value></data>
+  <data name="VersionChangeUnknownHeader" xml:space="preserve"><value>Couldn't be checked, stay enabled ({0})</value></data>
+  <data name="VersionChangeUpdateLine" xml:space="preserve"><value>{0} → {1}</value></data>
+  <data name="VersionChangeItemFormat" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="VersionChangeWorldItem" xml:space="preserve"><value>{0} (world “{1}”)</value></data>
+  <data name="VersionChangeKindMod" xml:space="preserve"><value>Mod</value></data>
+  <data name="VersionChangeKindResourcePack" xml:space="preserve"><value>Resource pack</value></data>
+  <data name="VersionChangeKindDatapack" xml:space="preserve"><value>Datapack</value></data>
+  <data name="VersionChangeDowngradeWarning" xml:space="preserve"><value>The selected version is older than the current one. Worlds opened in a newer version may fail to load or get damaged: back them up first.</value></data>
+  <data name="VersionChangeReinstallNote" xml:space="preserve"><value>The build will be reinstalled after the version changes.</value></data>
+  <data name="VersionChangeRemoveButton" xml:space="preserve"><value>Remove incompatible and update</value></data>
+  <data name="VersionChangeDisableButton" xml:space="preserve"><value>Disable incompatible and update</value></data>
+  <data name="VersionChangeApplyButton" xml:space="preserve"><value>Update</value></data>
+  <data name="VersionChangeDone" xml:space="preserve"><value>Version changed. Updated: {0}, removed: {1}, disabled: {2}. The build is being reinstalled.</value></data>
+  <data name="ContentFailureVersionUnchanged" xml:space="preserve"><value>This is the build's current version.</value></data>
+  <data name="ContentFailureVersionChangeLegacyPacks" xml:space="preserve"><value>Switching to {0} isn't supported: that version uses a different texture pack folder.</value></data>
+  <data name="ContentFailureFabricLoaderUnavailable" xml:space="preserve"><value>Fabric Loader {0} isn't available for Minecraft {1}.</value></data>
 </root>

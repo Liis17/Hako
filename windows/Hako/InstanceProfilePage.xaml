@@ -127,7 +127,10 @@
                         <TextBlock x:Name="NameErrorText" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="Collapsed" />
                         <Button x:Name="SaveNameButton" Click="SaveNameButton_Click" />
                     </StackPanel>
-                    <TextBlock x:Name="VersionInfoText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <TextBlock x:Name="VersionInfoText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <Button x:Name="ChangeVersionButton" Grid.Column="1" Click="ChangeVersionButton_Click" />
+                    </Grid>
                     <TextBlock x:Name="FolderText" FontSize="12" IsTextSelectionEnabled="True" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
             </Border>

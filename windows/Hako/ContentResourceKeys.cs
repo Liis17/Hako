@@ -18,6 +18,11 @@ internal static class ContentResourceKeys
                     failure.Arguments.GetValueOrDefault("java", "")),
                 ContentFailureCode.BulkUpdateFailed => string.Format(template,
                     failure.Arguments.GetValueOrDefault("failureCount", "0")),
+                ContentFailureCode.VersionChangeLegacyPacks => string.Format(template,
+                    failure.Arguments.GetValueOrDefault("version", "")),
+                ContentFailureCode.FabricLoaderUnavailable => string.Format(template,
+                    failure.Arguments.GetValueOrDefault("loader", ""),
+                    failure.Arguments.GetValueOrDefault("version", "")),
                 _ => template
             };
         }
@@ -105,6 +110,9 @@ internal static class ContentResourceKeys
         ContentFailureCode.BulkUpdateFailed => "ContentFailureBulkUpdateFailed",
         ContentFailureCode.Cancelled => "ContentFailureCancelled",
         ContentFailureCode.WorldUnavailable => "ContentFailureWorldUnavailable",
+        ContentFailureCode.VersionUnchanged => "ContentFailureVersionUnchanged",
+        ContentFailureCode.VersionChangeLegacyPacks => "ContentFailureVersionChangeLegacyPacks",
+        ContentFailureCode.FabricLoaderUnavailable => "ContentFailureFabricLoaderUnavailable",
         _ => throw new ArgumentOutOfRangeException(nameof(code))
     };
 }

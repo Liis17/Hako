@@ -160,6 +160,7 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(NameBox, HakoStrings.Get("CreationNameLabel"));
         RenameBlockedText.Text = HakoStrings.Get("RenameBlocked");
         SaveNameButton.Content = HakoStrings.Get("SaveNameButton");
+        ChangeVersionButton.Content = HakoStrings.Get("InstanceChangeVersionButton");
         ParametersTitle.Text = HakoStrings.Get("LaunchParametersTitle");
         SettingsBlockedText.Text = HakoStrings.Get("SettingsBlockedInstalling");
         ManifestMissingText.Text = HakoStrings.Get("ManifestMissing");
@@ -260,6 +261,7 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
             : Visibility.Collapsed;
 
         VersionInfoText.Text = InstanceText.Details(instance);
+        ChangeVersionButton.IsEnabled = !_busyOperation && services.Store.ManagementBlockedError(instance) is null;
         FolderText.Text = string.Format(HakoStrings.Get("InstanceFolderFormat"), FolderDisplayPath(services, instance));
         UpdateName();
     }
@@ -830,6 +832,59 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
         }
         finally
         {
+            _busyOperation = false;
+            OperationPanel.Visibility = Visibility.Collapsed;
+            Refresh();
+        }
+    }
+
+    private async void ChangeVersionButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_services is not { } services || Current() is not { } instance || _busyOperation) return;
+        if (services.Store.ManagementBlockedError(instance) is { } blocked)
+        {
+            await HakoDialogs.ShowErrorAsync(HakoStrings.Get(blocked.ResourceKey()));
+            return;
+        }
+
+        if (await InstanceVersionChangeDialog.PickAsync(services, instance) is not { } selection) return;
+        _busyOperation = true;
+        OperationText.Text = HakoStrings.Get("VersionChangeChecking");
+        OperationPanel.Visibility = Visibility.Visible;
+        RefreshSections(services, instance);
+        InstanceVersionChangePlan? plan = null;
+        try
+        {
+            await FlushSettingsAsync();
+            await _saving;
+            plan = await services.ContentController.PlanVersionChangeAsync(_id, selection.Minecraft, selection.LoaderVersion);
+            var decision = await InstanceVersionChangeDialog.ConfirmAsync(plan, selection);
+            if (decision == VersionChangeDecision.Cancel) return;
+            OperationText.Text = HakoStrings.Get("VersionChangeApplying");
+            var result = await services.ContentController.ApplyVersionChangeAsync(plan,
+                decision == VersionChangeDecision.DisableIncompatible
+                    ? VersionChangeIncompatibleAction.Disable : VersionChangeIncompatibleAction.Remove);
+            if (!result.Succeeded)
+            {
+                await HakoDialogs.ShowErrorAsync(result.Failure is { } failure
+                    ? InstanceContentView.FormatFailureDetails(failure) : HakoStrings.Get("ContentFailureOperationFailed"));
+                return;
+            }
+
+            await HakoDialogs.ConfirmAsync(HakoStrings.Get("VersionChangeTitle"),
+                string.Format(HakoStrings.Get("VersionChangeDone"), result.Updated, result.Removed, result.Disabled),
+                HakoStrings.Get("CloseButton"), HakoStrings.Get("CloseButton"));
+        }
+        catch (Exception exception)
+        {
+            // Mojang and Fabric errors carry their own localized text; content failures map through their codes.
+            await HakoDialogs.ShowErrorAsync(exception is MojangException or InstanceStorageException
+                ? InstanceText.Error(exception)
+                : InstanceContentView.FormatFailureDetails(InstanceContentController.FailureOf(exception)));
+        }
+        finally
+        {
+            plan?.Dispose();
             _busyOperation = false;
             OperationPanel.Visibility = Visibility.Collapsed;
             Refresh();
