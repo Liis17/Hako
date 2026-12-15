@@ -871,9 +871,17 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
                 return;
             }
 
-            await HakoDialogs.ConfirmAsync(HakoStrings.Get("VersionChangeTitle"),
-                string.Format(HakoStrings.Get("VersionChangeDone"), result.Updated, result.Removed, result.Disabled),
-                HakoStrings.Get("CloseButton"), HakoStrings.Get("CloseButton"));
+            await HakoDialogs.ShowAsync(new ContentDialog
+            {
+                Title = HakoStrings.Get("VersionChangeTitle"),
+                Content = new TextBlock
+                {
+                    Text = string.Format(HakoStrings.Get("VersionChangeDone"), result.Updated, result.Removed, result.Disabled),
+                    TextWrapping = TextWrapping.Wrap
+                },
+                CloseButtonText = HakoStrings.Get("CloseButton"),
+                DefaultButton = ContentDialogButton.Close
+            });
         }
         catch (Exception exception)
         {

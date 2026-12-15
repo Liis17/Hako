@@ -143,7 +143,7 @@ extension InstanceContentController {
         for item in files {
             guard let match = matches[item.url] else { continue }
             let old = versionsByID[match.versionID]
-            if let old, old.gameVersions.contains(minecraft), !mods || old.loaders.contains("fabric") { continue }
+            if let old, old.gameVersions.contains(minecraft), !mods || old.loaders.contains("fabric"), await compatibility(item.url) != false { continue }
             if target == .packs, let type = fileType(item, match), type == "required-resource-pack" || type == "optional-resource-pack" { attached.insert(match.sha512) }
             else { ordinary.insert(match.sha512) }
         }
@@ -167,7 +167,10 @@ extension InstanceContentController {
             let kind: ModrinthContentKind = attached.contains(match.sha512) ? .resourcePack : target.kind
             if let next = latest[match.sha512], next.projectID == match.projectID,
                let file = next.updateFile(kind: kind, matchingFileType: fileType(item, match), matchingFilename: item.logicalName) {
-                if file.sha512 == match.sha512 { add(item, .compatible); continue }
+                if file.sha512 == match.sha512 {
+                    let rejected = await compatibility(item.url) == false
+                    add(item, rejected ? .incompatible : .compatible); continue
+                }
                 let url = try await modrinth.download(file, into: staging.appendingPathComponent(UUID().uuidString))
                 var valid = await compatibility(url) != false
                 if target.kind == .datapack {
@@ -235,8 +238,11 @@ extension InstanceContentController {
                     disabled += 1
                 }
             }
+            // Сборка встаёт в очередь до очистки, чтобы сбой удаления не оставил её готовой с повреждённой Java.
+            let javaChanged = plan.javaMajorVersion != instance.javaMajorVersion
+            try installations.store.changeVersion(instance, to: plan.version, javaMajorVersion: plan.javaMajorVersion, fabric: plan.fabric)
             // Установщик дописывает файлы Java поверх папки, поэтому Java другой версии ставится заново.
-            if plan.javaMajorVersion != instance.javaMajorVersion {
+            if javaChanged {
                 let java = try InstanceStorage.containedURL("java", in: root)
                 if FileManager.default.fileExists(atPath: java.path) { try FileManager.default.removeItem(at: java) }
                 try FileManager.default.createDirectory(at: java, withIntermediateDirectories: false)
@@ -244,7 +250,6 @@ extension InstanceContentController {
             // План модпака описывает прежнюю версию и не дал бы установке начаться.
             let modpackPlan = try InstanceStorage.containedURL(ModpackPlan.filename, in: root)
             if FileManager.default.fileExists(atPath: modpackPlan.path) { try FileManager.default.removeItem(at: modpackPlan) }
-            try installations.store.changeVersion(instance, to: plan.version, javaMajorVersion: plan.javaMajorVersion, fabric: plan.fabric)
         } catch {
             invalidateAfterRestore(instance)
             throw error

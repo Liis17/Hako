@@ -180,26 +180,34 @@ public sealed partial class InstanceContentController
                             replacement.Filename, replacement.CurrentSha512, replacement.Origin, token).ConfigureAwait(false);
                         updated++;
                     }
-                    else if (incompatibleAction == VersionChangeIncompatibleAction.Remove
-                             && await _content.TrashUnderLeaseAsync(root, instance, current, planned.Target, token)
-                                 .ConfigureAwait(false) == RecycleBinItemStatus.Recycled)
-                    {
-                        removed++;
-                    }
                     else
                     {
+                        if (incompatibleAction == VersionChangeIncompatibleAction.Remove)
+                        {
+                            var status = await _content.TrashUnderLeaseAsync(root, instance, current, planned.Target, token)
+                                .ConfigureAwait(false);
+                            if (status == RecycleBinItemStatus.Cancelled) throw new OperationCanceledException(token);
+                            if (status == RecycleBinItemStatus.Recycled) { removed++; continue; }
+                            if (status != RecycleBinItemStatus.NotRecyclable)
+                                return new ContentActionResult(false, Failure(ContentFailureCode.ContentOperationFailed));
+                        }
+
                         // A volume without a Recycle Bin keeps the file, disabled, rather than deleting it permanently.
-                        if (current.Enabled) _content.SetEnabledUnderLease(root, instance, current, planned.Target, false);
-                        disabled++;
+                        if (current.Enabled)
+                        {
+                            _content.SetEnabledUnderLease(root, instance, current, planned.Target, false);
+                            disabled++;
+                        }
                     }
                 }
 
+                // The build is queued before its old files go, so a failed cleanup still leaves it reinstalling the new version.
+                var javaChanged = plan.Minecraft.Manifest.Java.MajorVersion != instance.JavaMajorVersion;
+                _store.ChangeVersionUnderContentLease(instance.Id, plan.Minecraft, plan.FabricConfiguration);
                 // Mojang ships each Java major as a separate runtime; installing over another one would mix their files.
-                if (plan.Minecraft.Manifest.Java.MajorVersion != instance.JavaMajorVersion)
-                    DeleteDirectoryIfExists(InstanceStorage.ContainedPath("java", root));
+                if (javaChanged) DeleteDirectoryIfExists(InstanceStorage.ContainedPath("java", root));
                 var modpackPlan = InstanceStorage.ContainedPath(ModpackPlan.Filename, root);
                 if (File.Exists(modpackPlan)) File.Delete(modpackPlan);
-                _store.ChangeVersionUnderContentLease(instance.Id, plan.Minecraft, plan.FabricConfiguration);
                 return new ContentActionResult(true);
             }, cancellationToken).ConfigureAwait(false);
         return new VersionChangeResult(result.Succeeded, result.Failure, updated, removed, disabled);
@@ -321,9 +329,8 @@ public sealed partial class InstanceContentController
             {
                 var path = Path.Combine(staging, Guid.NewGuid().ToString("N"), file.Filename);
                 await _modrinth.DownloadFileAsync(file, path, cancellationToken).ConfigureAwait(false);
-                if (kind == ModrinthContentKind.Datapack) InstanceContent.ValidateDatapackPackage(path, cancellationToken);
-                if (kind != ModrinthContentKind.Mod
-                    || await ModCompatibilityAsync(path, minecraft, fabric!.LoaderVersion, java, cancellationToken).ConfigureAwait(false) != false)
+                if (DatapackValid(path, kind, cancellationToken) && (kind != ModrinthContentKind.Mod
+                    || await ModCompatibilityAsync(path, minecraft, fabric!.LoaderVersion, java, cancellationToken).ConfigureAwait(false) != false))
                 {
                     var project = projectsById.GetValueOrDefault(match.ProjectId) ?? ProjectFallback(match.ProjectId, LookupKind(item));
                     replacements[item.Path] = new VersionChangeReplacement(path, file.Filename, match.Sha512, new ModOrigin
@@ -366,6 +373,21 @@ public sealed partial class InstanceContentController
     /// Reads the mod's own <c>fabric.mod.json</c> requirements. Returns <see langword="null"/> when the file declares no
     /// Minecraft requirement or one of them can't be evaluated, for example for a snapshot version.
     /// </summary>
+    /// <summary>A replacement datapack without a valid pack.mcmeta makes its file incompatible instead of failing the whole check.</summary>
+    private static bool DatapackValid(string path, ModrinthContentKind kind, CancellationToken cancellationToken)
+    {
+        if (kind != ModrinthContentKind.Datapack) return true;
+        try
+        {
+            InstanceContent.ValidateDatapackPackage(path, cancellationToken);
+            return true;
+        }
+        catch (Exception exception) when (exception is InstanceContent.InvalidDatapackPackageException or InvalidDataException)
+        {
+            return false;
+        }
+    }
+
     private static async Task<bool?> ModCompatibilityAsync(string path, string minecraft, string loader, int java,
         CancellationToken cancellationToken)
     {
