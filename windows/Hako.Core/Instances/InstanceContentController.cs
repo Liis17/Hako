@@ -1515,7 +1515,10 @@ public sealed class InstanceContentController
         foreach (var (name, update) in updates)
         {
             var current = items.FirstOrDefault(item => !item.IsDirectory && item.LogicalName.Equals(name, StringComparison.OrdinalIgnoreCase));
-            if (current is null || !PathEquals(current.Path, update.Item.Path)) continue;
+            // A replaced file keeps its name but gets a new write time and hash; its update is no longer valid.
+            if (current is null || !PathEquals(current.Path, update.Item.Path) || current.ModifiedAt != update.Item.ModifiedAt
+                || current.Origin?.Sha512 is { } sha512 && !sha512.Equals(update.CurrentSha512, StringComparison.OrdinalIgnoreCase))
+                continue;
             retained[name] = update with { Item = current };
         }
 
@@ -1715,7 +1718,6 @@ public sealed class InstanceContentController
                     BusyOperation = Operation,
                     IsCheckingUpdates = false,
                     IsLoading = false,
-                    Updates = EmptyUpdates(),
                     Error = null,
                     UpdateMessage = null
                 };

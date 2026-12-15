@@ -5,7 +5,13 @@
     xmlns:local="using:Hako">
     <ScrollViewer x:Name="ProfileScrollViewer" Background="Transparent" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                   AllowDrop="True" DragOver="Profile_DragOver" DragLeave="Profile_DragLeave" Drop="Profile_Drop">
-        <StackPanel MaxWidth="900" HorizontalAlignment="Left" Padding="32" Spacing="24">
+        <!-- Width follows the window, not the widest realized row: ItemsRepeater virtualizes and would otherwise grow on scroll. -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MaxWidth="1000" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+        <StackPanel Padding="32" Spacing="24">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="20">
                 <local:InstanceIconView x:Name="HeaderIcon" Width="76" Height="76" VerticalAlignment="Top" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
@@ -142,5 +148,6 @@
             </StackPanel>
             </StackPanel>
         </StackPanel>
+        </Grid>
     </ScrollViewer>
 </Page>

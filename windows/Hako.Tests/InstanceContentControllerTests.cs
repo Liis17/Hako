@@ -678,6 +678,53 @@ public sealed class InstanceContentControllerTests
     }
 
     [TestMethod]
+    public async Task SingleUpdateKeepsAvailableUpdatesForOtherFiles()
+    {
+        await using var temporary = new TemporaryDirectory();
+        var (store, instance, _, content) = await CreateReadyInstanceAsync(temporary);
+        using var server = new ModrinthServer();
+        server.AddProject("firstmod", "First", "mod");
+        server.AddProject("secondmod", "Second", "mod");
+        var oldFirst = Encoding.UTF8.GetBytes("first-old");
+        var oldSecond = Encoding.UTF8.GetBytes("second-old");
+        var firstVersion = server.AddVersion("firstmod", "firstold", "1.0", "release", "2025-01-01T00:00:00Z",
+            ModrinthContentKind.Mod, [server.File("a.jar", oldFirst)]);
+        var secondVersion = server.AddVersion("secondmod", "secondold", "1.0", "release", "2025-01-01T00:00:00Z",
+            ModrinthContentKind.Mod, [server.File("b.jar", oldSecond)]);
+        var firstNext = server.AddVersion("firstmod", "firstnew", "2.0", "release", "2025-02-01T00:00:00Z",
+            ModrinthContentKind.Mod, [server.File("a.jar", [10])]);
+        var secondNext = server.AddVersion("secondmod", "secondnew", "2.0", "release", "2025-02-01T00:00:00Z",
+            ModrinthContentKind.Mod, [server.File("b.jar", [20])]);
+        server.Recognize(Hash(oldFirst), firstVersion);
+        server.Recognize(Hash(oldSecond), secondVersion);
+        server.AddUpdate(Hash(oldFirst), firstNext);
+        server.AddUpdate(Hash(oldSecond), secondNext);
+        foreach (var (filename, bytes) in new[] { ("a.jar", oldFirst), ("b.jar", oldSecond) })
+        {
+            var source = Path.Combine(temporary.Root, filename);
+            await File.WriteAllBytesAsync(source, bytes);
+            await content.ImportAsync(instance.Id, ModrinthContentKind.Mod, source);
+        }
+        using var modrinth = server.CreateModrinth(temporary.Paths);
+        using var fabric = server.CreateFabric(temporary.Paths);
+        var controller = new InstanceContentController(store, content, modrinth, fabric);
+        await controller.CheckUpdatesAsync(instance.Id, ModrinthContentKind.Mod);
+        var state = controller.GetState(instance.Id, ModrinthContentKind.Mod);
+        Assert.AreEqual(2, state.Updates.Count, state.UpdateMessage?.ToString());
+
+        var result = await controller.UpdateAsync(instance.Id, ModrinthContentKind.Mod,
+            state.Items.Single(item => item.Name == "b.jar"));
+
+        Assert.IsTrue(result.Succeeded, result.Failure?.ToString());
+        var after = controller.GetState(instance.Id, ModrinthContentKind.Mod);
+        CollectionAssert.AreEquivalent(new[] { "a.jar" }, after.Updates.Keys.ToArray());
+        var second = await controller.UpdateAsync(instance.Id, ModrinthContentKind.Mod,
+            after.Items.Single(item => item.Name == "a.jar"));
+        Assert.IsTrue(second.Succeeded, second.Failure?.ToString());
+        Assert.IsFalse(controller.GetState(instance.Id, ModrinthContentKind.Mod).HasUpdates);
+    }
+
+    [TestMethod]
     public async Task StaleUpdateResponseCannotReplaceRenamedInstanceState()
     {
         await using var temporary = new TemporaryDirectory();
