@@ -34,6 +34,7 @@ public sealed partial class SettingsPage : Page, INavigationGuard
     private ProfilePreviewOptions? _previewOptions;
     private bool _updatingSelection;
     private bool _updatingLanguage;
+    private bool _updatingBackdrop;
     private bool _windowVisible;
     private bool _windowActive;
     private bool _screenVisible;
@@ -42,7 +43,6 @@ public sealed partial class SettingsPage : Page, INavigationGuard
     private string? _modelAccountId;
     private string? _modelProfileId;
     private Guid _profileRequestScope;
-    private bool? _isWideProfileLayout;
     private UserSettingsService? _settings;
     private PlaytimeCoordinator? _playtime;
     private InstanceStore? _store;
@@ -207,7 +207,7 @@ public sealed partial class SettingsPage : Page, INavigationGuard
         var hasAccount = account is not null;
 
         ProfileCards.Visibility = Visibility.Visible;
-        MicrosoftProfileCards.Visibility = hasAccount ? Visibility.Visible : Visibility.Collapsed;
+        MicrosoftAccountCard.Visibility = MinecraftAccountCard.Visibility = hasAccount ? Visibility.Visible : Visibility.Collapsed;
         GuestProfilePanel.Visibility = isGuest ? Visibility.Visible : Visibility.Collapsed;
         SignedOutProfilePanel.Visibility = !hasAccount && !isGuest ? Visibility.Visible : Visibility.Collapsed;
 
@@ -236,7 +236,7 @@ public sealed partial class SettingsPage : Page, INavigationGuard
         GuestProfileStatus.Text = HakoStrings.Get("GuestProfileTitle");
         GuestProfileDetails.Text = HakoStrings.Get("GuestProfileDetails");
         var localPlaytimeVisibility = hakoSession is null ? Visibility.Visible : Visibility.Collapsed;
-        AccountPlaytimeCard.Visibility = localPlaytimeVisibility;
+        AccountPlaytimeCard.Visibility = hasAccount ? localPlaytimeVisibility : Visibility.Collapsed;
         GuestPlaytimeTitle.Visibility = localPlaytimeVisibility;
         GuestPlaytimeValue.Visibility = localPlaytimeVisibility;
         GuestPlaytimeTransfer.Visibility = localPlaytimeVisibility;
@@ -272,6 +272,8 @@ public sealed partial class SettingsPage : Page, INavigationGuard
         HakoProviderTitle.Text = HakoStrings.Get("HakoProfileTitle");
         HakoProfileStatus.Text = hakoSession?.Account.Username ?? HakoStrings.Get("HakoProfileNotConnected");
         HakoProfileBadge.Text = HakoStrings.Get((_coordinator?.HakoSessionStatus ?? HakoSessionStatus.SignedOut).ResourceKey());
+        // A signed-out card would show "not connected" twice; the status line already says it.
+        HakoProfileBadge.Visibility = HakoProfileBadge.Text == HakoProfileStatus.Text ? Visibility.Collapsed : Visibility.Visible;
         HakoProfileDetails.Text = hakoSession is null
             ? HakoStrings.Get("HakoProfileSignedOutDetails")
             : string.Format(HakoStrings.Get("HakoProfileDeviceFormat"), hakoSession.DeviceName);
@@ -346,43 +348,6 @@ public sealed partial class SettingsPage : Page, INavigationGuard
         SkinView.SetEligible(true);
     }
 
-    private void ProfilePanel_SizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        var wide = e.NewSize.Width >= 800;
-        if (_isWideProfileLayout == wide)
-        {
-            return;
-        }
-
-        _isWideProfileLayout = wide;
-        ProfileLayout.ColumnDefinitions.Clear();
-        ProfileLayout.ColumnDefinitions.Add(new ColumnDefinition
-        {
-            Width = wide ? new GridLength(360) : new GridLength(1, GridUnitType.Star)
-        });
-        if (wide)
-        {
-            ProfileLayout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        }
-
-        ProfileLayout.RowDefinitions.Clear();
-        ProfileLayout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        ProfileLayout.RowDefinitions.Add(new RowDefinition { Height = wide ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
-        if (!wide)
-        {
-            ProfileLayout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        }
-
-        Grid.SetColumnSpan(ProfileTitle, wide ? 2 : 1);
-        Grid.SetColumn(ProfileCards, 0);
-        Grid.SetRow(ProfileCards, 1);
-        Grid.SetColumn(CharacterPanel, wide ? 1 : 0);
-        Grid.SetRow(CharacterPanel, wide ? 1 : 2);
-        ProfileLayout.ColumnSpacing = wide ? 24 : 0;
-        SkinView.MinHeight = wide ? 400 : 360;
-        SkinView.MinWidth = wide ? 240 : 0;
-    }
-
     private void HakoStrings_LanguageChanged(object? sender, EventArgs e)
     {
         RefreshStrings();
@@ -426,6 +391,12 @@ public sealed partial class SettingsPage : Page, INavigationGuard
         _updatingLanguage = true;
         LanguageBox.SelectedIndex = _coordinator?.Language == AppLanguage.Russian ? 0 : 1;
         _updatingLanguage = false;
+        WindowBackdropLabel.Text = HakoStrings.Get("WindowBackdropLabel");
+        AcrylicBackdropItem.Content = HakoStrings.Get("WindowBackdropAcrylic");
+        MicaBackdropItem.Content = HakoStrings.Get("WindowBackdropMica");
+        _updatingBackdrop = true;
+        WindowBackdropBox.SelectedIndex = WindowBackdrops.Parse(_settings?.Current.WindowBackdrop) == WindowBackdrop.Mica ? 1 : 0;
+        _updatingBackdrop = false;
     }
 
     private void SkinView_HeadImageReady(object? sender, byte[] rgba)
@@ -475,6 +446,29 @@ public sealed partial class SettingsPage : Page, INavigationGuard
         catch
         {
             await ShowErrorAsync("LanguageSaveError");
+        }
+    }
+
+    private async void WindowBackdropBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_updatingBackdrop || _settings is null || WindowBackdropBox.SelectedIndex < 0)
+        {
+            return;
+        }
+
+        var save = _settings.SetWindowBackdropAsync(WindowBackdropBox.SelectedIndex == 1 ? WindowBackdrop.Mica : WindowBackdrop.Acrylic);
+        (App.CurrentWindow as MainWindow)?.ApplySavedBackdrop();
+        try
+        {
+            await save;
+        }
+        catch
+        {
+            (App.CurrentWindow as MainWindow)?.ApplySavedBackdrop();
+            _updatingBackdrop = true;
+            WindowBackdropBox.SelectedIndex = WindowBackdrops.Parse(_settings.Current.WindowBackdrop) == WindowBackdrop.Mica ? 1 : 0;
+            _updatingBackdrop = false;
+            await ShowErrorAsync("WindowBackdropSaveError");
         }
     }
 

@@ -129,6 +129,8 @@ public sealed partial class MainWindow : Window
                 App.RestoreWindowReady();
             }
         };
+        // Left mode opens the pane on first layout; start from the compact rail, the title bar button expands it.
+        RootNavigation.Loaded += (_, _) => RootNavigation.IsPaneOpen = false;
         Activated += Window_Activated;
         VisibilityChanged += Window_VisibilityChanged;
         AppWindow.Changed += AppWindow_Changed;
@@ -236,6 +238,7 @@ public sealed partial class MainWindow : Window
         {
             FlowFrame.Visibility = Visibility.Collapsed;
             RootNavigation.Visibility = Visibility.Visible;
+            AppTitleBar.IsPaneToggleButtonVisible = true;
             UpdateSelection();
 
             switch (screen)
@@ -279,6 +282,7 @@ public sealed partial class MainWindow : Window
 
         _shownInstanceId = null;
         RootNavigation.Visibility = Visibility.Collapsed;
+        AppTitleBar.IsPaneToggleButtonVisible = false;
         UpdateSkinAvailability();
         FlowFrame.Visibility = Visibility.Visible;
         var page = screen switch
@@ -290,6 +294,17 @@ public sealed partial class MainWindow : Window
         };
         FlowFrame.Navigate(page, _coordinator);
     }
+
+    /// <summary>Applies the saved window material; acrylic unless Mica was chosen in settings.</summary>
+    internal void ApplySavedBackdrop()
+    {
+        var mica = WindowBackdrops.Parse(_services.Settings.Current.WindowBackdrop) == WindowBackdrop.Mica;
+        if (mica && SystemBackdrop is not MicaBackdrop) SystemBackdrop = new MicaBackdrop();
+        else if (!mica && SystemBackdrop is not DesktopAcrylicBackdrop) SystemBackdrop = new DesktopAcrylicBackdrop();
+    }
+
+    private void AppTitleBar_PaneToggleRequested(TitleBar sender, object args) =>
+        RootNavigation.IsPaneOpen = !RootNavigation.IsPaneOpen;
 
     private void UpdateSelection()
     {
@@ -376,6 +391,26 @@ public sealed partial class MainWindow : Window
         }
 
         UpdateSelection();
+        UpdatePaneLength();
+    }
+
+    /// <summary>Sizes the expanded pane to its longest label plus a right margin, within 190–250.</summary>
+    private void UpdatePaneLength()
+    {
+        // Labels start about 48 px from the pane edge: item margin, selection indicator and the icon column.
+        const double labelOffset = 48, rightMargin = 25;
+        var longest = RootNavigation.MenuItems.Concat(RootNavigation.FooterMenuItems)
+            .OfType<NavigationViewItem>()
+            .Where(item => item.Visibility == Visibility.Visible && item.Content is string)
+            .Select(item =>
+            {
+                var text = new TextBlock { Text = (string)item.Content, FontSize = 14 };
+                text.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+                return text.DesiredSize.Width;
+            })
+            .DefaultIfEmpty(0)
+            .Max();
+        RootNavigation.OpenPaneLength = Math.Clamp(Math.Ceiling(labelOffset + longest + rightMargin), 190, 250);
     }
 
     private async Task LoadNavigationIconAsync(NavigationViewItem item, GameInstance instance)
@@ -607,6 +642,7 @@ public sealed partial class MainWindow : Window
             ?? _coordinator.Account?.Gamertag
             ?? _coordinator.HakoSession?.Account.Username
             ?? HakoStrings.Get(_coordinator.IsGuest ? "GuestProfileTitle" : "ProfileTitle");
+        UpdatePaneLength();
     }
 
     [DllImport("user32.dll")]

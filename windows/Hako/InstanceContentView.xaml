@@ -22,10 +22,6 @@
                 </StackPanel>
             </StackPanel>
             <TextBlock x:Name="BlockReasonText" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="Collapsed" />
-            <StackPanel x:Name="ContentProgressPanel" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
-                <ProgressRing x:Name="ContentProgress" Width="18" Height="18" IsActive="False" />
-                <TextBlock x:Name="ContentProgressText" VerticalAlignment="Center" />
-            </StackPanel>
             <TextBlock x:Name="ContentEmptyText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Visibility="Collapsed" />
             <TextBlock x:Name="ContentErrorText" TextWrapping="Wrap" IsTextSelectionEnabled="True" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="Collapsed" />
             <TextBlock x:Name="ContentDiagnosticText" TextWrapping="Wrap" IsTextSelectionEnabled="True" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="Collapsed" />

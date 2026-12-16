@@ -281,7 +281,7 @@ Windows собирается на `windows-2025` с .NET 8/MSBuild для x64 и
 package identity выполняет `DeploymentManager.Initialize`. Unpackaged-запуск использует runtime,
 подключённый bootstrapper; self-contained MSIX не требует этих вызовов. Общий автоинициализатор SDK
 отключён в `Hako.csproj`, чтобы не загружать WinUI/runtime в фоновом помощнике.
-`MainWindow` использует Mica под WinUI `TitleBar`; начальная клиентская область 1280×720 эффективных
+`MainWindow` использует `DesktopAcrylicBackdrop` (Mica — по выбору «Фон окна» в настройках) под WinUI `TitleBar`; начальная клиентская область 1280×720 эффективных
 пикселей задаётся с масштабированием по DPI окна.
 Экраны — [[UI/Screens#Windows-клиент]], вход Microsoft — [[Auth/MicrosoftAuth#Windows-клиент]], вход Hako — [[Auth/HakoAuth]],
 хранение — [[Data/Persistence#Windows-клиент]], строки — [[UI/Localization#Windows-клиент]].
@@ -386,7 +386,7 @@ dotnet test windows/Hako.Tests/Hako.Tests.csproj -c Debug
 
 - Windows-релизные CI-сборки x64 и ARM64 с подписью MSIX описаны в разделе CI выше.
 
-Для изолированной разработки Windows-клиента `-p:HakoDev=true` генерирует MSIX manifest под `obj/` с identity `productionName-dev` и display/window name `Hako-dev`. Dev manifest не содержит file association; `HakoPaths.CreateDevelopment` использует `%LOCALAPPDATA%\Hako-dev\{Game,Data,Cache}` и отдельный instance lock. Изолированный path отключает автообновление стабильной версии. По умолчанию dev не читает и не копирует production data; пара `--hako-root`/`--data-root` остаётся рабочим override.
+Для изолированной разработки Windows-клиента `-p:HakoDev=true` генерирует MSIX manifest под `obj/` с identity `productionName.dev` и display/window name `Hako.dev`, поэтому dev-пакет ставится рядом с релизным. Dev manifest не содержит file association; `HakoPaths.CreateDevelopment` использует `%LOCALAPPDATA%\Hako-dev\{Game,Data,Cache}` и отдельный instance lock. Изолированный path отключает автообновление стабильной версии. По умолчанию dev не читает и не копирует production data; пара `--hako-root`/`--data-root` остаётся рабочим override.
 
 ### Ограничения Windows-клиента
 

@@ -633,10 +633,6 @@ public sealed class PlaytimeTests
             "PlaytimeHourFew" => "{0} hours-few",
             "PlaytimeHourMany" => "{0} hours",
             "PlaytimeHourOther" => "{0} hours",
-            "PlaytimeDayOne" => "{0} day",
-            "PlaytimeDayFew" => "{0} days-few",
-            "PlaytimeDayMany" => "{0} days",
-            "PlaytimeDayOther" => "{0} days",
             "PlaytimeZero" => "zero",
             "PlaytimeLessThanMinute" => "under minute",
             _ => key
@@ -645,7 +641,9 @@ public sealed class PlaytimeTests
         Assert.AreEqual("1 minute", PlaytimeFormatter.Format(60, AppLanguage.English, Localize));
         Assert.AreEqual("2 minutes-few", PlaytimeFormatter.Format(120, AppLanguage.Russian, Localize));
         Assert.AreEqual("5 hours", PlaytimeFormatter.Format(18_000, AppLanguage.Russian, Localize));
-        Assert.AreEqual("2 days-few", PlaytimeFormatter.Format(172_800, AppLanguage.Russian, Localize));
+        Assert.AreEqual("48 hours", PlaytimeFormatter.Format(172_800, AppLanguage.Russian, Localize));
+        Assert.AreEqual("25 hours 10 minutes", PlaytimeFormatter.Format(90_600, AppLanguage.Russian, Localize));
+        Assert.AreEqual("22 hours-few", PlaytimeFormatter.Format(79_200, AppLanguage.Russian, Localize));
     }
 
     [TestMethod]

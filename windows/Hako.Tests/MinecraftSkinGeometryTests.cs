@@ -53,6 +53,19 @@ public sealed class MinecraftSkinGeometryTests
         Assert.AreNotEqual(initial.Opaque[0].A.Position, rotated.Opaque[0].A.Position);
     }
 
+    [TestMethod]
+    public void BuildFrame_CapeOuterTextureFacesAwayFromTheBody()
+    {
+        var frame = BuildFrame(slim: false, hasCape: true);
+        var cape = frame.Translucent[..frame.TranslucentCount].Where(t => t.A.UV.Y > 64f / 96).ToArray();
+        // Minecraft draws the cape region at (1,1) on the outside and the region at (12,1) against the back.
+        var outer = cape.Where(t => t.A.UV.X is > 1f / 64 and < 2f / 64 && t.A.UV.Y > 65f / 96).ToArray();
+        var inner = cape.Where(t => t.A.UV.X is > 12f / 64 and < 13f / 64 && t.A.UV.Y > 65f / 96).ToArray();
+
+        Assert.IsTrue(outer.Length > 0 && inner.Length > 0);
+        Assert.IsTrue(outer.Average(t => t.Depth) < inner.Average(t => t.Depth), "The outer cape face must be behind the inner one.");
+    }
+
     private static SkinFrame BuildFrame(
         bool slim,
         bool hasCape,

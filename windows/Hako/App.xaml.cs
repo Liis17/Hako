@@ -13,7 +13,7 @@ namespace Hako;
 public partial class App : Application
 {
 #if HAKO_DEV
-    internal const string ProductName = "Hako-dev";
+    internal const string ProductName = "Hako.dev";
 #else
     internal const string ProductName = "Hako";
 #endif
@@ -158,6 +158,7 @@ public partial class App : Application
         _window.Activate();
 
         await _coordinator.InitializeAsync();
+        (_window as MainWindow)?.ApplySavedBackdrop();
         if (_previewOptions?.Language is { } previewLanguage) await _coordinator.SetLanguageAsync(previewLanguage);
         await _playtime!.RecoverPendingTransferAsync(_coordinator.Account?.Xuid);
         if (_previewOptions is null)

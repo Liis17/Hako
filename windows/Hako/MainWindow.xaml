@@ -6,7 +6,7 @@
     Title="Hako">
 
     <Window.SystemBackdrop>
-        <MicaBackdrop />
+        <DesktopAcrylicBackdrop />
     </Window.SystemBackdrop>
 
     <Grid x:Name="RootGrid">
@@ -16,7 +16,7 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <TitleBar x:Name="AppTitleBar" Title="Hako">
+        <TitleBar x:Name="AppTitleBar" Title="Hako" IsPaneToggleButtonVisible="False" PaneToggleRequested="AppTitleBar_PaneToggleRequested">
             <TitleBar.Resources>
                 <x:Double x:Key="TitleBarCompactHeight">32</x:Double>
                 <x:Double x:Key="TitleBarExpandedHeight">32</x:Double>
@@ -43,10 +43,16 @@
             Grid.Row="2"
             IsBackButtonVisible="Collapsed"
             IsSettingsVisible="False"
-            PaneDisplayMode="LeftCompact"
+            IsPaneToggleButtonVisible="False"
+            IsTitleBarAutoPaddingEnabled="False"
+            PaneDisplayMode="Left"
             SelectionChanged="RootNavigation_SelectionChanged"
             ItemInvoked="RootNavigation_ItemInvoked"
             Visibility="Collapsed">
+            <NavigationView.Resources>
+                <!-- Opaque layer keeps page text readable over the translucent window backdrop. -->
+                <StaticResource x:Key="NavigationViewContentBackground" ResourceKey="SolidBackgroundFillColorTertiaryBrush" />
+            </NavigationView.Resources>
             <NavigationView.MenuItems>
                 <NavigationViewItem x:Name="BuildsNavigationItem" Tag="Builds">
                     <NavigationViewItem.Icon>
