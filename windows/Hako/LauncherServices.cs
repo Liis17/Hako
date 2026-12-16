@@ -39,6 +39,8 @@ internal sealed record LauncherServices(
     PlaytimeCoordinator Playtime)
 {
     public WindowsAppUpdateService Updates { get; set; } = null!;
+    /// <summary>Downloads Hako account avatars; null in preview mode, where no Hako server is used.</summary>
+    public IHakoAvatarService? HakoAvatars { get; set; }
 }
 
 internal enum InstanceProfileSection { Mods, ResourcePacks, Worlds, Screenshots, Settings }

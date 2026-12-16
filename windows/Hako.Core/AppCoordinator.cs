@@ -704,6 +704,7 @@ public sealed class AppCoordinator : INotifyPropertyChanged
             nameof(HakoAccountCoordinator.BotLink) => nameof(HakoBotLink),
             nameof(HakoAccountCoordinator.PendingExpiresAt) => nameof(HakoPendingExpiresAt),
             nameof(HakoAccountCoordinator.RequiresFreshLogin) => nameof(HakoRequiresFreshLogin),
+            nameof(HakoAccountCoordinator.AvatarUpdatedAt) => nameof(HakoAvatarUpdatedAt),
             _ => null
         };
         if (propertyName is not null)
@@ -724,6 +725,7 @@ public sealed class AppCoordinator : INotifyPropertyChanged
     }
 
     public HakoSessionStatus HakoSessionStatus => _hakoAccount.SessionStatus;
+    public DateTimeOffset? HakoAvatarUpdatedAt => _hakoAccount.AvatarUpdatedAt;
     public HakoAttemptPhase HakoAttemptPhase => _hakoAccount.AttemptPhase;
     public HakoAuthErrorKind? HakoAttemptError => _hakoAccount.AttemptError;
     public HakoAuthErrorKind? HakoVerificationError => _hakoAccount.VerificationError;

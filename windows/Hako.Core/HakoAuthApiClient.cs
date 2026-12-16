@@ -8,7 +8,7 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace Hako.Core;
 
-public sealed class HakoAuthApiClient : IHakoAuthService, IHakoPlaytimeService, IDisposable
+public sealed class HakoAuthApiClient : IHakoAuthService, IHakoPlaytimeService, IHakoAvatarService, IDisposable
 {
     public static readonly Uri ServiceBaseAddress = new("https://hako.liis17.com:443/");
 
@@ -138,7 +138,33 @@ public sealed class HakoAuthApiClient : IHakoAuthService, IHakoPlaytimeService, 
             throw new HakoAuthException(HakoAuthErrorKind.InvalidResponse);
         }
 
-        return new HakoMeResult(account, response.Session.DeviceName, response.Session.ExpiresAt);
+        return new HakoMeResult(account, response.Session.DeviceName, response.Session.ExpiresAt, response.AvatarUpdatedAt);
+    }
+
+    public async Task<byte[]?> GetAvatarAsync(string token, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(_baseAddress, "v1/auth/avatar"));
+        SetBearer(request, token);
+        return await ExecuteWithTimeoutAsync(cancellationToken, async operationToken =>
+        {
+            using var response = await SendAsync(request, operationToken);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                return null;
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw await ReadErrorAsync(response, operationToken);
+            }
+
+            if (!string.Equals(response.Content.Headers.ContentType?.MediaType, "image/jpeg", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new HakoAuthException(HakoAuthErrorKind.InvalidResponse);
+            }
+
+            return await ReadBoundedAsync(response.Content, operationToken);
+        });
     }
 
     public async Task LogoutAsync(string token, CancellationToken cancellationToken)
@@ -472,7 +498,8 @@ internal sealed record HakoExchangeResponseDto(
 
 internal sealed record HakoMeResponseDto(
     [property: JsonPropertyName("account")] HakoApiAccountDto? Account,
-    [property: JsonPropertyName("session")] HakoApiSessionDto? Session);
+    [property: JsonPropertyName("session")] HakoApiSessionDto? Session,
+    [property: JsonPropertyName("avatar_updated_at")] DateTimeOffset? AvatarUpdatedAt = null);
 
 internal sealed record HakoApiAccountDto(
     [property: JsonPropertyName("id")] string Id,

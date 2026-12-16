@@ -25,6 +25,7 @@ public partial class App : Application
     private static int _restoreQueueRunning;
     private readonly PlaytimeCoordinator? _playtime;
     private readonly AppCoordinator? _coordinator;
+    private readonly HakoAuthApiClient? _hakoApi;
     private readonly MinecraftSkinPreviewService? _skinPreviewService;
     private readonly ProfilePreviewOptions? _previewOptions;
     private readonly HakoRootLock? _rootLock;
@@ -86,7 +87,7 @@ public partial class App : Application
                 new MicrosoftDeviceAuth(new HttpClient(), TimeProvider.System),
                 playtimeTransfer: _playtime,
                 hakoAccount: new HakoAccountCoordinator(
-                    new HakoAuthApiClient(),
+                    _hakoApi = new HakoAuthApiClient(),
                     new HakoSessionStore(LaunchPaths!.DataRoot)));
         }
 
@@ -152,6 +153,7 @@ public partial class App : Application
             modrinth, modpacks, modpackCatalog, content, contentController, worlds, screenshots, backups,
             worldBackups, restores, previewModrinthHttpClient, _skinPreviewService!, _previewOptions, _playtime!);
 
+        _services.HakoAvatars = _hakoApi;
         _services.Updates = new WindowsAppUpdateService(_services, Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());
 
         _window = new MainWindow(_services);

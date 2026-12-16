@@ -25,7 +25,8 @@ internal sealed record SettingsPageContext(
     UserSettingsService Settings,
     PlaytimeCoordinator Playtime,
     WindowsAppUpdateService Updates,
-    InstanceStore Store);
+    InstanceStore Store,
+    IHakoAvatarService? HakoAvatars);
 
 public sealed partial class SettingsPage : Page, INavigationGuard
 {
@@ -43,6 +44,8 @@ public sealed partial class SettingsPage : Page, INavigationGuard
     private string? _modelAccountId;
     private string? _modelProfileId;
     private Guid _profileRequestScope;
+    private IHakoAvatarService? _hakoAvatars;
+    private string? _hakoAvatarKey;
     private UserSettingsService? _settings;
     private PlaytimeCoordinator? _playtime;
     private InstanceStore? _store;
@@ -77,6 +80,7 @@ public sealed partial class SettingsPage : Page, INavigationGuard
         _skinPreviewService = context.SkinPreviewService;
         _skinPreviewService.AppearanceChanged += SkinAppearanceChanged;
         _previewOptions = context.PreviewOptions;
+        _hakoAvatars = context.HakoAvatars;
         _settings = context.Settings;
         _playtime = context.Playtime;
         _updates = context.Updates;
@@ -271,6 +275,7 @@ public sealed partial class SettingsPage : Page, INavigationGuard
         HakoPlaytimeError.Visibility = cloud?.HasError == true ? Visibility.Visible : Visibility.Collapsed;
         HakoProviderTitle.Text = HakoStrings.Get("HakoProfileTitle");
         HakoProfileStatus.Text = hakoSession?.Account.Username ?? HakoStrings.Get("HakoProfileNotConnected");
+        _ = LoadHakoAvatarAsync();
         HakoProfileBadge.Text = HakoStrings.Get((_coordinator?.HakoSessionStatus ?? HakoSessionStatus.SignedOut).ResourceKey());
         // A signed-out card would show "not connected" twice; the status line already says it.
         HakoProfileBadge.Visibility = HakoProfileBadge.Text == HakoProfileStatus.Text ? Visibility.Collapsed : Visibility.Visible;
@@ -397,6 +402,47 @@ public sealed partial class SettingsPage : Page, INavigationGuard
         _updatingBackdrop = true;
         WindowBackdropBox.SelectedIndex = WindowBackdrops.Parse(_settings?.Current.WindowBackdrop) == WindowBackdrop.Mica ? 1 : 0;
         _updatingBackdrop = false;
+    }
+
+    /// <summary>Downloads the Hako avatar when the account or its server-side version changes.</summary>
+    private async Task LoadHakoAvatarAsync()
+    {
+        var session = _coordinator?.HakoSession;
+        var updatedAt = _coordinator?.HakoAvatarUpdatedAt;
+        var key = session is null || updatedAt is null ? null : $"{session.Account.Id}:{updatedAt.Value.UtcTicks}";
+        if (key == _hakoAvatarKey) return;
+        _hakoAvatarKey = key;
+        if (key is null || _hakoAvatars is null)
+        {
+            HakoAvatar.Source = null;
+            HakoAvatar.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        try
+        {
+            var jpeg = await _hakoAvatars.GetAvatarAsync(session!.Token, CancellationToken.None);
+            if (_hakoAvatarKey != key) return;
+            if (jpeg is null)
+            {
+                HakoAvatar.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            var bitmap = new BitmapImage();
+            using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+            await stream.WriteAsync(System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.AsBuffer(jpeg));
+            stream.Seek(0);
+            await bitmap.SetSourceAsync(stream);
+            if (_hakoAvatarKey != key) return;
+            HakoAvatar.Source = bitmap;
+            HakoAvatar.Visibility = Visibility.Visible;
+        }
+        catch (Exception)
+        {
+            // A failed download keeps the placeholder; the next verification or profile visit tries again.
+            if (_hakoAvatarKey == key) _hakoAvatarKey = null;
+        }
     }
 
     private void SkinView_HeadImageReady(object? sender, byte[] rgba)

@@ -213,6 +213,48 @@ public sealed class HakoAuthApiTests
     }
 
     [TestMethod]
+    public async Task AvatarIsReadFromMeAndDownloadedAsJpeg()
+    {
+        var jpeg = new byte[] { 0xFF, 0xD8, 0xFF, 0xD9 };
+        using var http = new HttpClient(new CallbackHttpHandler((request, _) =>
+        {
+            Assert.AreEqual("private-session-value", request.Headers.Authorization?.Parameter);
+            if (request.RequestUri!.AbsolutePath == "/v1/auth/me")
+            {
+                return Task.FromResult(JsonResponse(HttpStatusCode.OK,
+                    """{"account":{"id":"account-id","username":"Player_123","created_at":"2024-11-01T00:00:00Z"},"session":{"device_name":"Gaming PC","expires_at":"2027-01-15T00:00:00Z"},"avatar_updated_at":"2026-12-16T10:00:00Z"}"""));
+            }
+
+            Assert.AreEqual("/v1/auth/avatar", request.RequestUri.AbsolutePath);
+            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(jpeg) };
+            response.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/jpeg");
+            return Task.FromResult(response);
+        }));
+        var client = new HakoAuthApiClient(http, new Uri("https://hako.liis17.com/"));
+
+        var me = await client.GetMeAsync("private-session-value", CancellationToken.None);
+        Assert.AreEqual(DateTimeOffset.Parse("2026-12-16T10:00:00Z"), me.AvatarUpdatedAt);
+        CollectionAssert.AreEqual(jpeg, await client.GetAvatarAsync("private-session-value", CancellationToken.None));
+    }
+
+    [TestMethod]
+    public async Task MissingAvatarIsNullAndOtherFailuresThrow()
+    {
+        using var missingHttp = new HttpClient(new CallbackHttpHandler((_, _) => Task.FromResult(JsonResponse(
+            HttpStatusCode.NotFound, """{"error":{"code":"avatar_not_found","message":"No avatar."}}"""))));
+        Assert.IsNull(await new HakoAuthApiClient(missingHttp, new Uri("https://hako.liis17.com/"))
+            .GetAvatarAsync("private-session-value", CancellationToken.None));
+
+        using var htmlHttp = new HttpClient(new CallbackHttpHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("<html></html>", System.Text.Encoding.UTF8, "text/html")
+        })));
+        var error = await Assert.ThrowsExactlyAsync<HakoAuthException>(() => new HakoAuthApiClient(htmlHttp, new Uri("https://hako.liis17.com/"))
+            .GetAvatarAsync("private-session-value", CancellationToken.None));
+        Assert.AreEqual(HakoAuthErrorKind.InvalidResponse, error.Kind);
+    }
+
+    [TestMethod]
     public void HakoSessionTokensStayOutOfRecordDiagnostics()
     {
         var account = new HakoAccount("account-id", "Player_123", DateTimeOffset.UtcNow);

@@ -28,6 +28,7 @@ public sealed partial class MainWindow : Window
     private bool _windowActive;
     private bool _windowVisible;
     private bool _closed;
+    private string? _accountIconProfileId;
     private bool _closeConfirmed;
     private bool _closeRequested;
     private bool _navigating;
@@ -118,6 +119,7 @@ public sealed partial class MainWindow : Window
         _instancesRefresh = new CoalescedRefresh(DispatcherQueue, RefreshInstanceItems);
         SetInitialWindowSize();
         _coordinator.PropertyChanged += Coordinator_PropertyChanged;
+        _services.SkinPreview.AppearanceChanged += SkinPreview_AppearanceChanged;
         _services.Store.InstancesChanged += Store_InstancesChanged;
         _services.Updates.Coordinator.Changed += Updates_Changed;
         HakoStrings.LanguageChanged += Updates_Changed;
@@ -212,7 +214,7 @@ public sealed partial class MainWindow : Window
         }
         else if (e.PropertyName is nameof(AppCoordinator.IsGuest) or nameof(AppCoordinator.Account)
                  or nameof(AppCoordinator.HakoSession) or nameof(AppCoordinator.HakoSessionStatus)
-                 or nameof(AppCoordinator.HakoVerificationError))
+                 or nameof(AppCoordinator.HakoVerificationError) or nameof(AppCoordinator.HakoAvatarUpdatedAt))
         {
             UpdateNavigationLabels();
             if (ShellFrame.Content is SettingsPage currentSettingsPage)
@@ -267,7 +269,7 @@ public sealed partial class MainWindow : Window
                 case LauncherScreen.Settings when ShellFrame.Content is not SettingsPage:
                     ShellFrame.Navigate(
                         typeof(SettingsPage),
-                        new SettingsPageContext(_coordinator, _skinPreviewService, _previewOptions, _services.Settings, _services.Playtime, _services.Updates, _services.Store));
+                        new SettingsPageContext(_coordinator, _skinPreviewService, _previewOptions, _services.Settings, _services.Playtime, _services.Updates, _services.Store, _services.HakoAvatars));
                     break;
             }
 
@@ -605,6 +607,7 @@ public sealed partial class MainWindow : Window
         _windowVisible = false;
         _instancesRefresh.Stop();
         _coordinator.PropertyChanged -= Coordinator_PropertyChanged;
+        _services.SkinPreview.AppearanceChanged -= SkinPreview_AppearanceChanged;
         _services.Store.InstancesChanged -= Store_InstancesChanged;
         _services.Updates.Coordinator.Changed -= Updates_Changed;
         HakoStrings.LanguageChanged -= Updates_Changed;
@@ -643,6 +646,67 @@ public sealed partial class MainWindow : Window
             ?? _coordinator.HakoSession?.Account.Username
             ?? HakoStrings.Get(_coordinator.IsGuest ? "GuestProfileTitle" : "ProfileTitle");
         UpdatePaneLength();
+        _ = UpdateAccountIconAsync();
+    }
+
+    private void SkinPreview_AppearanceChanged(object? sender, EventArgs e) => _dispatcher.TryEnqueue(() =>
+    {
+        // A saved skin changes the head; drop the shown one so it is loaded again.
+        _accountIconProfileId = null;
+        if (!_closed) _ = UpdateAccountIconAsync();
+    });
+
+    /// <summary>Shows the Minecraft head instead of the generic account icon once Minecraft is signed in.</summary>
+    private async Task UpdateAccountIconAsync()
+    {
+        var profileId = _coordinator.Account is { MinecraftName.Length: > 0, MinecraftProfileId.Length: > 0 } account
+            ? account.MinecraftProfileId
+            : null;
+        if (profileId == _accountIconProfileId) return;
+        _accountIconProfileId = profileId;
+        if (profileId is null)
+        {
+            AccountNavigationItem.Icon = new SymbolIcon(Symbol.Contact);
+            return;
+        }
+
+        try
+        {
+            var skin = _services.PreviewOptions?.Mode == ProfilePreviewMode.Fixture
+                ? await _services.SkinPreview.LoadFixtureAsync(profileId)
+                : await _services.SkinPreview.LoadAsync(profileId, Guid.NewGuid());
+            if (_closed || _accountIconProfileId != profileId) return;
+            var bitmap = new Microsoft.UI.Xaml.Media.Imaging.WriteableBitmap(64, 64);
+            using (var stream = System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.AsStream(bitmap.PixelBuffer))
+            {
+                var bgra = MinecraftSkinHeadBitmapConverter.ConvertStraightRgbaToPremultipliedBgra(RoundCorners(skin.HeadRgba));
+                stream.Write(bgra, 0, bgra.Length);
+            }
+
+            bitmap.Invalidate();
+            AccountNavigationItem.Icon = new ImageIcon { Source = bitmap };
+        }
+        catch (Exception)
+        {
+            // The generic icon stays when the skin cannot be loaded; the next account change retries.
+            if (_accountIconProfileId == profileId) _accountIconProfileId = null;
+        }
+    }
+
+    /// <summary>Clears the corners of a 64×64 RGBA head so the icon matches the rounded avatars.</summary>
+    private static byte[] RoundCorners(byte[] rgba)
+    {
+        const int size = 64, radius = 12;
+        var result = (byte[])rgba.Clone();
+        for (var y = 0; y < size; y++)
+        for (var x = 0; x < size; x++)
+        {
+            var dx = Math.Max(0, Math.Max(radius - x, x - (size - 1 - radius)));
+            var dy = Math.Max(0, Math.Max(radius - y, y - (size - 1 - radius)));
+            if (dx * dx + dy * dy > radius * radius) result[(y * size + x) * 4 + 3] = 0;
+        }
+
+        return result;
     }
 
     [DllImport("user32.dll")]

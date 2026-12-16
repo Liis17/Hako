@@ -237,11 +237,12 @@
                         <local:TilePanel x:Name="ProfileCards" MinColumnWidth="320" Spacing="12">
                             <Border x:Name="MicrosoftAccountCard" Padding="16" CornerRadius="12" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                                 <Grid ColumnDefinitions="72,*" ColumnSpacing="12">
-                                    <Grid Width="64" Height="64" VerticalAlignment="Center">
-                                        <Ellipse Fill="{ThemeResource ControlFillColorSecondaryBrush}" />
-                                        <FontIcon x:Name="AvatarPlaceholder" Glyph="&#xE77B;" FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                        <Image x:Name="AccountAvatar" Width="64" Height="64" Visibility="Collapsed" ImageFailed="AccountAvatar_ImageFailed" />
-                                    </Grid>
+                                    <Border Width="64" Height="64" CornerRadius="10" Background="{ThemeResource ControlFillColorSecondaryBrush}" VerticalAlignment="Center">
+                                        <Grid>
+                                            <FontIcon x:Name="AvatarPlaceholder" Glyph="&#xE77B;" FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <Image x:Name="AccountAvatar" Width="64" Height="64" Stretch="UniformToFill" Visibility="Collapsed" ImageFailed="AccountAvatar_ImageFailed" />
+                                        </Grid>
+                                    </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                                             <TextBlock x:Name="ProfileStatus" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
@@ -303,15 +304,24 @@
                             </Border>
                             <Border x:Name="HakoProviderPanel" Padding="16" CornerRadius="12" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                                 <StackPanel Spacing="12">
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                        <TextBlock x:Name="HakoProviderTitle" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                        <TextBlock x:Name="HakoProfileBadge" Grid.Column="1" FontSize="12" Foreground="{ThemeResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
+                                    <Grid ColumnDefinitions="72,*" ColumnSpacing="12">
+                                        <!-- Telegram avatar from the Hako server, rounded like the Xbox and Minecraft pictures. -->
+                                        <Border Width="64" Height="64" CornerRadius="10" Background="{ThemeResource ControlFillColorSecondaryBrush}" VerticalAlignment="Top">
+                                            <Grid>
+                                                <FontIcon Glyph="&#xE77B;" FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                <Image x:Name="HakoAvatar" Width="64" Height="64" Stretch="UniformToFill" Visibility="Collapsed" />
+                                            </Grid>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Spacing="4">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                                <TextBlock x:Name="HakoProviderTitle" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                <TextBlock x:Name="HakoProfileBadge" Grid.Column="1" FontSize="12" Foreground="{ThemeResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
+                                            </Grid>
+                                            <TextBlock x:Name="HakoProfileStatus" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                            <TextBlock x:Name="HakoProfileDetails" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                            <TextBlock x:Name="HakoProfileError" Foreground="{ThemeResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Visibility="Collapsed" />
+                                        </StackPanel>
                                     </Grid>
-                                    <StackPanel Spacing="4">
-                                        <TextBlock x:Name="HakoProfileStatus" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                        <TextBlock x:Name="HakoProfileDetails" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
-                                        <TextBlock x:Name="HakoProfileError" Foreground="{ThemeResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Visibility="Collapsed" />
-                                    </StackPanel>
                                     <StackPanel x:Name="HakoPlaytimePanel" Spacing="4" Visibility="Collapsed">
                                         <TextBlock x:Name="HakoPlaytimeTitle" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                         <TextBlock x:Name="HakoPlaytimeValue" FontSize="22" FontWeight="SemiBold" />
