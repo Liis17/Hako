@@ -65,7 +65,8 @@ An approved request returns `200` with a one-time session `token`, `token_expire
 
 ### Current account and logout
 
-- `GET /v1/auth/me` with `Authorization: Bearer <token>` returns `account` (`id`, `username`, `created_at`) and `session` (`device_name`, `expires_at`).
+- `GET /v1/auth/me` with `Authorization: Bearer <token>` returns `account` (`id`, `username`, `created_at`), `session` (`device_name`, `expires_at`) and `avatar_updated_at` (RFC 3339 timestamp, or `null` when the account has no avatar).
+- `GET /v1/auth/avatar` with the same header returns the account's Telegram avatar as a 128×128 `image/jpeg`, or `404 avatar_not_found` when there is none or avatar storage is not configured. Clients use `avatar_updated_at` to decide when to download it again.
 - `POST /v1/auth/logout` with the same header revokes the current session and returns `204` with no body.
 
 `GET /v1/auth/me` response shape:
@@ -73,9 +74,12 @@ An approved request returns `200` with a one-time session `token`, `token_expire
 ```json
 {
   "account": {"id":"<uuid>","username":"Player_123","created_at":"<RFC3339 timestamp>"},
-  "session": {"device_name":"Gaming PC","expires_at":"<RFC3339 timestamp>"}
+  "session": {"device_name":"Gaming PC","expires_at":"<RFC3339 timestamp>"},
+  "avatar_updated_at": "<RFC3339 timestamp or null>"
 }
 ```
+
+Avatars come from the user's current Telegram profile photo. A background worker checks each account once a day (new accounts right away): it picks the smallest photo size of at least 128 px, center-crops it to a 128×128 JPEG and stores it as `avatars/<account id>.jpg` in the avatar bucket. An unchanged photo (same Telegram `file_unique_id`) is not downloaded again; a removed or hidden photo deletes the stored avatar. Avatar requests renew the session like `/v1/auth/me`.
 
 Successful `/v1/auth/me` and internal token checks renew an active session to 14 days after the request. `/v1/auth/logout` requires an active session and revokes it immediately. An expired or revoked token cannot be renewed. Each login creates a separate session. Token values are stored as hashes in PostgreSQL.
 

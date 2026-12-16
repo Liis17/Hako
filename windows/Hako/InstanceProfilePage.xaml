@@ -20,8 +20,12 @@
                     <TextBlock x:Name="PlaytimeText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="Collapsed" />
                     <TextBlock x:Name="PlaytimeErrorText" FontSize="12" Foreground="{ThemeResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Visibility="Collapsed" />
                 </StackPanel>
-                <Grid Grid.Column="2" ColumnDefinitions="Auto,Auto" ColumnSpacing="10" VerticalAlignment="Top">
-                    <StackPanel x:Name="PlayPanel" MaxWidth="280" Spacing="8" HorizontalAlignment="Right">
+                <Grid Grid.Column="2" ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="10" VerticalAlignment="Top">
+                    <StackPanel x:Name="ContentProgressPanel" Orientation="Horizontal" Spacing="8" Height="36" VerticalAlignment="Top" Visibility="Collapsed">
+                        <ProgressRing x:Name="ContentProgress" Width="16" Height="16" IsActive="False" />
+                        <TextBlock x:Name="ContentProgressText" VerticalAlignment="Center" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                    <StackPanel x:Name="PlayPanel" Grid.Column="1" MaxWidth="280" Spacing="8" HorizontalAlignment="Right">
                         <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right">
                             <TextBlock x:Name="OfflineNameText" VerticalAlignment="Center" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             <Button x:Name="PlayButton" Style="{ThemeResource AccentButtonStyle}" Padding="20,8" Click="PlayButton_Click">
@@ -41,7 +45,7 @@
                             <HyperlinkButton x:Name="RetrySessionButton" FontSize="12" Visibility="Collapsed" Click="RetrySessionButton_Click" />
                         </StackPanel>
                     </StackPanel>
-                    <Button x:Name="ActionsButton" Grid.Column="1" Height="36" VerticalAlignment="Top">
+                    <Button x:Name="ActionsButton" Grid.Column="2" Height="36" VerticalAlignment="Top">
                         <FontIcon Glyph="&#xE712;" FontSize="16" />
                         <Button.Flyout>
                             <MenuFlyout x:Name="ActionsMenu" Placement="BottomEdgeAlignedRight" Opening="ActionsMenu_Opening">

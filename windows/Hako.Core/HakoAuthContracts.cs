@@ -137,7 +137,11 @@ public sealed record HakoExchangeResult(string Token, DateTimeOffset TokenExpire
     }
 }
 
-public sealed record HakoMeResult(HakoAccount Account, string DeviceName, DateTimeOffset SessionExpiresAt);
+public sealed record HakoMeResult(
+    HakoAccount Account,
+    string DeviceName,
+    DateTimeOffset SessionExpiresAt,
+    DateTimeOffset? AvatarUpdatedAt = null);
 
 public interface IHakoAuthService
 {
@@ -147,6 +151,12 @@ public interface IHakoAuthService
     Task<HakoExchangeResult> ExchangeAsync(HakoPendingAuthRequest request, CancellationToken cancellationToken);
     Task<HakoMeResult> GetMeAsync(string token, CancellationToken cancellationToken);
     Task LogoutAsync(string token, CancellationToken cancellationToken);
+}
+
+/// <summary>Downloads the Hako account's Telegram avatar, a 128×128 JPEG, or null when it has none.</summary>
+public interface IHakoAvatarService
+{
+    Task<byte[]?> GetAvatarAsync(string token, CancellationToken cancellationToken);
 }
 
 public interface IHakoSessionStore

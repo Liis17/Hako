@@ -12,20 +12,12 @@ public static class PlaytimeFormatter
         if (minutes == 0) return localize("PlaytimeLessThanMinute");
         if (minutes < 60) return Unit(minutes, "Minute", language, localize);
 
+        // Long playtimes stay in hours: days hide the exact amount that players compare.
         var hours = minutes / 60;
         var remainingMinutes = minutes % 60;
-        if (hours < 24)
-        {
-            return remainingMinutes == 0
-                ? Unit(hours, "Hour", language, localize)
-                : Unit(hours, "Hour", language, localize) + " " + Unit(remainingMinutes, "Minute", language, localize);
-        }
-
-        var days = hours / 24;
-        var remainingHours = hours % 24;
-        return remainingHours == 0
-            ? Unit(days, "Day", language, localize)
-            : Unit(days, "Day", language, localize) + " " + Unit(remainingHours, "Hour", language, localize);
+        return remainingMinutes == 0
+            ? Unit(hours, "Hour", language, localize)
+            : Unit(hours, "Hour", language, localize) + " " + Unit(remainingMinutes, "Minute", language, localize);
     }
 
     private static string Unit(long value, string unit, AppLanguage language, Func<string, string> localize)

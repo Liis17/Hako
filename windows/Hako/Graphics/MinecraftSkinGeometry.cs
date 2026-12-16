@@ -200,10 +200,12 @@ public static class MinecraftSkinGeometry
         var right = (uv.X + uv.Z - UvInset) / TextureWidth;
         var top = (uv.Y + textureYOffset + UvInset) / AtlasHeight;
         var bottom = (uv.Y + textureYOffset + uv.W - UvInset) / AtlasHeight;
-        result[0] = TransformVertex(p0, left, bottom, cube.Shade(face), cube, rootRotation, capeRotation, limbRotations);
-        result[1] = TransformVertex(p1, right, bottom, cube.Shade(face), cube, rootRotation, capeRotation, limbRotations);
-        result[2] = TransformVertex(p2, right, top, cube.Shade(face), cube, rootRotation, capeRotation, limbRotations);
-        result[3] = TransformVertex(p3, left, top, cube.Shade(face), cube, rootRotation, capeRotation, limbRotations);
+        // The turned cape keeps the lighting of the side it ends up on.
+        var shade = cube.Shade(cube.PartIndex == 6 ? face switch { 0 => 1, 1 => 0, 2 => 3, 3 => 2, _ => face } : face);
+        result[0] = TransformVertex(p0, left, bottom, shade, cube, rootRotation, capeRotation, limbRotations);
+        result[1] = TransformVertex(p1, right, bottom, shade, cube, rootRotation, capeRotation, limbRotations);
+        result[2] = TransformVertex(p2, right, top, shade, cube, rootRotation, capeRotation, limbRotations);
+        result[3] = TransformVertex(p3, left, top, shade, cube, rootRotation, capeRotation, limbRotations);
     }
 
     private static MinecraftSkinVertex TransformVertex(
@@ -223,7 +225,8 @@ public static class MinecraftSkinGeometry
         }
         else if (cube.PartIndex == 6)
         {
-            position = Vector3.Transform(position, capeRotation);
+            // Minecraft turns the cape 180 degrees around Y, so the (1,1) texture region faces away from the body.
+            position = Vector3.Transform(new Vector3(-position.X, position.Y, -position.Z), capeRotation);
         }
         position += cube.Pivot;
         position = Vector3.Transform(position, rootRotation) * PixelsToWorld;

@@ -22,6 +22,7 @@ public sealed class HakoAccountCoordinator : INotifyPropertyChanged, IDisposable
     private Uri? _botLink;
     private DateTimeOffset? _pendingExpiresAt;
     private bool _requiresFreshLogin;
+    private DateTimeOffset? _avatarUpdatedAt;
     private bool _disposed;
     private long _attemptGeneration;
     private long _sessionGeneration;
@@ -54,6 +55,8 @@ public sealed class HakoAccountCoordinator : INotifyPropertyChanged, IDisposable
     public Uri? BotLink => _botLink;
     public DateTimeOffset? PendingExpiresAt => _pendingExpiresAt;
     public bool RequiresFreshLogin => _requiresFreshLogin;
+    /// <summary>When the server's avatar last changed, from the latest verification; null when unknown or absent.</summary>
+    public DateTimeOffset? AvatarUpdatedAt => _avatarUpdatedAt;
     public TimeSpan PendingTimeRemaining
     {
         get
@@ -248,7 +251,7 @@ public sealed class HakoAccountCoordinator : INotifyPropertyChanged, IDisposable
                         SetSessionLocked(session);
                         SetSessionStatusLocked(HakoSessionStatus.Verified);
                         SetVerificationErrorLocked(null);
-                        _lastVerificationAttemptAt = _timeProvider.GetUtcNow();
+                        // No throttle stamp here: the first profile visit after login still calls /me, which also reports the avatar.
                         ClearPendingRequestLocked();
                         SetAttemptErrorLocked(null);
                         SetAttemptPhaseLocked(HakoAttemptPhase.Idle);
@@ -421,6 +424,7 @@ public sealed class HakoAccountCoordinator : INotifyPropertyChanged, IDisposable
 
                     commit();
                     SetSessionLocked(renewed);
+                    SetPropertyLocked(ref _avatarUpdatedAt, result.AvatarUpdatedAt, nameof(AvatarUpdatedAt));
                     SetSessionStatusLocked(HakoSessionStatus.Verified);
                     SetVerificationErrorLocked(null);
                     return true;
@@ -801,6 +805,11 @@ public sealed class HakoAccountCoordinator : INotifyPropertyChanged, IDisposable
         if (ReferenceEquals(_session, value))
         {
             return;
+        }
+
+        if (value?.Account.Id != _session?.Account.Id)
+        {
+            SetPropertyLocked(ref _avatarUpdatedAt, null, nameof(AvatarUpdatedAt));
         }
 
         _session = value;

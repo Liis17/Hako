@@ -77,7 +77,10 @@ Microsoft. При успехе токены сохраняются в `TokenKeyc
 
 Экраны WinUI 3 в `windows/Hako/`. `MainWindow` (`windows/Hako/MainWindow.xaml.cs`) показывает страницу по
 `LauncherScreen` из `AppCoordinator.Screen` (`windows/Hako.Core/AppCoordinator.cs`). Фон окна — системный
-`MicaBackdrop` в `windows/Hako/MainWindow.xaml`; WinUI `TitleBar` показывает Hako, а экраны и `NavigationView` расположены под заголовком.
+`DesktopAcrylicBackdrop` в `windows/Hako/MainWindow.xaml`; «Основные → Фон окна» переключает его на `MicaBackdrop`
+(`MainWindow.ApplySavedBackdrop` после загрузки настроек и при смене). WinUI `TitleBar` стандартной высоты 32 показывает Hako и кнопку
+раскрытия панели навигации; экраны и `NavigationView` расположены под заголовком. Содержимое `NavigationView` лежит на непрозрачной
+подложке `SolidBackgroundFillColorTertiaryBrush` (`NavigationViewContentBackground`), чтобы текст читался поверх полупрозрачного фона.
 Иконки Windows в `windows/Hako/Assets/` используют коробку с сакурой из `macos/Hako/Hako/AppIcon.icon/Assets/box.png`
 на бело-розовом градиенте: `AppIcon.ico` встроена в EXE и задаётся через `AppWindow.SetIcon`, `AppIcon.png` используется
 в `TitleBar`, PNG-ресурсы логотипов и заставки подключены через `Package.appxmanifest`.
@@ -127,7 +130,8 @@ Microsoft. При успехе токены сохраняются в `TokenKeyc
 ### Навигация
 
 - Для `Builds`, `Instance`, `InstanceCreation` и `Settings` `MainWindow` показывает `RootNavigation`
-  (`NavigationView`, `PaneDisplayMode=LeftCompact`) — аналог рейла macOS: «Сборки», разделитель, пункты сборок
+  (`NavigationView`, `PaneDisplayMode=Left`, при запуске свёрнута до узкого рейла, раскрытая ширина — самая длинная подпись + 25 px в пределах 190–250; кнопка в `TitleBar` раскрывает панель
+  inline, сдвигая содержимое, а не поверх него) — аналог рейла macOS: «Сборки», разделитель, пункты сборок
   (иконка, имя, подсказка с версией) и «+» (`SelectsOnInvoked=False`, открывает `InstanceCreationChoiceDialog`);
   в `FooterMenuItems` — «Настройки» и аккаунт (Minecraft name, Xbox gamertag, затем Hako username или «Гость»), который открывает раздел «Профиль».
   Пункты сборок обновляются на месте по `InstanceStore.InstancesChanged`; если выбранная сборка исчезла,
@@ -170,15 +174,20 @@ Microsoft. При успехе токены сохраняются в `TokenKeyc
   датапаки, ресурспаки, резервные копии сборок и резервные копии миров. Два вида резервных копий показаны
   отдельными строками; размер считается по логической длине файлов, reparse points пропускаются, обход
   выполняется в фоне и отменяется при уходе из раздела.
-- «Профиль» для Microsoft-аккаунта показывает слева две оформленные карточки: Xbox (аватар
-  `AccountAvatar`, при ошибке загрузки — `FontIcon`, gamertag и email) и Minecraft (пиксельная голова
-  с лицом/шапкой, ник и бейдж `Java Edition`). Если Minecraft не подключён, карточка объясняет это
-  и показывает Steve; гостевое состояние остаётся прежним и 3D-модель не показывается. Кнопка выхода
-  находится под карточками.
-- При фактической ширине `ProfilePanel` от 800 DIP карточки занимают левую колонку минимум 360 DIP,
-  модель — правую минимум 240 DIP, между ними 24 DIP; область модели минимум 400 DIP по высоте.
-  Ниже 800 DIP модель становится строкой под карточками высотой 360 DIP. В коротком окне содержимое
-  Settings прокручивается. Смена языка обновляет текст без смены UUID или повторной загрузки.
+- «Профиль» раскладывает карточки плитками (`windows/Hako/TilePanel.cs`): столько равных колонок шириной
+  от 320 DIP, сколько помещается, каждая видимая карточка идёт в самую короткую колонку. Порядок: Xbox
+  (аватар `AccountAvatar`, при ошибке загрузки — `FontIcon`, gamertag, email и выход) или карточка гостя/
+  входа, карточка персонажа (3D-модель высотой 400 DIP и «Изменить персонажа»), Minecraft (пиксельная
+  голова, ник и бейдж `Java Edition`), время в Minecraft и аккаунт Hako. Видимость задаётся каждой карточке,
+  поэтому пустые плитки не занимают место. Бейдж статуса Hako стоит в строке заголовка и скрыт, если
+  совпадает со строкой статуса. Аватар Xbox, голова Minecraft и аватар Hako — квадраты 64 DIP со скруглением 10.
+  Аватар Hako — Telegram-фото с сервера (`GET /v1/auth/avatar`, [[Server/Auth#Avatars]]): `SettingsPage`
+  скачивает его через `IHakoAvatarService`, когда меняется аккаунт или `avatar_updated_at` из последней проверки
+  `/v1/auth/me` (`HakoAccountCoordinator.AvatarUpdatedAt`, только в памяти, `session.dat` не меняется). В рейле
+  пункт аккаунта показывает голову Minecraft (скруглённую через альфу) вместо иконки, если вход в Minecraft выполнен;
+  после сохранения скина голова перезагружается. Если Minecraft не подключён, карточка объясняет это и показывает Steve;
+  без Microsoft-аккаунта 3D-модель не показывается. В коротком окне содержимое Settings прокручивается.
+  Смена языка обновляет текст без смены UUID или повторной загрузки.
 - Выход открывает `ContentDialog` с подтверждением (`SignOutButton_Click`). Подтверждение вызывает
   `AppCoordinator.LogoutAsync`; при ошибке удаления показывается `LogoutFailed`.
 

@@ -42,6 +42,12 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
     {
         InitializeComponent();
         ParametersEditor.Changed += (_, _) => ScheduleSave(immediate: false);
+        ContentSection.ProgressChanged += (_, text) =>
+        {
+            ContentProgress.IsActive = text is not null;
+            ContentProgressPanel.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
+            ContentProgressText.Text = text ?? "";
+        };
         IconPicker.Changed += (_, _) =>
         {
             _iconDataToSave = IconPicker.IconData;

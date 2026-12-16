@@ -140,6 +140,10 @@ Hako</value></data>
   <data name="ErrorTitle" xml:space="preserve"><value>Error</value></data>
   <data name="CloseButton" xml:space="preserve"><value>Close</value></data>
   <data name="LanguageSaveError" xml:space="preserve"><value>The selected language could not be saved.</value></data>
+  <data name="WindowBackdropLabel" xml:space="preserve"><value>Window background</value></data>
+  <data name="WindowBackdropAcrylic" xml:space="preserve"><value>Acrylic</value></data>
+  <data name="WindowBackdropMica" xml:space="preserve"><value>Mica</value></data>
+  <data name="WindowBackdropSaveError" xml:space="preserve"><value>The window background could not be saved.</value></data>
   <data name="HakoAlreadyOpen" xml:space="preserve"><value>Hako is already open and using these folders. Close the other instance and try again.</value></data>
   <data name="StartupInvalidArguments" xml:space="preserve"><value>Hako was started with invalid command-line arguments. Check the options and try again.</value></data>
   <data name="StartupStorageUnavailable" xml:space="preserve"><value>Hako couldn't access its data folders. Check permissions and try again.</value></data>
@@ -613,10 +617,6 @@ Hako</value></data>
   <data name="PlaytimeHourFew" xml:space="preserve"><value>{0} hours</value></data>
   <data name="PlaytimeHourMany" xml:space="preserve"><value>{0} hours</value></data>
   <data name="PlaytimeHourOther" xml:space="preserve"><value>{0} hours</value></data>
-  <data name="PlaytimeDayOne" xml:space="preserve"><value>{0} day</value></data>
-  <data name="PlaytimeDayFew" xml:space="preserve"><value>{0} days</value></data>
-  <data name="PlaytimeDayMany" xml:space="preserve"><value>{0} days</value></data>
-  <data name="PlaytimeDayOther" xml:space="preserve"><value>{0} days</value></data>
   <data name="PlaytimeStorageError" xml:space="preserve"><value>Minecraft playtime could not be updated because of a storage error.</value></data>
   <data name="PlaytimeHelperStartFailed" xml:space="preserve"><value>Could not start the background playtime helper. Time will be updated while Hako is open.</value></data>
   <data name="PlaytimeErrorDetails" xml:space="preserve"><value>Details: {0}</value></data>

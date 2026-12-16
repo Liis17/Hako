@@ -11,6 +11,7 @@ public sealed class UserSettingsService(IUserSettingsStore store)
     private bool _loadFailed;
     private long _languageSelection;
     private long _gameSettingsSelection;
+    private long _backdropSelection;
 
     public UserSettings Current
     {
@@ -87,6 +88,28 @@ public sealed class UserSettingsService(IUserSettingsStore store)
                 if (selection == _languageSelection)
                 {
                     _snapshot = _snapshot with { Language = _savedSnapshot.Language };
+                }
+            }
+        });
+    }
+
+    /// <summary>Saves the window material; null or unknown values mean acrylic.</summary>
+    public async Task SetWindowBackdropAsync(WindowBackdrop backdrop, CancellationToken cancellationToken = default)
+    {
+        long selection;
+        lock (_sync)
+        {
+            selection = ++_backdropSelection;
+            _snapshot = _snapshot with { WindowBackdrop = backdrop.ToTag() };
+        }
+
+        await SaveSnapshotAsync(cancellationToken, () =>
+        {
+            lock (_sync)
+            {
+                if (selection == _backdropSelection)
+                {
+                    _snapshot = _snapshot with { WindowBackdrop = _savedSnapshot.WindowBackdrop };
                 }
             }
         });
@@ -215,5 +238,6 @@ public sealed class UserSettingsService(IUserSettingsStore store)
         changes.Fullscreen ?? source.Fullscreen,
         changes.WindowWidth ?? source.WindowWidth,
         changes.WindowHeight ?? source.WindowHeight,
-        changes.MaximumMemoryMiB ?? source.MaximumMemoryMiB);
+        changes.MaximumMemoryMiB ?? source.MaximumMemoryMiB,
+        changes.WindowBackdrop ?? source.WindowBackdrop);
 }

@@ -138,11 +138,13 @@ public sealed partial class MinecraftCharacterEditorView : UserControl
             }
         }
         CapeList.SelectedItem = _capeItems.FirstOrDefault(item => item.Value == editor.SelectedCapeId).Key;
+        // The items panel may appear only after the list was sized, so fit the tiles again once items exist.
+        FitCapeTiles();
     }
 
     private void AddCape(string? id, string title, byte[]? png)
     {
-        var panel = new StackPanel { Width = 108, Spacing = 6, Padding = new Thickness(6) };
+        var panel = new StackPanel { Spacing = 6, Padding = new Thickness(6) };
         if (png is not null)
         {
             var image = new Image
@@ -220,6 +222,18 @@ public sealed partial class MinecraftCharacterEditorView : UserControl
         else if (editor.ErrorKey is "CharacterSaveError" or "CharacterSaveUnconfirmed") await editor.SaveAsync();
         else await editor.RetryPreviewAsync();
     }
+    /// <summary>Stretches the cape tiles so each row fills the list instead of leaving a gap at the right.</summary>
+    private void CapeList_SizeChanged(object sender, SizeChangedEventArgs e) => FitCapeTiles();
+
+    private void FitCapeTiles()
+    {
+        if (CapeList.ItemsPanelRoot is not ItemsWrapGrid panel) return;
+        const double minTileWidth = 100, scrollBarSpace = 12;
+        var available = CapeList.ActualWidth - CapeList.Padding.Left - CapeList.Padding.Right - scrollBarSpace;
+        if (available <= 0) return;
+        panel.ItemWidth = Math.Floor(available / Math.Max(1, Math.Floor(available / minTileWidth)));
+    }
+
     private void Editor_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         var wide = e.NewSize.Width >= 700;

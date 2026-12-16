@@ -8,4 +8,5 @@ public sealed record UserSettings(
     bool? Fullscreen = null,
     int? WindowWidth = null,
     int? WindowHeight = null,
-    int? MaximumMemoryMiB = null);
+    int? MaximumMemoryMiB = null,
+    string? WindowBackdrop = null);

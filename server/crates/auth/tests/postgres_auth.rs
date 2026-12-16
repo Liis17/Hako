@@ -459,6 +459,7 @@ async fn postgres_auth_flow_and_telegram_updates() {
         "test-service-secret-value".to_owned(),
         Vec::new(),
         Arc::new(tokio::sync::RwLock::new(Some("hako_test_bot".to_owned()))),
+        None,
     );
     let response = internal_router(state)
         .oneshot(
@@ -1365,6 +1366,7 @@ fn test_app_state(auth: AuthService) -> AppState {
         service_secret: Arc::from("test-service-secret-value"),
         trusted_proxies: Arc::new(Vec::new()),
         rate_limiter: Arc::new(Mutex::new(RateLimiter::default())),
+        avatars: None,
     }
 }
 

@@ -10,11 +10,11 @@ $namespace.AddNamespace('mp', 'http://schemas.microsoft.com/appx/2014/phone/mani
 $namespace.AddNamespace('uap', 'http://schemas.microsoft.com/appx/manifest/uap/windows10')
 
 $identity = $manifest.SelectSingleNode('/f:Package/f:Identity', $namespace)
-$identity.SetAttribute('Name', $identity.GetAttribute('Name') + '-dev')
-$manifest.SelectSingleNode('/f:Package/f:Properties/f:DisplayName', $namespace).InnerText = 'Hako-dev'
+$identity.SetAttribute('Name', $identity.GetAttribute('Name') + '.dev')
+$manifest.SelectSingleNode('/f:Package/f:Properties/f:DisplayName', $namespace).InnerText = 'Hako.dev'
 $visualElements = $manifest.SelectSingleNode('/f:Package/f:Applications/f:Application/uap:VisualElements', $namespace)
-$visualElements.SetAttribute('DisplayName', 'Hako-dev')
-$visualElements.SetAttribute('Description', 'Hako-dev')
+$visualElements.SetAttribute('DisplayName', 'Hako.dev')
+$visualElements.SetAttribute('Description', 'Hako.dev')
 
 $extensions = $manifest.SelectSingleNode('/f:Package/f:Applications/f:Application/f:Extensions', $namespace)
 if ($null -ne $extensions) {

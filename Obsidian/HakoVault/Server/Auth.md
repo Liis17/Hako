@@ -20,12 +20,17 @@ The rolling 14-day expiry and per-session login behavior are API contracts. The 
 
 `POST /v1/playtime/sessions` accepts a completed UUID and nonnegative integer milliseconds; `GET /v1/playtime` returns the authenticated profile's total. Both use and renew Hako bearer sessions. `playtime_sessions` stores UUIDs globally so a replay with the same account/duration is acknowledged, while another owner or duration returns `409 playtime_session_conflict`. UUID insertion and `playtime_totals` increment share one transaction; deduplication outlives login tokens. Distinct sessions are summed even when their real-time intervals overlap. The total uses signed 64-bit milliseconds; overflow rolls back the submission. API details and deployment order are in `server/docs/auth-api.md`. Windows uses this contract; macOS playtime remains local until its separate implementation.
 
+## Avatars
+
+When `HAKO_S3_AVATAR_BUCKET`, `HAKO_S3_AVATAR_ACCESS_KEY_ID` and `HAKO_S3_AVATAR_SECRET_ACCESS_KEY` are set, Auth copies each account's Telegram profile photo to that bucket as a 128×128 JPEG `avatars/<account id>.jpg`. Endpoint, region and path style come from the shared `HAKO_S3_ENDPOINT`/`HAKO_S3_REGION`/`HAKO_S3_PATH_STYLE`; all three avatar values empty disables avatars, a partial group stops startup. A separate worker (`avatar.rs`, `run_avatar_worker`) checks accounts whose `avatar_checked_at` is empty or a day old: an unchanged Telegram `file_unique_id` skips the download, a missing or hidden photo clears the database fields and then removes the object, a permanent Telegram error (which may come from a bad bot token) keeps the stored avatar until the next day, and transient Telegram or S3 errors postpone that account by an hour so it cannot block the queue. S3 calls have a 30-second operation timeout; a missing object is served as `404`. `/v1/auth/me` reports `avatar_updated_at` (always `null` while avatar storage is disabled); `GET /v1/auth/avatar` streams the JPEG through Auth, so the bucket stays private. Telegram file URLs contain the bot token and are never logged.
+
 ## Source
 
 - `server/crates/auth/src/api.rs` — public/internal routes, forwarded client IP, and proxy trust checks.
 - `server/crates/auth/src/service.rs` — requests, Telegram account updates, sessions, and token renewal.
 - `server/crates/auth/src/bot_worker.rs`, `telegram.rs` — `getMe`, update polling, and Telegram outbox delivery.
 - `server/crates/auth/src/rate_limit.rs` — in-memory request windows.
+- `server/crates/auth/src/avatar.rs` — avatar S3 store, Telegram photo source, JPEG rendering and the daily refresh worker.
 - `server/crates/auth/migrations/` — account, request, session, Telegram update, and outbox persistence.
 
 ## Limits

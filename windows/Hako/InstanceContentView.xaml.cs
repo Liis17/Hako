@@ -95,6 +95,9 @@ public sealed partial class InstanceContentView : UserControl
             StartLocalReadAndCheck();
     }
 
+    /// <summary>Progress caption, or null when idle; the page header shows it so the list does not shift.</summary>
+    public event EventHandler<string?>? ProgressChanged;
+
     public void SetActive(bool active)
     {
         if (_active == active) return;
@@ -285,12 +288,10 @@ public sealed partial class InstanceContentView : UserControl
         UpdateAllButton.IsEnabled = canMutate;
         UpdateAllButton.Visibility = _state.HasUpdates ? Visibility.Visible : Visibility.Collapsed;
 
-        var loading = _state.IsLoading || _state.IsCheckingUpdates || _importing;
-        ContentProgress.IsActive = loading;
-        ContentProgressPanel.Visibility = loading ? Visibility.Visible : Visibility.Collapsed;
-        ContentProgressText.Text = _importing
+        var loading = _active && (_state.IsLoading || _state.IsCheckingUpdates || _importing);
+        ProgressChanged?.Invoke(this, !loading ? null : _importing
             ? HakoStrings.Get("ContentActionBusy")
-            : HakoStrings.Get(_state.IsCheckingUpdates ? "ContentCheckingUpdates" : "ContentLoading");
+            : HakoStrings.Get(_state.IsCheckingUpdates ? "ContentCheckingUpdates" : "ContentLoading"));
         ContentCount.Text = string.Format(HakoStrings.Get("ContentActiveCount"),
             _state.Items.Count(item => item.Enabled), _state.Items.Count);
         ContentEmptyText.Visibility = _state.Items.Count == 0 && !_state.IsLoading && !_state.IsBusy

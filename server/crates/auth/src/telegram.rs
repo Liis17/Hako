@@ -4,6 +4,8 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::time::Duration;
 
+use crate::avatar::{AvatarSource, TelegramPhotoSize};
+
 const MAX_TELEGRAM_RETRY_AFTER: Duration = Duration::from_secs(300);
 
 #[derive(Clone, Debug, Deserialize)]
@@ -242,6 +244,60 @@ impl BotClient for ReqwestBotClient {
             .await?;
         Ok(())
     }
+}
+
+#[async_trait]
+impl AvatarSource for ReqwestBotClient {
+    async fn current_profile_photo(
+        &self,
+        telegram_id: i64,
+    ) -> Result<Vec<TelegramPhotoSize>, BotError> {
+        let photos: TelegramProfilePhotos = self
+            .call(
+                "getUserProfilePhotos",
+                json!({"user_id": telegram_id, "limit": 1}),
+            )
+            .await?;
+        Ok(photos.photos.into_iter().next().unwrap_or_default())
+    }
+
+    async fn download(&self, file_id: &str, max_bytes: usize) -> Result<Vec<u8>, BotError> {
+        let file: TelegramFile = self.call("getFile", json!({"file_id": file_id})).await?;
+        if file.file_size.is_some_and(|size| size > max_bytes as u64) {
+            return Err(BotError::Permanent);
+        }
+        let path = file.file_path.ok_or(BotError::Permanent)?;
+        // The URL contains the bot token, so request errors are mapped without being logged.
+        let url = format!("https://api.telegram.org/file/bot{}/{path}", self.token);
+        let mut response = self
+            .client
+            .get(url)
+            .send()
+            .await
+            .map_err(|_| BotError::Transient)?;
+        if !response.status().is_success() {
+            return Err(classify_http_status(response.status()));
+        }
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response.chunk().await.map_err(|_| BotError::Transient)? {
+            if bytes.len() + chunk.len() > max_bytes {
+                return Err(BotError::Permanent);
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        Ok(bytes)
+    }
+}
+
+#[derive(Deserialize)]
+struct TelegramProfilePhotos {
+    photos: Vec<Vec<TelegramPhotoSize>>,
+}
+
+#[derive(Deserialize)]
+struct TelegramFile {
+    file_path: Option<String>,
+    file_size: Option<u64>,
 }
 
 #[derive(Deserialize)]

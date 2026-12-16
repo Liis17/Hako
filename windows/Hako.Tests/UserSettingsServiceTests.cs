@@ -42,6 +42,24 @@ public sealed class UserSettingsServiceTests
     }
 
     [TestMethod]
+    public async Task WindowBackdropPersistsWithLanguageAndDefaultsToAcrylic()
+    {
+        using var temporary = new TemporaryDirectory();
+        var store = new JsonUserSettingsStore(temporary.Path);
+        var service = new UserSettingsService(store);
+        await service.LoadAsync();
+        Assert.AreEqual(WindowBackdrop.Acrylic, WindowBackdrops.Parse(service.Current.WindowBackdrop));
+
+        await service.SetWindowBackdropAsync(WindowBackdrop.Mica);
+        await service.SetLanguageAsync(AppLanguage.English);
+
+        var reloaded = new UserSettingsService(store);
+        var saved = await reloaded.LoadAsync();
+        Assert.AreEqual(WindowBackdrop.Mica, WindowBackdrops.Parse(saved!.WindowBackdrop));
+        Assert.AreEqual("en", saved.Language);
+    }
+
+    [TestMethod]
     public async Task ConcurrentLanguageAndGameParameterSavesKeepTheCompleteLatestSnapshot()
     {
         var store = new PausingSettingsStore(new UserSettings("ru"));

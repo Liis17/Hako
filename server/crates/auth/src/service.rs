@@ -7,6 +7,7 @@ use time::{format_description::well_known::Rfc3339, Duration, OffsetDateTime};
 use uuid::Uuid;
 
 use crate::{
+    avatar::DueAvatar,
     clock::SharedClock,
     crypto::{bot_link, hash, random_secret, validate_device_name, validate_username},
     error::{AuthError, AuthResult},
@@ -19,6 +20,8 @@ use crate::{
 const REQUEST_LIFETIME: Duration = Duration::minutes(5);
 const SESSION_LIFETIME: Duration = Duration::days(14);
 const TELEGRAM_SESSION_LIST_LIMIT: i64 = 20;
+const AVATAR_REFRESH_INTERVAL: Duration = Duration::days(1);
+const AVATAR_RETRY_DELAY: Duration = Duration::hours(1);
 
 #[derive(Clone)]
 pub struct AuthService {
@@ -347,8 +350,8 @@ impl AuthService {
         let now = self.clock.now();
         let mut transaction = self.pool.begin().await?;
         let session = renew_session(&mut transaction, token, now).await?;
-        let account = sqlx::query_as::<_, (String, OffsetDateTime)>(
-            "SELECT username, created_at FROM accounts WHERE id = $1",
+        let account = sqlx::query_as::<_, (String, OffsetDateTime, Option<OffsetDateTime>)>(
+            "SELECT username, created_at, avatar_updated_at FROM accounts WHERE id = $1",
         )
         .bind(session.account_id)
         .fetch_optional(&mut *transaction)
@@ -366,7 +369,83 @@ impl AuthService {
                 device_name: session.device_name,
                 expires_at: format_timestamp(session.expires_at)?,
             },
+            avatar_updated_at: account.2.map(format_timestamp).transpose()?,
         })
+    }
+
+    /// Renews the session and returns the account id when the account has a stored avatar.
+    pub async fn avatar_owner(&self, token: &str) -> AuthResult<Option<Uuid>> {
+        let now = self.clock.now();
+        let mut transaction = self.pool.begin().await?;
+        let session = renew_session(&mut transaction, token, now).await?;
+        let has_avatar = sqlx::query_scalar::<_, bool>(
+            "SELECT avatar_updated_at IS NOT NULL FROM accounts WHERE id = $1",
+        )
+        .bind(session.account_id)
+        .fetch_optional(&mut *transaction)
+        .await?
+        .ok_or_else(AuthError::internal)?;
+        transaction.commit().await?;
+        Ok(has_avatar.then_some(session.account_id))
+    }
+
+    /// Accounts never checked or last checked more than a day ago, oldest first.
+    pub async fn due_avatars(&self, limit: i64) -> AuthResult<Vec<DueAvatar>> {
+        let rows = sqlx::query_as::<_, (Uuid, i64, Option<String>)>(
+            "SELECT id, telegram_id, avatar_file_unique_id FROM accounts \
+             WHERE avatar_checked_at IS NULL OR avatar_checked_at <= $1 \
+             ORDER BY avatar_checked_at NULLS FIRST, id LIMIT $2",
+        )
+        .bind(self.clock.now() - AVATAR_REFRESH_INTERVAL)
+        .bind(limit)
+        .fetch_all(&self.pool)
+        .await?;
+        Ok(rows
+            .into_iter()
+            .map(|(account_id, telegram_id, file_unique_id)| DueAvatar {
+                account_id,
+                telegram_id,
+                file_unique_id,
+            })
+            .collect())
+    }
+
+    /// Records a newly stored avatar, or its removal when `file_unique_id` is `None`.
+    pub async fn set_avatar(
+        &self,
+        account_id: Uuid,
+        file_unique_id: Option<&str>,
+    ) -> AuthResult<()> {
+        let now = self.clock.now();
+        sqlx::query(
+            "UPDATE accounts SET avatar_checked_at = $2, avatar_file_unique_id = $3, \
+             avatar_updated_at = CASE WHEN $3::TEXT IS NULL THEN NULL ELSE $2 END WHERE id = $1",
+        )
+        .bind(account_id)
+        .bind(now)
+        .bind(file_unique_id)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    /// Makes a failed account due again in an hour instead of at the head of the queue.
+    pub async fn defer_avatar(&self, account_id: Uuid) -> AuthResult<()> {
+        sqlx::query("UPDATE accounts SET avatar_checked_at = $2 WHERE id = $1")
+            .bind(account_id)
+            .bind(self.clock.now() - AVATAR_REFRESH_INTERVAL + AVATAR_RETRY_DELAY)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn mark_avatar_checked(&self, account_id: Uuid) -> AuthResult<()> {
+        sqlx::query("UPDATE accounts SET avatar_checked_at = $2 WHERE id = $1")
+            .bind(account_id)
+            .bind(self.clock.now())
+            .execute(&self.pool)
+            .await?;
+        Ok(())
     }
 
     pub async fn record_playtime(&self, token: &str, id: Uuid, duration_ms: i64) -> AuthResult<()> {
@@ -1212,6 +1291,9 @@ pub struct MeSessionResponse {
 pub struct MeResponse {
     pub account: AccountResponse,
     pub session: MeSessionResponse,
+    /// When the stored Telegram avatar last changed; `null` when the account has none.
+    #[serde(default)]
+    pub avatar_updated_at: Option<String>,
 }
 
 #[derive(Serialize)]

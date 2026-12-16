@@ -140,6 +140,10 @@
   <data name="ErrorTitle" xml:space="preserve"><value>Ошибка</value></data>
   <data name="CloseButton" xml:space="preserve"><value>Закрыть</value></data>
   <data name="LanguageSaveError" xml:space="preserve"><value>Не удалось сохранить выбранный язык.</value></data>
+  <data name="WindowBackdropLabel" xml:space="preserve"><value>Фон окна</value></data>
+  <data name="WindowBackdropAcrylic" xml:space="preserve"><value>Акрил</value></data>
+  <data name="WindowBackdropMica" xml:space="preserve"><value>Mica</value></data>
+  <data name="WindowBackdropSaveError" xml:space="preserve"><value>Не удалось сохранить фон окна.</value></data>
   <data name="HakoAlreadyOpen" xml:space="preserve"><value>Hako уже открыт и использует эти папки. Закройте другой экземпляр и попробуйте снова.</value></data>
   <data name="StartupInvalidArguments" xml:space="preserve"><value>Некорректные параметры запуска Hako. Проверьте аргументы и попробуйте снова.</value></data>
   <data name="StartupStorageUnavailable" xml:space="preserve"><value>Hako не удалось получить доступ к папкам данных. Проверьте разрешения и попробуйте снова.</value></data>
@@ -613,10 +617,6 @@
   <data name="PlaytimeHourFew" xml:space="preserve"><value>{0} часа</value></data>
   <data name="PlaytimeHourMany" xml:space="preserve"><value>{0} часов</value></data>
   <data name="PlaytimeHourOther" xml:space="preserve"><value>{0} ч</value></data>
-  <data name="PlaytimeDayOne" xml:space="preserve"><value>{0} день</value></data>
-  <data name="PlaytimeDayFew" xml:space="preserve"><value>{0} дня</value></data>
-  <data name="PlaytimeDayMany" xml:space="preserve"><value>{0} дней</value></data>
-  <data name="PlaytimeDayOther" xml:space="preserve"><value>{0} дн.</value></data>
   <data name="PlaytimeStorageError" xml:space="preserve"><value>Не удалось обновить время в Minecraft из-за ошибки хранилища.</value></data>
   <data name="PlaytimeHelperStartFailed" xml:space="preserve"><value>Не удалось запустить фоновый помощник учёта времени. Пока Hako открыт, время будет обновляться.</value></data>
   <data name="PlaytimeErrorDetails" xml:space="preserve"><value>Подробности: {0}</value></data>
