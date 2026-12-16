@@ -40,6 +40,7 @@ impl Clock for FixedClock {
 struct FakeTelegram {
     photo: Mutex<Option<Vec<TelegramPhotoSize>>>,
     transient: Mutex<bool>,
+    permanent: Mutex<bool>,
     downloads: Mutex<u32>,
 }
 
@@ -51,6 +52,9 @@ impl AvatarSource for FakeTelegram {
     ) -> Result<Vec<TelegramPhotoSize>, BotError> {
         if *self.transient.lock().expect("transient") {
             return Err(BotError::Transient);
+        }
+        if *self.permanent.lock().expect("permanent") {
+            return Err(BotError::Permanent);
         }
         Ok(self
             .photo
@@ -81,13 +85,8 @@ impl AvatarStore for MemoryStore {
         Ok(())
     }
 
-    async fn get(&self, key: &str) -> Result<Vec<u8>, StoreError> {
-        self.0
-            .lock()
-            .expect("store")
-            .get(key)
-            .cloned()
-            .ok_or(StoreError)
+    async fn get(&self, key: &str) -> Result<Option<Vec<u8>>, StoreError> {
+        Ok(self.0.lock().expect("store").get(key).cloned())
     }
 
     async fn delete(&self, key: &str) -> Result<(), StoreError> {
@@ -182,7 +181,11 @@ async fn postgres_avatar_refresh_and_download() {
         RefreshOutcome::Updated
     );
     assert!(due(auth.clone()).await.is_none());
-    let jpeg = store.get(&avatar_key(account_id)).await.expect("stored");
+    let jpeg = store
+        .get(&avatar_key(account_id))
+        .await
+        .expect("store")
+        .expect("stored");
     let decoded = image::ImageReader::new(Cursor::new(&jpeg))
         .with_guessed_format()
         .expect("format")
@@ -246,15 +249,40 @@ async fn postgres_avatar_refresh_and_download() {
     );
     assert_eq!(*telegram.downloads.lock().expect("downloads"), 1);
 
+    // A permanent Telegram error (for example a revoked bot token) keeps the stored avatar.
+    // A deferred account comes back an hour later instead of staying at the head of the queue.
+    *clock.0.write().expect("clock") = now + Duration::days(1) + Duration::hours(1);
+    *telegram.permanent.lock().expect("permanent") = true;
+    auth.defer_avatar(account_id).await.expect("defer");
+    assert!(due(auth.clone()).await.is_none());
+    *clock.0.write().expect("clock") = now + Duration::days(1) + Duration::hours(2);
+    let account = due(auth.clone())
+        .await
+        .expect("due an hour after a deferral");
+    assert_eq!(
+        refresh_account(&auth, &telegram, store.as_ref(), &account).await,
+        RefreshOutcome::Unchanged
+    );
+    assert!(store
+        .get(&avatar_key(account_id))
+        .await
+        .expect("store")
+        .is_some());
+    *telegram.permanent.lock().expect("permanent") = false;
+
     // Removing the Telegram photo removes the stored avatar.
-    *clock.0.write().expect("clock") = now + Duration::days(2);
+    *clock.0.write().expect("clock") = now + Duration::days(3);
     *telegram.photo.lock().expect("photo") = None;
-    let account = due(auth.clone()).await.expect("due after two days");
+    let account = due(auth.clone()).await.expect("due after three days");
     assert_eq!(
         refresh_account(&auth, &telegram, store.as_ref(), &account).await,
         RefreshOutcome::Removed
     );
-    assert!(store.get(&avatar_key(account_id)).await.is_err());
+    assert!(store
+        .get(&avatar_key(account_id))
+        .await
+        .expect("store")
+        .is_none());
     let (status, _, body) = get("/v1/auth/me", token.clone()).await;
     assert_eq!(status, StatusCode::OK);
     let me: MeResponse = serde_json::from_slice(&body).expect("me json");

@@ -36,7 +36,8 @@ pub struct StoreError;
 #[async_trait]
 pub trait AvatarStore: Send + Sync {
     async fn put(&self, key: &str, jpeg: Vec<u8>) -> Result<(), StoreError>;
-    async fn get(&self, key: &str) -> Result<Vec<u8>, StoreError>;
+    /// The stored object, or `None` when the bucket has no such key.
+    async fn get(&self, key: &str) -> Result<Option<Vec<u8>>, StoreError>;
     async fn delete(&self, key: &str) -> Result<(), StoreError>;
 }
 
@@ -64,6 +65,11 @@ impl S3AvatarStore {
             .load()
             .await;
         let s3_config = aws_sdk_s3::config::Builder::from(&shared)
+            .timeout_config(
+                aws_config::timeout::TimeoutConfig::builder()
+                    .operation_timeout(Duration::from_secs(30))
+                    .build(),
+            )
             .endpoint_url(&config.endpoint)
             .force_path_style(config.path_style)
             .build();
@@ -90,17 +96,27 @@ impl AvatarStore for S3AvatarStore {
         Ok(())
     }
 
-    async fn get(&self, key: &str) -> Result<Vec<u8>, StoreError> {
-        let output = self
+    async fn get(&self, key: &str) -> Result<Option<Vec<u8>>, StoreError> {
+        let output = match self
             .client
             .get_object()
             .bucket(&self.bucket)
             .key(key)
             .send()
             .await
-            .map_err(|_| StoreError)?;
+        {
+            Ok(output) => output,
+            Err(error)
+                if error
+                    .as_service_error()
+                    .is_some_and(|error| error.is_no_such_key()) =>
+            {
+                return Ok(None)
+            }
+            Err(_) => return Err(StoreError),
+        };
         let bytes = output.body.collect().await.map_err(|_| StoreError)?;
-        Ok(bytes.into_bytes().to_vec())
+        Ok(Some(bytes.into_bytes().to_vec()))
     }
 
     async fn delete(&self, key: &str) -> Result<(), StoreError> {
@@ -157,8 +173,16 @@ pub fn render_avatar(source: &[u8]) -> Result<Vec<u8>, InvalidImage> {
     limits.max_alloc = Some(64 * 1024 * 1024);
     reader.limits(limits);
     let image = reader.decode().map_err(|_| InvalidImage)?;
+    // Cropping first keeps the resize small even for very wide or tall images.
+    let side = image.width().min(image.height());
     let square = image
-        .resize_to_fill(AVATAR_SIZE, AVATAR_SIZE, FilterType::Lanczos3)
+        .crop_imm(
+            (image.width() - side) / 2,
+            (image.height() - side) / 2,
+            side,
+            side,
+        )
+        .resize_exact(AVATAR_SIZE, AVATAR_SIZE, FilterType::Lanczos3)
         .to_rgb8();
     let mut jpeg = Vec::new();
     JpegEncoder::new_with_quality(&mut jpeg, JPEG_QUALITY)
@@ -187,18 +211,25 @@ pub async fn refresh_account(
     let sizes = match source.current_profile_photo(account.telegram_id).await {
         Ok(sizes) => sizes,
         Err(BotError::Transient) => return RefreshOutcome::Retry,
-        // A permanent error (for example a user who blocked the bot) is treated like a missing photo.
-        Err(BotError::Permanent) => Vec::new(),
+        // A permanent error may come from a bad bot token rather than the user, so the stored
+        // avatar is kept and the account is checked again tomorrow.
+        Err(BotError::Permanent) => {
+            return match auth.mark_avatar_checked(account.account_id).await {
+                Ok(()) => RefreshOutcome::Unchanged,
+                Err(_) => RefreshOutcome::Retry,
+            }
+        }
     };
 
     let Some(size) = pick_photo_size(&sizes) else {
-        if account.file_unique_id.is_some() && store.delete(&key).await.is_err() {
+        // The database forgets the avatar first, so clients never ask for a deleted object.
+        if auth.set_avatar(account.account_id, None).await.is_err() {
             return RefreshOutcome::Retry;
         }
-        return match auth.set_avatar(account.account_id, None).await {
-            Ok(()) => RefreshOutcome::Removed,
-            Err(_) => RefreshOutcome::Retry,
-        };
+        if account.file_unique_id.is_some() && store.delete(&key).await.is_err() {
+            tracing::warn!("failed to delete a removed avatar object");
+        }
+        return RefreshOutcome::Removed;
     };
 
     if account.file_unique_id.as_deref() == Some(size.file_unique_id.as_str()) {
@@ -259,14 +290,18 @@ pub async fn run_avatar_worker(
                 == RefreshOutcome::Retry
             {
                 retries += 1;
+                // A failing account moves back in the queue so it cannot block the others.
+                if auth.defer_avatar(account.account_id).await.is_err() {
+                    tracing::warn!("failed to postpone an avatar refresh");
+                }
             }
             tokio::time::sleep(ACCOUNT_DELAY).await;
         }
         if retries > 0 {
             tracing::warn!(retries, "some avatar refreshes failed; retrying later");
         }
-        // A full batch without failures means more accounts may be due right away.
-        if due.len() < BATCH_SIZE as usize || retries > 0 {
+        // A full batch with some successes means more accounts may be due right away.
+        if due.len() < BATCH_SIZE as usize || retries == due.len() {
             tokio::time::sleep(IDLE_DELAY).await;
         }
     }

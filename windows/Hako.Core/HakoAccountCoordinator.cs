@@ -251,7 +251,7 @@ public sealed class HakoAccountCoordinator : INotifyPropertyChanged, IDisposable
                         SetSessionLocked(session);
                         SetSessionStatusLocked(HakoSessionStatus.Verified);
                         SetVerificationErrorLocked(null);
-                        _lastVerificationAttemptAt = _timeProvider.GetUtcNow();
+                        // No throttle stamp here: the first profile visit after login still calls /me, which also reports the avatar.
                         ClearPendingRequestLocked();
                         SetAttemptErrorLocked(null);
                         SetAttemptPhaseLocked(HakoAttemptPhase.Idle);

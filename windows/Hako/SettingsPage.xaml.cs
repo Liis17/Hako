@@ -46,6 +46,8 @@ public sealed partial class SettingsPage : Page, INavigationGuard
     private Guid _profileRequestScope;
     private IHakoAvatarService? _hakoAvatars;
     private string? _hakoAvatarKey;
+    // The last downloaded avatar outlives the page, so returning to Settings does not download it again.
+    private static (string Key, byte[] Jpeg)? s_hakoAvatarCache;
     private UserSettingsService? _settings;
     private PlaytimeCoordinator? _playtime;
     private InstanceStore? _store;
@@ -421,8 +423,11 @@ public sealed partial class SettingsPage : Page, INavigationGuard
 
         try
         {
-            var jpeg = await _hakoAvatars.GetAvatarAsync(session!.Token, CancellationToken.None);
+            var jpeg = s_hakoAvatarCache is { } cached && cached.Key == key
+                ? cached.Jpeg
+                : await _hakoAvatars.GetAvatarAsync(session!.Token, CancellationToken.None);
             if (_hakoAvatarKey != key) return;
+            s_hakoAvatarCache = jpeg is null ? null : (key, jpeg);
             if (jpeg is null)
             {
                 HakoAvatar.Visibility = Visibility.Collapsed;

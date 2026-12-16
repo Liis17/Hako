@@ -21,6 +21,7 @@ const REQUEST_LIFETIME: Duration = Duration::minutes(5);
 const SESSION_LIFETIME: Duration = Duration::days(14);
 const TELEGRAM_SESSION_LIST_LIMIT: i64 = 20;
 const AVATAR_REFRESH_INTERVAL: Duration = Duration::days(1);
+const AVATAR_RETRY_DELAY: Duration = Duration::hours(1);
 
 #[derive(Clone)]
 pub struct AuthService {
@@ -425,6 +426,16 @@ impl AuthService {
         .bind(file_unique_id)
         .execute(&self.pool)
         .await?;
+        Ok(())
+    }
+
+    /// Makes a failed account due again in an hour instead of at the head of the queue.
+    pub async fn defer_avatar(&self, account_id: Uuid) -> AuthResult<()> {
+        sqlx::query("UPDATE accounts SET avatar_checked_at = $2 WHERE id = $1")
+            .bind(account_id)
+            .bind(self.clock.now() - AVATAR_REFRESH_INTERVAL + AVATAR_RETRY_DELAY)
+            .execute(&self.pool)
+            .await?;
         Ok(())
     }
 

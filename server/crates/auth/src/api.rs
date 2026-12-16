@@ -190,7 +190,12 @@ async fn me(
     headers: HeaderMap,
 ) -> AuthResult<Json<crate::service::MeResponse>> {
     let token = bearer(&headers)?;
-    Ok(Json(state.auth.me(token).await?))
+    let mut me = state.auth.me(token).await?;
+    if state.avatars.is_none() {
+        // Without avatar storage /v1/auth/avatar cannot serve anything, so none is advertised.
+        me.avatar_updated_at = None;
+    }
+    Ok(Json(me))
 }
 
 async fn avatar(State(state): State<AppState>, headers: HeaderMap) -> AuthResult<Response> {
@@ -203,10 +208,17 @@ async fn avatar(State(state): State<AppState>, headers: HeaderMap) -> AuthResult
             "The account has no avatar.",
         ));
     };
-    let jpeg = store
+    let Some(jpeg) = store
         .get(&avatar_key(account_id))
         .await
-        .map_err(|_| AuthError::internal())?;
+        .map_err(|_| AuthError::internal())?
+    else {
+        return Err(AuthError::new(
+            StatusCode::NOT_FOUND,
+            "avatar_not_found",
+            "The account has no avatar.",
+        ));
+    };
     Ok((
         [
             (header::CONTENT_TYPE, "image/jpeg"),
