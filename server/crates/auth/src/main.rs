@@ -8,6 +8,7 @@ use std::{
 
 use hako_auth::{
     api::{internal_router, public_router, AppState},
+    avatar::{run_avatar_worker, AvatarSource, AvatarStore, AvatarStoreConfig, S3AvatarStore},
     bot_worker::run_bot_worker,
     telegram::{BotClient, ReqwestBotClient},
 };
@@ -23,6 +24,7 @@ struct Config {
     telegram_bot_token: String,
     service_secret: String,
     trusted_proxies: Vec<IpNet>,
+    avatars: Option<AvatarStoreConfig>,
 }
 
 impl Config {
@@ -47,6 +49,8 @@ impl Config {
             })
             .collect::<Result<Vec<_>, _>>()?;
 
+        let avatars = avatar_config()?;
+
         Ok(Self {
             public_addr,
             internal_addr,
@@ -54,8 +58,46 @@ impl Config {
             telegram_bot_token,
             service_secret,
             trusted_proxies,
+            avatars,
         })
     }
+}
+
+/// The avatar bucket shares endpoint, region and path style with Pack's `HAKO_S3_*` settings.
+/// All avatar values empty disables avatars; a partial group is a configuration error.
+fn avatar_config() -> Result<Option<AvatarStoreConfig>, io::Error> {
+    let bucket = optional("HAKO_S3_AVATAR_BUCKET")?;
+    let access_key_id = optional("HAKO_S3_AVATAR_ACCESS_KEY_ID")?;
+    let secret_access_key = optional("HAKO_S3_AVATAR_SECRET_ACCESS_KEY")?;
+    if bucket.is_none() && access_key_id.is_none() && secret_access_key.is_none() {
+        return Ok(None);
+    }
+    let path_style = match optional("HAKO_S3_PATH_STYLE")?.as_deref() {
+        None | Some("true") => true,
+        Some("false") => false,
+        Some(_) => {
+            return Err(io::Error::new(
+                ErrorKind::InvalidInput,
+                "HAKO_S3_PATH_STYLE must be true or false",
+            ))
+        }
+    };
+    Ok(Some(AvatarStoreConfig {
+        endpoint: required("HAKO_S3_ENDPOINT")?,
+        region: required("HAKO_S3_REGION")?,
+        bucket: bucket.ok_or_else(|| missing("HAKO_S3_AVATAR_BUCKET"))?,
+        access_key_id: access_key_id.ok_or_else(|| missing("HAKO_S3_AVATAR_ACCESS_KEY_ID"))?,
+        secret_access_key: secret_access_key
+            .ok_or_else(|| missing("HAKO_S3_AVATAR_SECRET_ACCESS_KEY"))?,
+        path_style,
+    }))
+}
+
+fn missing(name: &str) -> io::Error {
+    io::Error::new(
+        ErrorKind::InvalidInput,
+        format!("required environment variable {name} is not set"),
+    )
 }
 
 #[tokio::main]
@@ -73,18 +115,31 @@ async fn run() -> Result<(), Box<dyn Error + Send + Sync>> {
     let pool = connect_database(&config.database_url).await?;
     apply_migrations(&pool).await?;
 
-    let bot: Arc<dyn BotClient> = Arc::new(
+    let telegram = Arc::new(
         ReqwestBotClient::new(config.telegram_bot_token)
             .map_err(|_| io::Error::other("failed to initialize Telegram HTTP client"))?,
     );
+    let bot: Arc<dyn BotClient> = telegram.clone();
+    let avatars: Option<Arc<dyn AvatarStore>> = match &config.avatars {
+        Some(avatar_config) => Some(Arc::new(S3AvatarStore::new(avatar_config).await)),
+        None => {
+            tracing::info!("avatar storage is not configured; Telegram avatars are disabled");
+            None
+        }
+    };
     let bot_username = Arc::new(RwLock::new(None));
     let state = AppState::new(
         pool.clone(),
         config.service_secret,
         config.trusted_proxies,
         bot_username.clone(),
+        avatars.clone(),
     );
     let bot_task = tokio::spawn(run_bot_worker(state.auth.clone(), bot, bot_username));
+    let avatar_task = avatars.map(|store| {
+        let source: Arc<dyn AvatarSource> = telegram;
+        tokio::spawn(run_avatar_worker(state.auth.clone(), source, store))
+    });
 
     let public_listener = TcpListener::bind(&config.public_addr).await?;
     let internal_listener = TcpListener::bind(&config.internal_addr).await?;
@@ -104,6 +159,9 @@ async fn run() -> Result<(), Box<dyn Error + Send + Sync>> {
 
     tokio::try_join!(public_server, internal_server)?;
     bot_task.abort();
+    if let Some(task) = avatar_task {
+        task.abort();
+    }
     Ok(())
 }
 

@@ -34,6 +34,13 @@ services:
       HAKO_TELEGRAM_BOT_TOKEN: ${HAKO_TELEGRAM_BOT_TOKEN}
       HAKO_AUTH_SERVICE_SECRET: ${HAKO_AUTH_SERVICE_SECRET}
       HAKO_AUTH_TRUSTED_PROXIES: ${HAKO_AUTH_TRUSTED_PROXIES:-}
+      # Telegram avatars: a separate bucket and keys; endpoint, region and path style are shared with Pack.
+      HAKO_S3_ENDPOINT: ${HAKO_S3_ENDPOINT:-}
+      HAKO_S3_REGION: ${HAKO_S3_REGION:-}
+      HAKO_S3_PATH_STYLE: ${HAKO_S3_PATH_STYLE:-true}
+      HAKO_S3_AVATAR_BUCKET: ${HAKO_S3_AVATAR_BUCKET:-}
+      HAKO_S3_AVATAR_ACCESS_KEY_ID: ${HAKO_S3_AVATAR_ACCESS_KEY_ID:-}
+      HAKO_S3_AVATAR_SECRET_ACCESS_KEY: ${HAKO_S3_AVATAR_SECRET_ACCESS_KEY:-}
       RUST_LOG: ${RUST_LOG:-info}
     depends_on:
       postgres:

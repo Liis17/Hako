@@ -5,8 +5,8 @@ use std::{
 
 use axum::{
     extract::{ConnectInfo, DefaultBodyLimit, Extension, Path, State},
-    http::{HeaderMap, StatusCode},
-    response::IntoResponse,
+    http::{header, HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
     routing::{get, post},
     Json, Router,
 };
@@ -16,6 +16,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::{
+    avatar::{avatar_key, AvatarStore},
     crypto::{validate_device_name, validate_username, verify_secret},
     error::{AuthError, AuthResult},
     rate_limit::{RateAction, RateLimiter},
@@ -29,6 +30,8 @@ pub struct AppState {
     pub service_secret: Arc<str>,
     pub trusted_proxies: Arc<Vec<IpNet>>,
     pub rate_limiter: Arc<Mutex<RateLimiter>>,
+    /// Avatar storage, or `None` when the avatar S3 bucket is not configured.
+    pub avatars: Option<Arc<dyn AvatarStore>>,
 }
 
 impl AppState {
@@ -37,6 +40,7 @@ impl AppState {
         service_secret: String,
         trusted_proxies: Vec<IpNet>,
         bot_username: Arc<tokio::sync::RwLock<Option<String>>>,
+        avatars: Option<Arc<dyn AvatarStore>>,
     ) -> Self {
         Self {
             auth: AuthService::system(pool),
@@ -44,6 +48,7 @@ impl AppState {
             service_secret: Arc::from(service_secret),
             trusted_proxies: Arc::new(trusted_proxies),
             rate_limiter: Arc::new(Mutex::new(RateLimiter::default())),
+            avatars,
         }
     }
 }
@@ -56,6 +61,7 @@ pub fn public_router(state: AppState) -> Router {
         .route("/v1/auth/requests/{id}", get(request_status))
         .route("/v1/auth/exchange", post(exchange))
         .route("/v1/auth/me", get(me))
+        .route("/v1/auth/avatar", get(avatar))
         .route("/v1/playtime/sessions", post(record_playtime))
         .route("/v1/playtime", get(playtime))
         .route("/v1/auth/logout", post(logout))
@@ -185,6 +191,30 @@ async fn me(
 ) -> AuthResult<Json<crate::service::MeResponse>> {
     let token = bearer(&headers)?;
     Ok(Json(state.auth.me(token).await?))
+}
+
+async fn avatar(State(state): State<AppState>, headers: HeaderMap) -> AuthResult<Response> {
+    let token = bearer(&headers)?;
+    let owner = state.auth.avatar_owner(token).await?;
+    let (Some(store), Some(account_id)) = (state.avatars.as_ref(), owner) else {
+        return Err(AuthError::new(
+            StatusCode::NOT_FOUND,
+            "avatar_not_found",
+            "The account has no avatar.",
+        ));
+    };
+    let jpeg = store
+        .get(&avatar_key(account_id))
+        .await
+        .map_err(|_| AuthError::internal())?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, "image/jpeg"),
+            (header::CACHE_CONTROL, "private, no-cache"),
+        ],
+        jpeg,
+    )
+        .into_response())
 }
 
 #[derive(Deserialize)]

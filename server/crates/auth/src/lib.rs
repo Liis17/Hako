@@ -1,4 +1,5 @@
 pub mod api;
+pub mod avatar;
 pub mod bot_worker;
 pub mod clock;
 pub mod crypto;
