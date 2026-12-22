@@ -99,7 +99,9 @@ struct MCPFailure: LocalizedError {
         }
         func error(_ code: Int, _ message: String, _ status: Int = 200) -> (Int, Data) {
             var details: MCPObject = ["code": code, "message": message]
-            if code == -32022 { details["data"] = ["supportedVersions": versions] }
+            if code == -32022, let requested = headers["mcp-protocol-version"] {
+                details["data"] = ["supported": versions, "requested": requested] as MCPObject
+            }
             return response("error", details, status)
         }
         guard let raw = try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed) else {
