@@ -207,12 +207,12 @@ public sealed class McpTests
         Assert.AreEqual("idle", first.GetProperty("run_state").GetString());
         var customSettings = customResult.GetProperty("settings");
         Assert.AreEqual("custom", customSettings.GetProperty("argument_source").GetString());
-        Assert.AreEqual("-Dcustom=true", customSettings.GetProperty("jvm_arguments").GetString());
+        Assert.AreEqual("-Dcustom=true", customSettings.GetProperty("java_arguments").GetString());
         Assert.IsFalse(customSettings.GetProperty("fullscreen").GetBoolean());
         Assert.AreEqual(21, customSettings.GetProperty("java_major_version").GetInt32());
         Assert.AreEqual(JsonValueKind.Null, customResult.GetProperty("install_error").ValueKind);
         Assert.AreEqual(JsonValueKind.Null, customResult.GetProperty("run_error").ValueKind);
-        Assert.AreEqual("-Dglobal=true", globalResult.GetProperty("settings").GetProperty("jvm_arguments").GetString());
+        Assert.AreEqual("-Dglobal=true", globalResult.GetProperty("settings").GetProperty("java_arguments").GetString());
         Assert.IsTrue(globalResult.GetProperty("settings").GetProperty("fullscreen").GetBoolean());
     }
 
@@ -255,6 +255,32 @@ public sealed class McpTests
     }
 
     [TestMethod]
+    public async Task DamagedContentHidesOnlyTheUnreadablePart()
+    {
+        await using var server = await McpTestContext.StartAsync();
+        var instance = server.CreateInstance("Build");
+        var minecraft = Path.Combine(server.Store.GetInstanceDirectory(instance.Id), "minecraft");
+        WriteZip(Path.Combine(minecraft, "mods", "plain.jar"), "readme.txt", "");
+        await File.WriteAllTextAsync(Path.Combine(minecraft, "mods", ".hako-mods.json"), "damaged");
+        foreach (var name in new[] { "Damaged", "Good" })
+        {
+            var world = Directory.CreateDirectory(Path.Combine(minecraft, "saves", name)).FullName;
+            await File.WriteAllBytesAsync(Path.Combine(world, "level.dat"), WorldTestFixture.Create(name).Compressed);
+        }
+
+        await File.WriteAllTextAsync(Path.Combine(minecraft, "saves", "Damaged", "datapacks"), "not a folder");
+        var arguments = new { instance_id = instance.Id };
+
+        var mod = (await server.CallAsync("list_mods", arguments)).GetProperty("mods").EnumerateArray().Single();
+        var worlds = (await server.CallAsync("list_worlds", arguments)).GetProperty("worlds").EnumerateArray()
+            .ToDictionary(item => item.GetProperty("id").GetString()!);
+
+        Assert.AreEqual("plain.jar", mod.GetProperty("file_name").GetString());
+        Assert.AreEqual(JsonValueKind.Null, worlds["Damaged"].GetProperty("datapacks").ValueKind);
+        Assert.AreEqual(0, worlds["Good"].GetProperty("datapacks").GetArrayLength());
+    }
+
+    [TestMethod]
     public async Task LaunchFollowsTheRulesOfThePlayButton()
     {
         await using var server = await McpTestContext.StartAsync();
@@ -262,6 +288,10 @@ public sealed class McpTests
         server.Store.SetInstallationStatus(broken.Id, InstanceInstallationState.Failed, pauseRequested: false);
         var ready = server.CreateInstance("Ready", offline: true);
 
+        var online = server.CreateInstance("Online");
+
+        Assert.AreEqual("PlayBlockedNoSession", await server.CallErrorAsync("launch_instance", new { instance_id = online.Id }));
+        Assert.IsNull(server.Games.GetState(online.Id));
         Assert.AreEqual("PlayBlockedNotReady", await server.CallErrorAsync("launch_instance", new { instance_id = broken.Id }));
         var launched = await server.CallAsync("launch_instance", new { instance_id = ready.Id });
         var again = await server.CallErrorAsync("launch_instance", new { instance_id = ready.Id });
@@ -288,7 +318,7 @@ public sealed class McpTests
         var log = server.Games.GetLaunchLogPath(instance.Id);
         Directory.CreateDirectory(Path.GetDirectoryName(log)!);
         const string jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.c2lnbmF0dXJlLXZhbHVl";
-        await File.WriteAllTextAsync(log, $"Привет, мир 🎮\n--accessToken, {jwt}\nsession {McpTestContext.AccessToken} end\n");
+        await File.WriteAllTextAsync(log, $"Привет, мир 🎮\n--accessToken, {jwt}\nAuthorization: Bearer unknown-secret-value\nsession {McpTestContext.AccessToken} end\n");
 
         var collected = new StringBuilder();
         long offset = 0;
@@ -312,6 +342,7 @@ public sealed class McpTests
         }
 
         Assert.IsFalse(text.Contains(McpTestContext.AccessToken, StringComparison.Ordinal));
+        Assert.IsFalse(text.Contains("unknown", StringComparison.Ordinal));
 
         await File.AppendAllTextAsync(log, "next\n");
         var appended = await server.CallAsync("read_game_console", new { instance_id = instance.Id, offset });
@@ -370,14 +401,24 @@ public sealed class McpTests
         server.Store.SetInstallationStatus(broken.Id, InstanceInstallationState.Failed, pauseRequested: false);
         var root = server.Store.GetInstanceDirectory(instance.Id);
 
-        foreach (var destination in new[] { "relative", Path.Combine(server.Root, "missing"), root, Path.Combine(root, "java"), @"\\?\" + server.Root })
+        var junction = Path.Combine(server.Root, "junction");
+        using (var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe",
+            ["/c", "mklink", "/J", junction, root]) { CreateNoWindow = true })!) await process.WaitForExitAsync();
+        Assert.IsTrue(Directory.Exists(junction));
+
+        foreach (var destination in new[]
+        {
+            "relative", Path.Combine(server.Root, "missing"), root, Path.Combine(root, "java"), @"\\?\" + server.Root,
+            "//?/" + root.Replace('\\', '/'), junction, Path.Combine(junction, "java")
+        })
         {
             StringAssert.Contains(await server.CallErrorAsync("backup_instance",
                 new { instance_id = instance.Id, destination_directory = destination }), "destination");
         }
 
+        Directory.Delete(junction);
         StringAssert.Contains(await server.CallErrorAsync("backup_world",
-            new { instance_id = instance.Id, world_id = "..", destination_directory = server.Root }), "world");
+            new { instance_id = instance.Id, world_id = "..", destination_directory = server.Root }), nameof(InstanceWorldFailureReason.InvalidWorldId));
         var operation = await server.CompleteAsync(await server.CallAsync("backup_instance",
             new { instance_id = broken.Id, destination_directory = server.Root }));
         Assert.AreEqual("failed", operation.GetProperty("status").GetString());
@@ -404,6 +445,8 @@ public sealed class McpTests
         Assert.IsTrue(loader.GetProperty("stable").GetBoolean());
         Assert.AreEqual("Made By Tool", server.Store.List().Single(item => item.Id == created.GetProperty("instance_id").GetGuid()).Name);
         Assert.IsTrue(created.GetProperty("install_state").GetString() is "queued" or "installing");
+        var progress = (await server.CallAsync("get_instance", new { instance_id = created.GetProperty("instance_id").GetGuid() })).GetProperty("install_progress");
+        Assert.IsTrue(progress.ValueKind == JsonValueKind.Null || progress.GetDouble() is >= 0 and <= 1);
         Assert.AreEqual("project123", found.GetProperty("project_id").GetString());
         Assert.AreEqual("Author", found.GetProperty("author").GetString());
         Assert.AreEqual(42, found.GetProperty("downloads").GetInt64());
@@ -445,6 +488,27 @@ public sealed class McpTests
         Assert.IsFalse(server.Service.Enabled);
         Assert.IsFalse(server.Service.Running);
         Assert.AreEqual("McpErrorSettings", server.Service.ErrorResourceKey);
+    }
+
+    [TestMethod]
+    public async Task ClosingWaitsForTheRunningCall()
+    {
+        await using var server = await McpTestContext.StartAsync();
+        var instance = server.CreateInstance("Build", offline: true);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        server.BeforeStart = () => { started.SetResult(); return release.Task; };
+
+        var call = server.CallAsync("launch_instance", new { instance_id = instance.Id });
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var closing = server.Service.DisposeAsync().AsTask();
+        Assert.AreNotSame(closing, await Task.WhenAny(closing, Task.Delay(200)));
+        release.SetResult();
+        await closing.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.IsFalse(server.Service.Running);
+        // The connection is closed with the server, so the client may get no answer.
+        try { await call; } catch (HttpRequestException) { }
     }
 
     [TestMethod]

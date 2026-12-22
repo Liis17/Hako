@@ -30,6 +30,7 @@ internal sealed class McpTestContext : IAsyncDisposable
     public McpService Service { get; private set; } = null!;
     public MemorySettingsStore Settings { get; private init; } = null!;
     public TaskCompletionSource<int?> Exit { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public Func<Task>? BeforeStart { get; set; }
     public int StartCount => Volatile.Read(ref _startCount);
 
     public string Token
@@ -76,10 +77,10 @@ internal sealed class McpTestContext : IAsyncDisposable
         var worlds = new InstanceWorlds(store);
         var now = DateTimeOffset.Parse("2025-01-01T00:00:00Z");
         context.Service = new McpService(settingsService, new McpTokenStore(paths.DataRoot),
-            new McpTools(new McpToolServices(store, settingsService, context._installations, context.Games, mojang, fabric, fabric.Modrinth,
+            new McpTools(new McpToolServices(app, store, settingsService, context._installations, context.Games, mojang, fabric, fabric.Modrinth,
                 new ModpackInstaller(fabric.Modrinth, mojang, fabric, paths), content, worlds,
                 new InstanceBackup(store, content, () => now, null), new WorldBackup(store, content, worlds, () => now, null),
-                key => key, failure => failure.Reason.ToString(), () => AccessToken)),
+                key => key, failure => failure.Reason.ToString(), reason => reason.ToString(), () => AccessToken)),
             "1.2.3", context.Port);
         if (enable) await context.Service.SetEnabledAsync(true);
         return context;
@@ -175,10 +176,11 @@ internal sealed class McpTestContext : IAsyncDisposable
         return (await JsonAsync(response)).GetProperty("result");
     }
 
-    private Task<GameProcessLaunch> StartGameAsync(MinecraftLaunchPlan plan, Guid id, string root, Guid? session, CancellationToken token)
+    private async Task<GameProcessLaunch> StartGameAsync(MinecraftLaunchPlan plan, Guid id, string root, Guid? session, CancellationToken token)
     {
         Interlocked.Increment(ref _startCount);
-        return Task.FromResult(new GameProcessLaunch(new GameProcessRecord(id, 4242, 1_700_000_000, 0, session), Games.GetLaunchLogPath(id), Exit.Task));
+        if (BeforeStart is { } wait) await wait();
+        return new GameProcessLaunch(new GameProcessRecord(id, 4242, 1_700_000_000, 0, session), Games.GetLaunchLogPath(id), Exit.Task);
     }
 
     private static int FreePort()

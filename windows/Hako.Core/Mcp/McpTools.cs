@@ -11,6 +11,7 @@ namespace Hako.Core.Mcp;
 
 /// <summary>The launcher services that the tools share with the interface, and texts the interface already has.</summary>
 public sealed record McpToolServices(
+    AppCoordinator App,
     InstanceStore Store,
     UserSettingsService Settings,
     InstallationCoordinator Installations,
@@ -25,6 +26,7 @@ public sealed record McpToolServices(
     WorldBackup WorldBackups,
     Func<string, string> Localize,
     Func<BackupFailure, string> DescribeBackupFailure,
+    Func<InstanceWorldFailureReason, string> DescribeWorldFailure,
     Func<string?> CurrentAccessToken,
     Func<byte[], Task<byte[]>>? NormalizeIcon = null);
 
@@ -50,7 +52,7 @@ public sealed class McpTools(McpToolServices services) : IAsyncDisposable
     [
         new("list_instances", "Lists the launcher's Minecraft builds.", "", [], true, false,
             (tools, _, _) => Task.FromResult(tools.ListInstances())),
-        new("get_instance", "Returns one build with its effective settings, installation progress and last errors.",
+        new("get_instance", "Returns one build with its effective settings, installation progress from 0 to 1 and last errors.",
             InstanceId, ["instance_id"], true, false, (tools, input, token) => tools.GetInstanceAsync(input, token)),
         new("list_mods", "Lists the mods installed in a build.", InstanceId, ["instance_id"], true, false,
             (tools, input, token) => tools.ListContentAsync(input, "mods", InstanceContentTarget.Mods, token)),
@@ -138,23 +140,34 @@ public sealed class McpTools(McpToolServices services) : IAsyncDisposable
             throw new InstanceStorageException(InstanceStorageError.InstanceRegistryNotLoaded, "The builds are still loading.");
         }
 
-        return await All.First(tool => tool.Name == name).Run(this, arguments, _lifetime.Token).ConfigureAwait(false);
+        var id = Guid.NewGuid();
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _running[id] = completion.Task;
+        try
+        {
+            _lifetime.Token.ThrowIfCancellationRequested();
+            return await All.First(tool => tool.Name == name).Run(this, arguments, _lifetime.Token).ConfigureAwait(false);
+        }
+        finally
+        {
+            _running.TryRemove(id, out _);
+            completion.SetResult();
+        }
     }
 
     internal string DescribeError(Exception exception) => exception switch
     {
-        McpToolException or InstanceWorldException => exception.Message,
-        AuthServiceException auth => services.Localize(auth.Kind.ResourceKey()),
-        MinecraftLaunchException launch => services.Localize(launch.ResourceKey),
-        JavaLaunchValidationException java => services.Localize(java.ResourceKey),
+        McpToolException => exception.Message,
+        InstanceWorldException world => services.DescribeWorldFailure(world.Error),
         _ => services.Localize(InstallationResourceKeys.ErrorResourceKey(exception))
     };
 
-    /// <summary>Cancels the running backups and waits until they have removed their partial files.</summary>
+    /// <summary>Cancels the running calls and backups and waits until they have stopped and removed their partial files.</summary>
     public async ValueTask DisposeAsync()
     {
         await _lifetime.CancelAsync().ConfigureAwait(false);
-        await Task.WhenAll(_running.Values).ConfigureAwait(false);
+        // A call that is ending can still have started a backup.
+        while (!_running.IsEmpty) await Task.WhenAll(_running.Values).ConfigureAwait(false);
     }
 
     private JsonObject ListInstances() => new()
@@ -180,14 +193,7 @@ public sealed class McpTools(McpToolServices services) : IAsyncDisposable
         var result = Summary(instance);
         result["settings"] = await SettingsAsync(instance, cancellationToken).ConfigureAwait(false);
         result["install_progress"] = services.Installations.Progress.GetValueOrDefault(instance.Id) is { } progress
-            ? new JsonObject
-            {
-                ["stage"] = JsonNamingPolicy.SnakeCaseLower.ConvertName(progress.Stage.ToString()),
-                ["completed_bytes"] = progress.CompletedBytes,
-                ["total_bytes"] = progress.TotalBytes,
-                ["completed_files"] = progress.CompletedFiles,
-                ["total_files"] = progress.TotalFiles
-            }
+            ? progress.TotalBytes > 0 ? Math.Min(1, (double)progress.CompletedBytes / progress.TotalBytes) : 0
             : null;
         result["install_error"] = instance.State == InstanceInstallationState.Failed
             ? services.Localize(InstallationResourceKeys.ErrorResourceKey(instance.ErrorCode ?? ""))
@@ -202,17 +208,7 @@ public sealed class McpTools(McpToolServices services) : IAsyncDisposable
     private async Task<JsonObject> SettingsAsync(GameInstance instance, CancellationToken cancellationToken)
     {
         var global = services.Settings.GetGameLaunchDefaults();
-        var parameters = instance.ArgumentSource == LaunchArgumentSource.Global
-            ? new InstanceParameters
-            {
-                JavaArguments = global.JavaArguments,
-                MinecraftArguments = global.MinecraftArguments,
-                Fullscreen = global.Fullscreen,
-                WindowWidth = global.WindowWidth,
-                WindowHeight = global.WindowHeight,
-                MaximumMemoryMiB = global.MaximumMemoryMiB
-            }
-            : instance.Parameters;
+        var parameters = GameLaunchCoordinator.EffectiveParameters(instance, global);
         GameArchitecture? architecture = Enum.TryParse<GameArchitecture>(instance.Architecture, out var pinned) ? pinned : null;
         if (architecture is { } known)
         {
@@ -223,15 +219,19 @@ public sealed class McpTools(McpToolServices services) : IAsyncDisposable
         return new JsonObject
         {
             ["argument_source"] = instance.ArgumentSource.ToString().ToLowerInvariant(),
-            ["jvm_arguments"] = java,
-            ["game_arguments"] = game,
-            ["max_memory_mib"] = parameters.MaximumMemoryMiB,
+            ["java_arguments"] = java,
+            ["minecraft_arguments"] = game,
+            ["maximum_memory_mib"] = parameters.MaximumMemoryMiB,
             ["fullscreen"] = parameters.Fullscreen,
             ["window_width"] = parameters.WindowWidth,
             ["window_height"] = parameters.WindowHeight,
             ["offline_mode"] = instance.OfflineMode,
             ["offline_username"] = instance.OfflineUsername,
             ["java_major_version"] = instance.JavaMajorVersion > 0 ? instance.JavaMajorVersion : null,
+            ["java_executable"] = instance.ArgumentSource == LaunchArgumentSource.Global && !string.IsNullOrWhiteSpace(global.JavaPath)
+                ? global.JavaPath
+                : instance.JavaExecutable,
+            ["legacy_texturepacks"] = instance.LegacyTexturepacks,
             ["architecture"] = instance.Architecture?.ToLowerInvariant()
         };
     }
@@ -272,8 +272,23 @@ public sealed class McpTools(McpToolServices services) : IAsyncDisposable
     private async Task<JsonObject> ListContentAsync(JsonElement input, string property, InstanceContentTarget target,
         CancellationToken cancellationToken)
     {
-        var items = await services.Content.ListAsync(Instance(input).Id, target, cancellationToken: cancellationToken).ConfigureAwait(false);
-        return new JsonObject { [property] = Array(items, item => ContentItem(item, target.Kind)) };
+        return new JsonObject { [property] = await ContentAsync(Instance(input).Id, target, cancellationToken).ConfigureAwait(false) };
+    }
+
+    private async Task<JsonArray> ContentAsync(Guid id, InstanceContentTarget target, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<InstanceContentItem> items;
+        try
+        {
+            items = await services.Content.ListAsync(id, target, cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (InstanceContentController.IsRegistryCorruption(exception))
+        {
+            // As in the interface, a damaged registry hides only where the files came from.
+            items = await services.Content.ListAsync(id, target, true, readOrigins: false, cancellationToken).ConfigureAwait(false);
+        }
+
+        return Array(items, item => ContentItem(item, target.Kind));
     }
 
     private static JsonObject ContentItem(InstanceContentItem item, ModrinthContentKind kind)
@@ -321,8 +336,16 @@ public sealed class McpTools(McpToolServices services) : IAsyncDisposable
         var worlds = new List<JsonNode?>();
         foreach (var world in await services.Worlds.ListAsync(instance.Id, cancellationToken).ConfigureAwait(false))
         {
-            var datapacks = await services.Content.ListAsync(instance.Id, InstanceContentTarget.WorldDatapacks(world.Id),
-                cancellationToken: cancellationToken).ConfigureAwait(false);
+            JsonArray? datapacks = null;
+            try
+            {
+                datapacks = await ContentAsync(instance.Id, InstanceContentTarget.WorldDatapacks(world.Id), cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                // An unreadable datapack folder of one world must not hide the others.
+            }
+
             worlds.Add(new JsonObject
             {
                 ["id"] = world.Id,
@@ -337,7 +360,7 @@ public sealed class McpTools(McpToolServices services) : IAsyncDisposable
                 },
                 ["last_played"] = world.LastPlayed?.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture),
                 ["size_bytes"] = world.Size,
-                ["datapacks"] = Array(datapacks, item => ContentItem(item, ModrinthContentKind.Datapack))
+                ["datapacks"] = datapacks
             });
         }
 
@@ -347,16 +370,21 @@ public sealed class McpTools(McpToolServices services) : IAsyncDisposable
     private async Task<JsonObject> LaunchAsync(JsonElement input, CancellationToken cancellationToken)
     {
         var instance = Instance(input);
-        // The same reasons in the same order as the Play button; the launch itself takes the lease again.
-        var phase = services.Games.GetState(instance.Id)?.Phase;
-        var blocked = services.Store.IsContentBusy(instance.Id) ? "PlayBlockedFilesBusy"
-            : instance.State != InstanceInstallationState.Ready ? "PlayBlockedNotReady"
-            : phase == GameRunPhase.Preparing ? "PlayPreparing"
-            : phase == GameRunPhase.Running || services.Store.IsLaunchBusy(instance.Id) ? "PlayBlockedRunning"
-            : instance.OfflineMode && !OfflineUsername.IsValid(instance.OfflineUsername) ? "PlayBlockedOfflineName"
-            : null;
-        if (blocked is not null) throw new McpToolException(services.Localize(blocked));
-        await services.Games.LaunchAsync(instance.Id, cancellationToken).ConfigureAwait(false);
+        // The same rules as the Play button; the launch itself takes the lease again.
+        if (PlayAvailability.Evaluate(services.Store, services.Games, services.App, instance).ReasonKey is { } blocked)
+        {
+            throw new McpToolException(services.Localize(blocked));
+        }
+
+        try
+        {
+            await services.Games.LaunchAsync(instance.Id, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            throw new McpToolException(services.Localize(GameLaunchCoordinator.ResourceKey(exception)));
+        }
+
         return new JsonObject { ["run_state"] = RunState(instance.Id) };
     }
 

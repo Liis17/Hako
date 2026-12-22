@@ -117,7 +117,7 @@ public static partial class GameConsoleReader
     }
 
     // JSON Web Tokens (including one still being written) and values that Minecraft prints as access tokens.
-    [GeneratedRegex("""eyJ[A-Za-z0-9_-]{10,}(?:\.[A-Za-z0-9_-]*){0,2}|(?<=--accessToken[\s,"]{1,4}|accessToken["']?\s{0,4}[:=]\s{0,4}["']?|\btoken:)[^\s,"':\]\}]{8,}""",
+    [GeneratedRegex("""eyJ[A-Za-z0-9_-]{10,}(?:\.[A-Za-z0-9_-]*){0,2}|(?<=--accessToken[\s,"]{1,4}|accessToken["']?\s{0,4}[:=]\s{0,4}["']?|\btoken:|\bBearer[ \t]{1,4})[^\s,"':\]\}]{8,}""",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TokenPattern();
 }

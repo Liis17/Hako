@@ -1559,7 +1559,7 @@ public sealed partial class InstanceContentController
         return Failure(ContentFailureCode.ContentOperationFailed);
     }
 
-    private static bool IsRegistryCorruption(Exception exception) => exception is InvalidDataException or JsonException;
+    internal static bool IsRegistryCorruption(Exception exception) => exception is InvalidDataException or JsonException;
 
     private static void ValidateKind(ModrinthContentKind kind)
     {

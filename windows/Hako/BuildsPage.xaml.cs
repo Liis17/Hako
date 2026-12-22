@@ -245,7 +245,7 @@ public sealed class BuildCardModel(Guid id) : INotifyPropertyChanged
         Set(nameof(PlayVisibility), PlayVisibility, ready ? Visibility.Visible : Visibility.Collapsed, value => PlayVisibility = value);
         Set(nameof(PlayEnabled), PlayEnabled, play?.Enabled == true, value => PlayEnabled = value);
         Set(nameof(PlayText), PlayText, HakoStrings.Get("PlayButton"), value => PlayText = value);
-        Set(nameof(PlayHint), PlayHint, play?.Reason ?? HakoStrings.Get("PlayHint"), value => PlayHint = value);
+        Set(nameof(PlayHint), PlayHint, play?.Reason() ?? HakoStrings.Get("PlayHint"), value => PlayHint = value);
     }
 
     private static Visibility readyVisibility(GameInstance instance) =>

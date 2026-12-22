@@ -158,9 +158,10 @@ public partial class App : Application
         _services.Updates = new WindowsAppUpdateService(_services, Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());
 
         _services.Mcp = new McpService(UserSettingsService!, new McpTokenStore(LaunchPaths!.DataRoot),
-            new McpTools(new McpToolServices(InstanceStore, UserSettingsService!, installations, games, mojang, fabric, modrinth, modpacks,
+            new McpTools(new McpToolServices(_coordinator, InstanceStore, UserSettingsService!, installations, games, mojang, fabric, modrinth, modpacks,
                 content, worlds, backups, worldBackups, HakoStrings.Get,
                 failure => BackupResourceKeys.FormatFailure(failure, HakoStrings.Get),
+                failure => HakoStrings.Get(WorldResourceKeys.Failure(failure)),
                 () => _coordinator.Account?.MinecraftAccessToken,
                 InstanceIconImage.NormalizeAsync)),
             typeof(App).Assembly.GetName().Version!.ToString(3));
@@ -181,7 +182,8 @@ public partial class App : Application
         {
             await StartBuildServicesAsync(installations, games);
         }
-        await _services.Mcp.StartAsync();
+        // The window can be closed while the services above are starting.
+        if (_services is { } running) await running.Mcp.StartAsync();
         await _playtime.RefreshAsync();
         _playtime.Start();
         _services?.Updates.Start();
