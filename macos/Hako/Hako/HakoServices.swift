@@ -10,7 +10,7 @@ import SwiftData
 
     static func forCurrentLaunch() -> HakoServices {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("--playtime-profile-preview") {
+        if ProcessInfo.processInfo.arguments.contains("--playtime-profile-preview") || ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1" {
             do { return try HakoServices(playtimeProfilePreview: true) }
             catch { fatalError("Could not create isolated playtime profile preview: \(error)") }
         }
@@ -37,13 +37,21 @@ import SwiftData
     let quickLaunch: QuickLaunchCoordinator
     let instanceCatalog: InstanceEntityCatalog
     let spotlight: InstanceSpotlightIndexer
+    let mcp = MCPServer()
     let updates: AppUpdateCoordinator
     let appStorage: UserDefaults
     let startsInCharacterEditor: Bool
     let startsInProfilePreview: Bool
     private var didStart = false
 
-    private init(characterEditorPreview: Bool = false, playtimeProfilePreview: Bool = false) throws {
+    static func isolatedPreview(catalogSession: URLSession, runner: GameProcessRunner,
+                                prepare: @escaping @Sendable (MinecraftLaunchRequest) async throws -> MinecraftLaunchPlan) throws -> HakoServices {
+        try HakoServices(playtimeProfilePreview: true, catalogSession: catalogSession, runner: runner, prepare: prepare)
+    }
+
+    private init(characterEditorPreview: Bool = false, playtimeProfilePreview: Bool = false,
+                 catalogSession: URLSession? = nil, runner: GameProcessRunner = .init(),
+                 prepare: @escaping @Sendable (MinecraftLaunchRequest) async throws -> MinecraftLaunchPlan = GameLaunchCoordinator.prepare) throws {
         let isolatedPreview = characterEditorPreview || playtimeProfilePreview
         appStorage = isolatedPreview ? UserDefaults(suiteName: "Hako.Preview.\(UUID().uuidString)")! : .standard
         let schema = HakoSchema.schema
@@ -89,8 +97,19 @@ import SwiftData
             api: playtimeAPI
         )
         modelContainer = container
-        installations = InstallationCoordinator(context: container.mainContext, storage: storage)
-        content = InstanceContentController(installations: installations)
+        if isolatedPreview, let session = catalogSession {
+            let client = MojangClient(session: session)
+            let fabric = FabricClient(session: session, cache: storage.root.appendingPathComponent("fabric"))
+            installations = InstallationCoordinator(
+                context: container.mainContext, storage: storage, client: client, fabricClient: fabric,
+                installer: MinecraftInstaller(client: client, session: session, fabricClient: fabric),
+                modpacks: ModpackInstaller(session: session, cache: storage.root.appendingPathComponent("modpacks"))
+            )
+            content = InstanceContentController(installations: installations, modrinth: ModrinthClient(session: session, cache: storage.root))
+        } else {
+            installations = InstallationCoordinator(context: container.mainContext, storage: storage)
+            content = InstanceContentController(installations: installations)
+        }
         backupRestore = BackupRestoreCoordinator(installations: installations, content: content)
         appearances = MinecraftAppearanceStore()
         if let fixtureSession {
@@ -141,7 +160,7 @@ import SwiftData
             context: container.mainContext, appearances: appearances
         )
         playtime = playtimeCoordinator
-        games = GameLaunchCoordinator(store: installations.store, sessions: sessions, playtime: playtime)
+        games = GameLaunchCoordinator(store: installations.store, sessions: sessions, playtime: playtime, runner: runner, prepare: prepare)
         quickLaunch = QuickLaunchCoordinator(store: installations.store, games: games)
         instanceCatalog = InstanceEntityCatalog(store: installations.store)
         spotlight = InstanceSpotlightIndexer(catalog: instanceCatalog)
@@ -182,6 +201,7 @@ import SwiftData
         games.start()
         installations.start()
         updates.start()
+        mcp.start(self)
     }
 }
 

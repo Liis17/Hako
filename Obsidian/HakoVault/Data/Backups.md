@@ -17,8 +17,8 @@ Parent: [[Index]]
 | Файл | Значимый символ | Роль |
 |------|-----------------|------|
 | `macos/Hako/Hako/Instances/InstanceBackup.swift` | `InstanceBackupManifest` | Схема `data.json`, общие `encoder()`/`decoder()` |
-| `macos/Hako/Hako/Instances/InstanceBackup.swift` | `InstanceStore.backup(_:content:includeWorlds:)` | Проверки, снимок полей сборки и список модов |
-| `macos/Hako/Hako/Instances/InstanceBackup.swift` | `InstanceBackup.archive(_:manifest:into:includeWorlds:)` | Сборка архива системным `/usr/bin/zip` |
+| `macos/Hako/Hako/Instances/InstanceBackup.swift` | `InstanceStore.backup(_:content:includeWorlds:destination:)` | Проверки, снимок полей сборки и список модов |
+| `macos/Hako/Hako/Instances/InstanceBackup.swift` | `InstanceBackup.archive(_:manifest:into:includeWorlds:unique:)` | Сборка архива системным `/usr/bin/zip` |
 | `macos/Hako/Hako/Instances/InstanceStorage.swift` | `InstanceStorage.backupsFolder` | Имя папки `backups` в корне `~/.hako` |
 | `macos/Hako/Hako/Instances/RestoreArchive.swift` | `RestoreArchive.prepare` | Безопасная проверка ZIP и потоковая распаковка в staging |
 | `macos/Hako/Hako/Instances/BackupRestoreCoordinator.swift` | `BackupRestoreCoordinator` | Последовательная очередь Finder, выбор действия и транзакционная публикация |
@@ -30,7 +30,7 @@ Parent: [[Index]]
 ## Архив
 
 - Имя: `{folderName}_{yyyy-MM-dd_HH-mm-ss}.hakobackup` (локальное время, `en_US_POSIX`). Существующий файл
-  не перезаписывается.
+  не перезаписывается. Для [[App/MCP-macOS]] каталог задаёт клиент, при коллизии имени добавляется номер.
 - Корень архива: `data.json` и полное безопасное содержимое папки сборки — `java/`, `minecraft/`,
   `icon.png`, служебные `.hako-*` (реестры происхождения модов/паков, отключённые ресурспаки),
   `.hako-modpack.json` и пользовательские файлы/папки в корне. Исходный `data.json` сборки исключается,

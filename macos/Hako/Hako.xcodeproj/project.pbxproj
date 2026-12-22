@@ -50,6 +50,11 @@
 		F7F0000000000000000000A2 /* Hako/Instances/DockLaunchMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7F0000000000000000000B2 /* Hako/Instances/DockLaunchMenu.swift */; };
 		F7F0000000000000000000A3 /* Hako/Views/Launcher/ClosureMenuItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7F0000000000000000000B3 /* Hako/Views/Launcher/ClosureMenuItem.swift */; };
 		F7F0000000000000000000A4 /* Hako/HakoServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7F0000000000000000000B4 /* Hako/HakoServices.swift */; };
+		FA02700000000000000000A0 /* Hako/MCP/MCPConsole.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA02700000000000000000B0 /* Hako/MCP/MCPConsole.swift */; };
+		FA02700000000000000000A1 /* Hako/MCP/MCPHTTP.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA02700000000000000000B1 /* Hako/MCP/MCPHTTP.swift */; };
+		FA02700000000000000000A2 /* Hako/MCP/MCPProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA02700000000000000000B2 /* Hako/MCP/MCPProtocol.swift */; };
+		FA02700000000000000000A3 /* Hako/MCP/MCPServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA02700000000000000000B3 /* Hako/MCP/MCPServer.swift */; };
+		FA02700000000000000000A4 /* Hako/MCP/MCPTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA02700000000000000000B4 /* Hako/MCP/MCPTools.swift */; };
 		F7F0000000000000000000A5 /* Hako/Instances/InstanceRenameExitCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7F0000000000000000000B5 /* Hako/Instances/InstanceRenameExitCoordinator.swift */; };
 		F7F0000000000000000000A6 /* Hako/Instances/GameInstanceEntity.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7F0000000000000000000B6 /* Hako/Instances/GameInstanceEntity.swift */; };
 		F7F0000000000000000000A7 /* Hako/Instances/InstanceSpotlightIndexer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7F0000000000000000000B7 /* Hako/Instances/InstanceSpotlightIndexer.swift */; };
@@ -148,6 +153,11 @@
 		F7F0000000000000000000B2 /* Hako/Instances/DockLaunchMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hako/Instances/DockLaunchMenu.swift; sourceTree = SOURCE_ROOT; };
 		F7F0000000000000000000B3 /* Hako/Views/Launcher/ClosureMenuItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hako/Views/Launcher/ClosureMenuItem.swift; sourceTree = SOURCE_ROOT; };
 		F7F0000000000000000000B4 /* Hako/HakoServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hako/HakoServices.swift; sourceTree = SOURCE_ROOT; };
+		FA02700000000000000000B0 /* Hako/MCP/MCPConsole.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hako/MCP/MCPConsole.swift; sourceTree = SOURCE_ROOT; };
+		FA02700000000000000000B1 /* Hako/MCP/MCPHTTP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hako/MCP/MCPHTTP.swift; sourceTree = SOURCE_ROOT; };
+		FA02700000000000000000B2 /* Hako/MCP/MCPProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hako/MCP/MCPProtocol.swift; sourceTree = SOURCE_ROOT; };
+		FA02700000000000000000B3 /* Hako/MCP/MCPServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hako/MCP/MCPServer.swift; sourceTree = SOURCE_ROOT; };
+		FA02700000000000000000B4 /* Hako/MCP/MCPTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hako/MCP/MCPTools.swift; sourceTree = SOURCE_ROOT; };
 		F7F0000000000000000000B5 /* Hako/Instances/InstanceRenameExitCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hako/Instances/InstanceRenameExitCoordinator.swift; sourceTree = SOURCE_ROOT; };
 		F7F0000000000000000000B6 /* Hako/Instances/GameInstanceEntity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hako/Instances/GameInstanceEntity.swift; sourceTree = SOURCE_ROOT; };
 		F7F0000000000000000000B7 /* Hako/Instances/InstanceSpotlightIndexer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hako/Instances/InstanceSpotlightIndexer.swift; sourceTree = SOURCE_ROOT; };
@@ -247,6 +257,11 @@
 				F7F0000000000000000000B6 /* Hako/Instances/GameInstanceEntity.swift */,
 				F7F0000000000000000000B5 /* Hako/Instances/InstanceRenameExitCoordinator.swift */,
 				F7F0000000000000000000B4 /* Hako/HakoServices.swift */,
+				FA02700000000000000000B0 /* Hako/MCP/MCPConsole.swift */,
+				FA02700000000000000000B1 /* Hako/MCP/MCPHTTP.swift */,
+				FA02700000000000000000B2 /* Hako/MCP/MCPProtocol.swift */,
+				FA02700000000000000000B3 /* Hako/MCP/MCPServer.swift */,
+				FA02700000000000000000B4 /* Hako/MCP/MCPTools.swift */,
 				F7F0000000000000000000B3 /* Hako/Views/Launcher/ClosureMenuItem.swift */,
 				F7F0000000000000000000B2 /* Hako/Instances/DockLaunchMenu.swift */,
 				F7F1000000000000000000B1 /* Hako/Updates/AppRelease.swift */,
@@ -443,6 +458,11 @@
 				F7F0000000000000000000A6 /* Hako/Instances/GameInstanceEntity.swift in Sources */,
 				F7F0000000000000000000A5 /* Hako/Instances/InstanceRenameExitCoordinator.swift in Sources */,
 				F7F0000000000000000000A4 /* Hako/HakoServices.swift in Sources */,
+				FA02700000000000000000A0 /* Hako/MCP/MCPConsole.swift in Sources */,
+				FA02700000000000000000A1 /* Hako/MCP/MCPHTTP.swift in Sources */,
+				FA02700000000000000000A2 /* Hako/MCP/MCPProtocol.swift in Sources */,
+				FA02700000000000000000A3 /* Hako/MCP/MCPServer.swift in Sources */,
+				FA02700000000000000000A4 /* Hako/MCP/MCPTools.swift in Sources */,
 				F7F0000000000000000000A3 /* Hako/Views/Launcher/ClosureMenuItem.swift in Sources */,
 				F7F0000000000000000000A2 /* Hako/Instances/DockLaunchMenu.swift in Sources */,
 				F7F1000000000000000000A1 /* Hako/Updates/AppRelease.swift in Sources */,
