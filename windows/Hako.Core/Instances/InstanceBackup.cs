@@ -75,7 +75,12 @@ public sealed class InstanceBackup
     public Task<BackupResult> CreateAsync(Guid instanceId, CancellationToken cancellationToken = default) =>
         CreateAsync(instanceId, includeWorlds: true, cancellationToken);
 
-    public async Task<BackupResult> CreateAsync(Guid instanceId, bool includeWorlds,
+    public Task<BackupResult> CreateAsync(Guid instanceId, bool includeWorlds,
+        CancellationToken cancellationToken = default) =>
+        CreateAsync(instanceId, includeWorlds, destinationDirectory: null, cancellationToken);
+
+    /// <summary>A given destination is an existing folder outside the builds; a free file name is chosen there.</summary>
+    public async Task<BackupResult> CreateAsync(Guid instanceId, bool includeWorlds, string? destinationDirectory,
         CancellationToken cancellationToken = default)
     {
         string? partialPath = null;
@@ -89,12 +94,15 @@ public sealed class InstanceBackup
                 if (instance.State != InstanceInstallationState.Ready)
                     return BackupResult.Failed(BackupFailureReason.BuildNotReady,
                         "Wait for the build installation to finish before creating a backup.");
-                EnsureReservedFolderAvailable(InstanceStorage.BackupsFolder);
-                var outputDirectory = EnsureOutputDirectory(InstanceStorage.BackupsFolder);
+                if (destinationDirectory is null) EnsureReservedFolderAvailable(InstanceStorage.BackupsFolder);
+                var outputDirectory = destinationDirectory is null
+                    ? EnsureOutputDirectory(InstanceStorage.BackupsFolder)
+                    : BackupDestination.Validate(destinationDirectory, _store);
                 var backupTime = _utcNow();
                 var target = Path.Combine(outputDirectory,
                     $"{instance.FolderName}_{backupTime.UtcDateTime.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture)}.hakobackup");
-                if (EntryExists(target))
+                if (destinationDirectory is not null) target = BackupDestination.FreePath(target);
+                else if (EntryExists(target))
                     return BackupResult.Failed(BackupFailureReason.DestinationConflict,
                         "A backup with this name already exists.", target);
 
@@ -147,6 +155,14 @@ public sealed class InstanceBackup
                 partialPath = Path.Combine(outputDirectory, "." + Guid.NewGuid().ToString("N") + ".partial");
                 await WriteArchiveAsync(partialPath, manifest, entries, token, () => ownsPartial = true).ConfigureAwait(false);
                 InstanceFileTree.EnsureUnchanged(_store.GetInstanceDirectory(instanceId), entries, Excluded, token);
+                if (destinationDirectory is not null)
+                {
+                    target = BackupDestination.Publish(partialPath, target);
+                    partialPath = null;
+                    ownsPartial = false;
+                    return BackupResult.Success(target);
+                }
+
                 EnsureOutputDirectory(InstanceStorage.BackupsFolder);
                 if (EntryExists(target))
                     return BackupResult.Failed(BackupFailureReason.DestinationConflict,

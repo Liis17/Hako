@@ -371,7 +371,7 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
         var availability = InstancePlayLogic.Evaluate(services, instance);
         var run = services.Games.GetState(instance.Id);
         PlayButton.IsEnabled = availability.Enabled;
-        ToolTipService.SetToolTip(PlayButton, availability.Reason ?? HakoStrings.Get("PlayHint"));
+        ToolTipService.SetToolTip(PlayButton, availability.Reason() ?? HakoStrings.Get("PlayHint"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(PlayButton, string.Format(HakoStrings.Get("PlayAccessibilityFormat"), instance.Name));
         OfflineNameText.Text = instance.OfflineMode ? string.Format(HakoStrings.Get("OfflineNameFormat"), instance.OfflineUsername) : "";
         OfflineNameText.Visibility = instance.OfflineMode ? Visibility.Visible : Visibility.Collapsed;
@@ -392,7 +392,7 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
                 critical = true;
                 break;
             default:
-                status = availability.Reason ?? "";
+                status = availability.Reason() ?? "";
                 critical = availability.CanRetrySession;
                 break;
         }

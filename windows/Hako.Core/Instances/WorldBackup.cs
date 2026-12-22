@@ -66,7 +66,12 @@ public sealed class WorldBackup
         _beforeArchiveEntry = beforeArchiveEntry;
     }
 
-    public async Task<BackupResult> CreateAsync(Guid instanceId, string worldId,
+    public Task<BackupResult> CreateAsync(Guid instanceId, string worldId,
+        CancellationToken cancellationToken = default) =>
+        CreateAsync(instanceId, worldId, destinationDirectory: null, cancellationToken);
+
+    /// <summary>A given destination is an existing folder outside the builds; a free file name is chosen there.</summary>
+    public async Task<BackupResult> CreateAsync(Guid instanceId, string worldId, string? destinationDirectory,
         CancellationToken cancellationToken = default)
     {
         string? partialPath = null;
@@ -80,8 +85,10 @@ public sealed class WorldBackup
                 if (instance.State != InstanceInstallationState.Ready)
                     return BackupResult.Failed(BackupFailureReason.BuildNotReady,
                         "Wait for the build installation to finish before creating a world backup.");
-                EnsureReservedFolderAvailable(InstanceStorage.WorldsFolder);
-                var outputDirectory = EnsureOutputDirectory(InstanceStorage.WorldsFolder);
+                if (destinationDirectory is null) EnsureReservedFolderAvailable(InstanceStorage.WorldsFolder);
+                var outputDirectory = destinationDirectory is null
+                    ? EnsureOutputDirectory(InstanceStorage.WorldsFolder)
+                    : BackupDestination.Validate(destinationDirectory, _store);
                 var source = InstanceWorlds.WorldFolder(worldId, root);
                 var backupTime = _utcNow();
                 var entries = await Task.Run(() => InstanceFileTree.Snapshot(source, null, token), token)
@@ -94,7 +101,8 @@ public sealed class WorldBackup
 
                 var target = Path.Combine(outputDirectory,
                     $"{instance.FolderName}_{worldId}_{backupTime.UtcDateTime.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture)}.hakoworld");
-                if (EntryExists(target))
+                if (destinationDirectory is not null) target = BackupDestination.FreePath(target);
+                else if (EntryExists(target))
                     return BackupResult.Failed(BackupFailureReason.DestinationConflict,
                         "A world backup with this name already exists.", target);
 
@@ -123,6 +131,14 @@ public sealed class WorldBackup
                 await WriteArchiveAsync(partialPath, manifest, entries, token, () => ownsPartial = true).ConfigureAwait(false);
                 var latestSource = InstanceWorlds.WorldFolder(worldId, _store.GetInstanceDirectory(instanceId));
                 InstanceFileTree.EnsureUnchanged(latestSource, entries, null, token);
+                if (destinationDirectory is not null)
+                {
+                    target = BackupDestination.Publish(partialPath, target);
+                    partialPath = null;
+                    ownsPartial = false;
+                    return BackupResult.Success(target);
+                }
+
                 EnsureOutputDirectory(InstanceStorage.WorldsFolder);
                 if (EntryExists(target))
                     return BackupResult.Failed(BackupFailureReason.DestinationConflict,

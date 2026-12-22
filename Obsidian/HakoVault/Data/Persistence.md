@@ -294,6 +294,7 @@ project/version ID, страницу, SHA-512 и закреплённый descri
 | `windows/Hako.Core/AccountSession.cs` | `AccountSession` | Запись аккаунта |
 | `windows/Hako.Core/AccountSessionStore.cs` | `AccountSessionStore`, `AccountStoreException` | Шифрование, чтение, атомарная запись и удаление `session.dat` |
 | `windows/Hako.Core/HakoSessionStore.cs`, `HakoAuthContracts.cs` | `HakoSessionStore`, `HakoSession` | Отдельная DPAPI-сессия Hako в `hako-session.dat`; формат Microsoft не меняется |
+| `windows/Hako.Core/Mcp/McpTokenStore.cs` | `McpTokenStore` | DPAPI-файл `mcp-token.dat` с токеном MCP-сервера ([[App/MCP-Windows]]) |
 | `windows/Hako.Core/JsonUserSettingsStore.cs`, `UserSettings.cs`, `UserSettingsService.cs` | `JsonUserSettingsStore`, `UserSettings`, `UserSettingsService` | `settings.json`: язык и глобальные параметры игры; единый сериализованный снимок |
 | `windows/Hako.Core/HakoPaths.cs`, `HakoRootLock.cs` | `HakoPaths`, `HakoRootLock` | Пути корней, изолированные запуски и блокировки game-root/data-root |
 | `windows/Hako.Core/Instances/GameInstance.cs` | `GameInstance`, `InstanceDraft`, `InstanceParameters` | Полный JSON-профиль сборки Windows |
@@ -349,7 +350,7 @@ project/version ID, страницу, SHA-512 и закреплённый descri
 
 - Файл `settings.json` в каталоге данных. `UserSettings` хранит `language` и optional-поля `javaPath`,
   `javaArguments`, `minecraftArguments`, `fullscreen`, `windowWidth`, `windowHeight`, `maximumMemoryMiB`,
-  `windowBackdrop` (`acrylic`/`mica`; отсутствие или неизвестное значение — акрил) (camelCase, с отступами, `null` не пишется). Старый файл только с `language` читается без миграции.
+  `windowBackdrop` (`acrylic`/`mica`; отсутствие или неизвестное значение — акрил), `mcpEnabled` (отсутствие — MCP-сервер выключен) (camelCase, с отступами, `null` не пишется). Старый файл только с `language` читается без миграции.
 - Отсутствующий `language` или файла нет — язык системы (`AppLanguages.Default`).
 - `LoadAsync`: файла нет → `null`. Ошибки чтения и `JsonException` пробрасываются; `AppCoordinator.InitializeAsync`
   ставит `StartupNotice.PreferencesUnavailable` и берёт язык по умолчанию (`AppLanguages.Default`).

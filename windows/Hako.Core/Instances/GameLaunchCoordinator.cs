@@ -142,17 +142,7 @@ public sealed class GameLaunchCoordinator : INotifyPropertyChanged
             var root = _store.GetInstanceDirectory(instanceId);
             var settingsSnapshot = _settings.Current;
             var globalDefaults = GameLaunchDefaults.From(settingsSnapshot);
-            var parameters = instance.ArgumentSource == LaunchArgumentSource.Global
-                ? new InstanceParameters
-                {
-                    JavaArguments = globalDefaults.JavaArguments,
-                    MinecraftArguments = globalDefaults.MinecraftArguments,
-                    Fullscreen = globalDefaults.Fullscreen,
-                    WindowWidth = globalDefaults.WindowWidth,
-                    WindowHeight = globalDefaults.WindowHeight,
-                    MaximumMemoryMiB = globalDefaults.MaximumMemoryMiB
-                }
-                : instance.Parameters;
+            var parameters = EffectiveParameters(instance, globalDefaults);
             var architecture = ParsePinnedArchitecture(instance.Architecture);
             var memoryPolicy = JavaMemoryPolicy.Current;
             parameters = parameters with { MaximumMemoryMiB = memoryPolicy.Normalize(parameters.MaximumMemoryMiB, architecture) };
@@ -444,6 +434,20 @@ public sealed class GameLaunchCoordinator : INotifyPropertyChanged
                 configuration.LoaderVersion, request.Instance.FabricProfileSHA1, cancellationToken)
             : throw new MinecraftLaunchException(MinecraftLaunchError.FabricProfileMissing);
 
+    /// <summary>The parameters of the build, or the global ones when the build uses them.</summary>
+    internal static InstanceParameters EffectiveParameters(GameInstance instance, GameLaunchDefaults globalDefaults) =>
+        instance.ArgumentSource == LaunchArgumentSource.Global
+            ? new InstanceParameters
+            {
+                JavaArguments = globalDefaults.JavaArguments,
+                MinecraftArguments = globalDefaults.MinecraftArguments,
+                Fullscreen = globalDefaults.Fullscreen,
+                WindowWidth = globalDefaults.WindowWidth,
+                WindowHeight = globalDefaults.WindowHeight,
+                MaximumMemoryMiB = globalDefaults.MaximumMemoryMiB
+            }
+            : instance.Parameters;
+
     private static string ResolveJavaExecutable(
         GameInstance instance,
         string root,
@@ -495,7 +499,7 @@ public sealed class GameLaunchCoordinator : INotifyPropertyChanged
         catch (Exception) { return null; }
     }
 
-    private static string ResourceKey(Exception exception) => exception switch
+    internal static string ResourceKey(Exception exception) => exception switch
     {
         AuthServiceException auth => auth.Kind.ResourceKey(),
         MinecraftLaunchException launch => launch.ResourceKey,

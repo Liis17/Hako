@@ -32,6 +32,9 @@ public sealed record ModrinthProject
     public Uri? IconUrl { get; init; }
     public string ProjectType { get; init; } = "";
     public IReadOnlyList<string> AllProjectTypes { get; init; } = [];
+    /// <summary>Only search results name the author.</summary>
+    public string? Author { get; init; }
+    public long? Downloads { get; init; }
 
     public Uri PageUrl => new($"https://modrinth.com/{Uri.EscapeDataString(ProjectType)}/{Uri.EscapeDataString(Slug ?? Id)}");
 }
@@ -57,7 +60,10 @@ internal sealed class ModrinthProjectJsonConverter : JsonConverter<ModrinthProje
             Description = ReadString(root, "description") ?? "",
             IconUrl = Uri.TryCreate(iconText, UriKind.Absolute, out var icon) ? icon : null,
             ProjectType = projectType,
-            AllProjectTypes = allTypes
+            AllProjectTypes = allTypes,
+            Author = ReadString(root, "author"),
+            Downloads = root.TryGetProperty("downloads", out var downloads) && downloads.ValueKind == JsonValueKind.Number
+                && downloads.TryGetInt64(out var count) ? count : null
         };
     }
 
@@ -74,6 +80,8 @@ internal sealed class ModrinthProjectJsonConverter : JsonConverter<ModrinthProje
         writer.WriteStartArray();
         foreach (var projectType in value.AllProjectTypes) writer.WriteStringValue(projectType);
         writer.WriteEndArray();
+        if (value.Author is not null) writer.WriteString("author", value.Author);
+        if (value.Downloads is { } downloads) writer.WriteNumber("downloads", downloads);
         writer.WriteEndObject();
     }
 

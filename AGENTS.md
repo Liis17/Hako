@@ -28,6 +28,7 @@ Vault: `Obsidian/HakoVault` — память о текущем устройст�
 | `Obsidian/HakoVault/Architecture.md` | Архитектура, конфигурация сборки, основные потоки и ограничения |
 | `Obsidian/HakoVault/App/MCP-macOS.md` | Локальный MCP-сервер macOS, авторизация, инструменты и ограничения |
 | `Obsidian/HakoVault/App/Updates.md` | Обновления macOS и Windows: стабильные версии GitHub, проверка загрузок, замена бандла или MSIX и перезапуск |
+| `Obsidian/HakoVault/App/MCP-Windows.md` | MCP-сервер Windows-клиента: транспорт, токен, инструменты и ограничения |
 | `Obsidian/HakoVault/Data/Persistence.md` | SwiftData: `Account` и `GameInstance`, совместимость прежнего store; токены, параметры и папки сборок |
 | `Obsidian/HakoVault/Data/Backups.md` | Резервные копии `.hakobackup` и `.hakoworld`: состав архивов и схема `data.json` для восстановления |
 | `Obsidian/HakoVault/Minecraft/Installation.md` | Официальный каталог Mojang, совместимость, независимая установка Minecraft и Java |
