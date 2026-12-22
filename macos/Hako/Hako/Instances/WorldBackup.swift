@@ -41,15 +41,14 @@ nonisolated struct WorldBackupManifest: Codable, Sendable {
 }
 
 nonisolated enum WorldBackup {
-    @concurrent static func archive(world: String, in instanceRoot: URL, manifest: WorldBackupManifest, into backups: URL) async throws -> URL {
+    @concurrent static func archive(world: String, in instanceRoot: URL, manifest: WorldBackupManifest, into backups: URL, unique: Bool = false) async throws -> URL {
         let source = try InstanceWorlds.worldFolder(world: world, in: instanceRoot)
         try InstanceWorlds.checkIndependentFiles(in: source)
         let manager = FileManager.default
-        try manager.createDirectory(at: backups, withIntermediateDirectories: true)
+        if !unique { try manager.createDirectory(at: backups, withIntermediateDirectories: true) }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss"
-        let target = try InstanceStorage.containedURL("\(manifest.sourceInstance.folderName)_\(world)_\(formatter.string(from: manifest.backupCreatedAt)).\(WorldBackupManifest.fileExtension)", in: backups)
-        guard !manager.fileExists(atPath: target.path) else { throw InstanceFileError.message(String(appLocalized: "Резервная копия с таким именем уже существует. Повторите через секунду.")) }
+        let target = try InstanceBackup.archiveTarget(in: backups, filename: "\(manifest.sourceInstance.folderName)_\(world)_\(formatter.string(from: manifest.backupCreatedAt)).\(WorldBackupManifest.fileExtension)")
         let partial = backups.appendingPathComponent(".\(UUID().uuidString).partial")
         let staging = manager.temporaryDirectory.appendingPathComponent("Hako-World-\(UUID().uuidString)")
         defer { try? manager.removeItem(at: partial); try? manager.removeItem(at: staging) }
@@ -60,7 +59,6 @@ nonisolated enum WorldBackup {
         try Task.checkCancellation()
         try await InstanceBackup.zip(["-q", "-r", partial.path, "data.json", "world"], in: staging)
         _ = try InstanceWorlds.worldFolder(world: world, in: instanceRoot)
-        try manager.moveItem(at: partial, to: target)
-        return target
+        return try InstanceBackup.publish(partial, to: target, unique: unique)
     }
 }

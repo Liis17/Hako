@@ -72,6 +72,10 @@ enum InstanceRenameExitRequest: Equatable {
         return DockLaunchMenu(store: services.installations.store, quickLaunch: services.quickLaunch).makeMenu()
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        services?.mcp.stop()
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let renameExit, renameExit.pendingRename != nil else { return .terminateNow }
         renameExit.requestExit(.terminateApplication)

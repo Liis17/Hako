@@ -312,6 +312,16 @@ struct ModrinthUpdate {
         return nil
     }
 
+    /// Caller holds contentBusy for the complete archive operation.
+    func archiveWorld(_ worldID: String, instance: GameInstance, root: URL, destination: URL, unique: Bool = false) async throws -> URL {
+        let latest = try await worlds.list(in: root).first { $0.id == worldID }
+        guard let latest else { throw InstanceFileError.message(String(appLocalized: "Мир больше не существует. Обновите список миров.")) }
+        let packs = try await installations.content.datapackBackupEntries(world: worldID, in: root)
+        let source = WorldBackupManifest.SourceInstance(id: instance.id, name: instance.name, folderName: instance.folderName, minecraftVersion: instance.versionID, modLoader: instance.modLoaderRaw, loaderVersion: try instance.fabricConfiguration()?.loaderVersion)
+        let manifest = WorldBackupManifest(backupCreatedAt: Date(), name: latest.name, folderName: latest.id, saveVersion: latest.version, gameType: latest.gameType, lastPlayed: latest.lastPlayed, size: latest.size, iconPNG: latest.iconData, sourceInstance: source, datapacks: packs)
+        return try await WorldBackup.archive(world: worldID, in: root, manifest: manifest, into: destination, unique: unique)
+    }
+
     enum WorldAction { case delete, duplicate, backup }
 
     func manageWorld(_ world: InstanceWorld, in instance: GameInstance, action: WorldAction) {
@@ -348,12 +358,7 @@ struct ModrinthUpdate {
                     guard try !installations.store.context.fetch(FetchDescriptor<GameInstance>()).contains(where: { $0.folderName.lowercased() == InstanceStorage.worldsFolder }) else {
                         throw InstanceFileError.message(String(appLocalized: "Папку worlds занимает сборка. Переименуйте её, чтобы сохранять резервные копии миров."))
                     }
-                    let latest = try await worlds.list(in: root).first { $0.id == world.id }
-                    guard let latest else { throw InstanceFileError.message(String(appLocalized: "Мир больше не существует. Обновите список миров.")) }
-                    let packs = try await installations.content.datapackBackupEntries(world: world.id, in: root)
-                    let source = WorldBackupManifest.SourceInstance(id: instance.id, name: instance.name, folderName: instance.folderName, minecraftVersion: instance.versionID, modLoader: instance.modLoaderRaw, loaderVersion: try instance.fabricConfiguration()?.loaderVersion)
-                    let manifest = WorldBackupManifest(backupCreatedAt: Date(), name: latest.name, folderName: latest.id, saveVersion: latest.version, gameType: latest.gameType, lastPlayed: latest.lastPlayed, size: latest.size, iconPNG: latest.iconData, sourceInstance: source, datapacks: packs)
-                    worldBackupURLs[instance.id] = try await WorldBackup.archive(world: world.id, in: root, manifest: manifest, into: installations.store.storage.directory(InstanceStorage.worldsFolder))
+                    worldBackupURLs[instance.id] = try await archiveWorld(world.id, instance: instance, root: root, destination: installations.store.storage.directory(InstanceStorage.worldsFolder))
                 }
             } catch { errors[instance.id] = error.localizedDescription }
         }
