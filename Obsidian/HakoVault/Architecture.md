@@ -314,7 +314,7 @@ Windows — 10 1809 (`TargetPlatformMinVersion` 10.0.17763.0); `app.manifest` о
   `AuthContracts`, `AccountSessionStore`, `HakoSessionStore`, `UserSettingsService`, `HakoPaths`, `HakoRootLock`, `Instances/`
   (`GameInstance`, `InstanceStorage`, `InstanceStore`, `InstanceScreenshots`, `InstanceFileTree`, `InstanceBackup`,
   `WorldBackup`, `InstallationCoordinator`, `ModpackCatalog`), `Minecraft/`
-  (`ModrinthClient`, `ModpackManifest`, `ModpackArchive`, `ModpackInstaller`, Mojang/Fabric install and launch logic),
+  (`ModrinthClient`, `ModpackManifest`, `ModpackArchive`, `ModpackInstaller`, Mojang/Fabric install and launch logic), `Mcp/` ([[App/MCP-Windows|локальный MCP-сервер]]),
   source-generated COM-корзина `RecycleBin`, `JsonContexts`.
 - `windows/Hako.Tests/` — `AppCoordinatorTests`, `PlaytimeTests`, `MicrosoftDeviceAuthTests`, `StorageTests`,
   `LocalizationResourcesTests`, `RedactionTests`, `MinecraftSkinTests`, `MinecraftSkinImageDecoderTests`,

@@ -758,4 +758,21 @@ Hako</value></data>
   <data name="ContentFailureVersionUnchanged" xml:space="preserve"><value>This is the build's current version.</value></data>
   <data name="ContentFailureVersionChangeLegacyPacks" xml:space="preserve"><value>Switching to {0} isn't supported: that version uses a different texture pack folder.</value></data>
   <data name="ContentFailureFabricLoaderUnavailable" xml:space="preserve"><value>Fabric Loader {0} isn't available for Minecraft {1}.</value></data>
+  <data name="McpTitle" xml:space="preserve"><value>MCP server</value></data>
+  <data name="McpDescription" xml:space="preserve"><value>Lets AI apps on this computer see your builds, launch the game, create builds and make backups. Give the configuration only to apps you trust: it contains an access token.</value></data>
+  <data name="McpSwitch" xml:space="preserve"><value>Allow connections</value></data>
+  <data name="McpStatusOff" xml:space="preserve"><value>Off</value></data>
+  <data name="McpStatusRunning" xml:space="preserve"><value>Running</value></data>
+  <data name="McpEndpoint" xml:space="preserve"><value>Address: {0}</value></data>
+  <data name="McpCopyConfig" xml:space="preserve"><value>Copy configuration</value></data>
+  <data name="McpCopied" xml:space="preserve"><value>The configuration is copied.</value></data>
+  <data name="McpRenewToken" xml:space="preserve"><value>Replace token</value></data>
+  <data name="McpRenewTokenTitle" xml:space="preserve"><value>Replace the access token?</value></data>
+  <data name="McpRenewTokenMessage" xml:space="preserve"><value>Connected apps will lose access until you give them the new configuration.</value></data>
+  <data name="McpRenewed" xml:space="preserve"><value>The token is replaced. Copy the new configuration.</value></data>
+  <data name="McpErrorPortInUse" xml:space="preserve"><value>The port of the MCP server is used by another program or another copy of Hako. Close it and turn the server on again.</value></data>
+  <data name="McpErrorStart" xml:space="preserve"><value>Could not start the MCP server. Turn it on again.</value></data>
+  <data name="McpErrorToken" xml:space="preserve"><value>Could not read or save the access token.</value></data>
+  <data name="McpErrorSettings" xml:space="preserve"><value>Could not save the setting.</value></data>
+  <data name="McpErrorCopy" xml:space="preserve"><value>Could not copy the configuration.</value></data>
 </root>

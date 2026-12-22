@@ -9,4 +9,5 @@ public sealed record UserSettings(
     int? WindowWidth = null,
     int? WindowHeight = null,
     int? MaximumMemoryMiB = null,
-    string? WindowBackdrop = null);
+    string? WindowBackdrop = null,
+    bool? McpEnabled = null);

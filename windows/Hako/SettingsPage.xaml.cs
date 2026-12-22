@@ -2,6 +2,7 @@ using Hako.Core;
 using Hako.Core.Instances;
 using Hako.Core.Minecraft;
 using Hako.Core.Playtime;
+using Hako.Core.Mcp;
 using Hako.Core.Updates;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -26,7 +27,8 @@ internal sealed record SettingsPageContext(
     PlaytimeCoordinator Playtime,
     WindowsAppUpdateService Updates,
     InstanceStore Store,
-    IHakoAvatarService? HakoAvatars);
+    IHakoAvatarService? HakoAvatars,
+    McpService Mcp);
 
 public sealed partial class SettingsPage : Page, INavigationGuard
 {
@@ -64,6 +66,7 @@ public sealed partial class SettingsPage : Page, INavigationGuard
     private bool _pickingJava;
     private bool _editingCharacter;
     private WindowsAppUpdateService? _updates;
+    private McpService? _mcp;
     private DispatcherQueueTimer? _appUpdateRefresh;
     private bool _refreshingAppUpdates;
 
@@ -87,6 +90,8 @@ public sealed partial class SettingsPage : Page, INavigationGuard
         _playtime = context.Playtime;
         _updates = context.Updates;
         _updates.Coordinator.Changed += AppUpdates_Changed;
+        _mcp = context.Mcp;
+        _mcp.Changed += Mcp_Changed;
         _appUpdateRefresh = DispatcherQueue.CreateTimer();
         _appUpdateRefresh.Interval = TimeSpan.FromSeconds(2);
         _appUpdateRefresh.Tick += (_, _) => { if (_updates?.Coordinator.Phase == AppUpdatePhase.Ready) _ = RefreshAppUpdatesAsync(); };
@@ -124,6 +129,8 @@ public sealed partial class SettingsPage : Page, INavigationGuard
         _appUpdateRefresh?.Stop();
         if (_updates is not null) _updates.Coordinator.Changed -= AppUpdates_Changed;
         _updates = null;
+        if (_mcp is not null) _mcp.Changed -= Mcp_Changed;
+        _mcp = null;
         if (_playtime is not null) _playtime.PropertyChanged -= Playtime_PropertyChanged;
         if (_playtime?.Hako is { } sync) sync.PropertyChanged -= HakoPlaytime_PropertyChanged;
         // Covers navigation without ConfirmLeaveAsync; after the guard saved, the draft equals the settings snapshot and nothing is written.
@@ -394,6 +401,7 @@ public sealed partial class SettingsPage : Page, INavigationGuard
         LanguageLabel.Text = HakoStrings.Get("LanguageLabel");
         RefreshGameStrings();
         _ = RefreshAppUpdatesAsync();
+        RefreshMcp();
         RefreshStorageStrings();
         _updatingLanguage = true;
         LanguageBox.SelectedIndex = _coordinator?.Language == AppLanguage.Russian ? 0 : 1;

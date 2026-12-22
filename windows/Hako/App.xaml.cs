@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Hako.Core;
 using Hako.Core.Instances;
+using Hako.Core.Mcp;
 using Hako.Core.Minecraft;
 using Hako.Core.Playtime;
 using Microsoft.UI;
@@ -156,6 +157,14 @@ public partial class App : Application
         _services.HakoAvatars = _hakoApi;
         _services.Updates = new WindowsAppUpdateService(_services, Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());
 
+        _services.Mcp = new McpService(UserSettingsService!, new McpTokenStore(LaunchPaths!.DataRoot),
+            new McpTools(new McpToolServices(InstanceStore, UserSettingsService!, installations, games, mojang, fabric, modrinth, modpacks,
+                content, worlds, backups, worldBackups, HakoStrings.Get,
+                failure => BackupResourceKeys.FormatFailure(failure, HakoStrings.Get),
+                () => _coordinator.Account?.MinecraftAccessToken,
+                InstanceIconImage.NormalizeAsync)),
+            typeof(App).Assembly.GetName().Version!.ToString(3));
+
         _window = new MainWindow(_services);
         _window.Activate();
 
@@ -172,6 +181,7 @@ public partial class App : Application
         {
             await StartBuildServicesAsync(installations, games);
         }
+        await _services.Mcp.StartAsync();
         await _playtime.RefreshAsync();
         _playtime.Start();
         _services?.Updates.Start();
@@ -364,6 +374,7 @@ public partial class App : Application
 
         _services = null;
         services.Updates.Dispose();
+        try { await services.Mcp.DisposeAsync(); } catch (Exception) { }
         services.App.Hako.Dispose();
         try { await services.Playtime.StopAsync(); } catch (Exception) { }
         services.ModpackCatalog.Dispose();

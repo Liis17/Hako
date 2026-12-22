@@ -12,6 +12,7 @@ public sealed class UserSettingsService(IUserSettingsStore store)
     private long _languageSelection;
     private long _gameSettingsSelection;
     private long _backdropSelection;
+    private long _mcpSelection;
 
     public UserSettings Current
     {
@@ -110,6 +111,28 @@ public sealed class UserSettingsService(IUserSettingsStore store)
                 if (selection == _backdropSelection)
                 {
                     _snapshot = _snapshot with { WindowBackdrop = _savedSnapshot.WindowBackdrop };
+                }
+            }
+        });
+    }
+
+    /// <summary>Saves whether the local MCP server starts with the launcher; null means it is off.</summary>
+    public async Task SetMcpEnabledAsync(bool enabled, CancellationToken cancellationToken = default)
+    {
+        long selection;
+        lock (_sync)
+        {
+            selection = ++_mcpSelection;
+            _snapshot = _snapshot with { McpEnabled = enabled };
+        }
+
+        await SaveSnapshotAsync(cancellationToken, () =>
+        {
+            lock (_sync)
+            {
+                if (selection == _mcpSelection)
+                {
+                    _snapshot = _snapshot with { McpEnabled = _savedSnapshot.McpEnabled };
                 }
             }
         });
@@ -239,5 +262,6 @@ public sealed class UserSettingsService(IUserSettingsStore store)
         changes.WindowWidth ?? source.WindowWidth,
         changes.WindowHeight ?? source.WindowHeight,
         changes.MaximumMemoryMiB ?? source.MaximumMemoryMiB,
-        changes.WindowBackdrop ?? source.WindowBackdrop);
+        changes.WindowBackdrop ?? source.WindowBackdrop,
+        changes.McpEnabled ?? source.McpEnabled);
 }

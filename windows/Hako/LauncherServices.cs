@@ -3,6 +3,7 @@ using System.Linq;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Hako.Core;
 using Hako.Core.Instances;
+using Hako.Core.Mcp;
 using Hako.Core.Minecraft;
 using Hako.Core.Playtime;
 using Microsoft.UI.Dispatching;
@@ -39,6 +40,7 @@ internal sealed record LauncherServices(
     PlaytimeCoordinator Playtime)
 {
     public WindowsAppUpdateService Updates { get; set; } = null!;
+    public McpService Mcp { get; set; } = null!;
     /// <summary>Downloads Hako account avatars; null in preview mode, where no Hako server is used.</summary>
     public IHakoAvatarService? HakoAvatars { get; set; }
 }

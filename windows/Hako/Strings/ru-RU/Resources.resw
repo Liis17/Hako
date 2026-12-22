@@ -758,4 +758,21 @@
   <data name="ContentFailureVersionUnchanged" xml:space="preserve"><value>Выбрана текущая версия сборки.</value></data>
   <data name="ContentFailureVersionChangeLegacyPacks" xml:space="preserve"><value>Переход на {0} не поддерживается: у этой версии другая папка текстурпаков.</value></data>
   <data name="ContentFailureFabricLoaderUnavailable" xml:space="preserve"><value>Fabric Loader {0} недоступен для Minecraft {1}.</value></data>
+  <data name="McpTitle" xml:space="preserve"><value>MCP-сервер</value></data>
+  <data name="McpDescription" xml:space="preserve"><value>Позволяет ИИ-приложениям на этом компьютере видеть сборки, запускать игру, создавать сборки и делать резервные копии. Передавайте конфигурацию только приложениям, которым доверяете: в ней есть токен доступа.</value></data>
+  <data name="McpSwitch" xml:space="preserve"><value>Разрешить подключения</value></data>
+  <data name="McpStatusOff" xml:space="preserve"><value>Выключен</value></data>
+  <data name="McpStatusRunning" xml:space="preserve"><value>Работает</value></data>
+  <data name="McpEndpoint" xml:space="preserve"><value>Адрес: {0}</value></data>
+  <data name="McpCopyConfig" xml:space="preserve"><value>Скопировать конфигурацию</value></data>
+  <data name="McpCopied" xml:space="preserve"><value>Конфигурация скопирована.</value></data>
+  <data name="McpRenewToken" xml:space="preserve"><value>Перевыпустить токен</value></data>
+  <data name="McpRenewTokenTitle" xml:space="preserve"><value>Перевыпустить токен доступа?</value></data>
+  <data name="McpRenewTokenMessage" xml:space="preserve"><value>Подключённые приложения потеряют доступ, пока вы не передадите им новую конфигурацию.</value></data>
+  <data name="McpRenewed" xml:space="preserve"><value>Токен перевыпущен. Скопируйте новую конфигурацию.</value></data>
+  <data name="McpErrorPortInUse" xml:space="preserve"><value>Порт MCP-сервера занят другой программой или другой копией Hako. Закройте её и включите сервер снова.</value></data>
+  <data name="McpErrorStart" xml:space="preserve"><value>Не удалось запустить MCP-сервер. Включите его снова.</value></data>
+  <data name="McpErrorToken" xml:space="preserve"><value>Не удалось прочитать или сохранить токен доступа.</value></data>
+  <data name="McpErrorSettings" xml:space="preserve"><value>Не удалось сохранить настройку.</value></data>
+  <data name="McpErrorCopy" xml:space="preserve"><value>Не удалось скопировать конфигурацию.</value></data>
 </root>
