@@ -90,9 +90,13 @@ nonisolated final class HakoSessionKeychainStore: HakoSessionStore, @unchecked S
     }
 }
 
-nonisolated private final class SecurityHakoSessionKeychainBackend: HakoSessionKeychainBackend, @unchecked Sendable {
+nonisolated struct SecurityHakoSessionKeychainBackend: HakoSessionKeychainBackend {
+    let service: String
+
+    init(service: String = HakoSessionKeychainStore.service) { self.service = service }
+
     func copySessionData() throws -> Data? {
-        var query = Self.baseQuery
+        var query = baseQuery
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
@@ -106,11 +110,11 @@ nonisolated private final class SecurityHakoSessionKeychainBackend: HakoSessionK
 
     func updateOrAddSessionData(_ data: Data) throws {
         let updateStatus = SecItemUpdate(
-            Self.baseQuery as CFDictionary,
+            baseQuery as CFDictionary,
             [kSecValueData as String: data] as CFDictionary
         )
         if updateStatus == errSecItemNotFound {
-            var add = Self.baseQuery
+            var add = baseQuery
             add[kSecValueData as String] = data
             let addStatus = SecItemAdd(add as CFDictionary, nil)
             guard addStatus == errSecSuccess else { throw HakoSessionStoreError(status: addStatus) }
@@ -120,16 +124,16 @@ nonisolated private final class SecurityHakoSessionKeychainBackend: HakoSessionK
     }
 
     func deleteSessionData() throws {
-        let status = SecItemDelete(Self.baseQuery as CFDictionary)
+        let status = SecItemDelete(baseQuery as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw HakoSessionStoreError(status: status)
         }
     }
 
-    private static var baseQuery: [String: Any] {
+    private var baseQuery: [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: HakoSessionKeychainStore.service,
+            kSecAttrService as String: service,
             kSecAttrAccount as String: HakoSessionKeychainStore.account,
         ]
     }

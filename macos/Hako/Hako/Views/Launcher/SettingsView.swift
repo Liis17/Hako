@@ -11,6 +11,7 @@ private enum SettingsSection {
     case general
     case game
     case storage
+    case mcp
     case about
 }
 
@@ -24,6 +25,7 @@ struct SettingsView: View {
                     Text("Основные").tag(SettingsSection.general)
                     Text("Игра").tag(SettingsSection.game)
                     Text("Хранилище").tag(SettingsSection.storage)
+                    Text(verbatim: "MCP").tag(SettingsSection.mcp)
                     Text("О приложении").tag(SettingsSection.about)
                 }
                 .pickerStyle(.segmented)
@@ -39,6 +41,8 @@ struct SettingsView: View {
                             GameSettingsView()
                         case .storage:
                             StorageSettingsView()
+                        case .mcp:
+                            MCPSettingsView()
                         case .about:
                             AboutSettingsView()
                         }
@@ -572,6 +576,7 @@ private struct SettingsCard<Content: View>: View {
 #Preview {
     let container = try! ModelContainer(for: HakoSchema.schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
     return SettingsView()
+        .environment(MCPServer())
         .modelContainer(container)
         .environment(InstallationCoordinator(context: container.mainContext))
         .environment(AppUpdateCoordinator(store: InstanceStore(context: container.mainContext)))
@@ -580,4 +585,45 @@ private struct SettingsCard<Content: View>: View {
         .padding(.top, 40)
         .background { SakuraBackground() }
         .frame(width: 1280, height: 720)
+}
+
+private struct MCPSettingsView: View {
+    @Environment(MCPServer.self) private var server
+    @State private var copied = false
+
+    var body: some View {
+        SettingsCard(title: "Локальный сервер MCP", systemImage: "network") {
+            Toggle("Включить MCP", isOn: Binding(get: { server.enabled }, set: { server.setEnabled($0) }))
+                .disabled(!server.available)
+            Text(verbatim: MCPServer.address)
+                .font(.body.monospaced()).textSelection(.enabled)
+            if let error = server.error {
+                Text(verbatim: error).foregroundStyle(.red)
+            } else if server.ready {
+                Label("Сервер работает", systemImage: "checkmark.circle").foregroundStyle(.green)
+            } else if server.enabled {
+                ProgressView("Запуск сервера…").controlSize(.small)
+            } else {
+                Text("Сервер выключен").foregroundStyle(.secondary)
+            }
+            Text("Конфигурация содержит секретный токен. Доверенные клиенты смогут читать данные сборок, устанавливать модпаки, запускать игру и создавать копии.")
+                .font(.callout).foregroundStyle(.secondary)
+            HStack {
+                Button {
+                    guard let json = server.configuration() else { return }
+                    NSPasteboard.general.clearContents()
+                    copied = NSPasteboard.general.setString(json, forType: .string)
+                } label: {
+                    if copied { Text("Конфигурация скопирована") }
+                    else { Text("Скопировать JSON") }
+                }
+                .disabled(!server.ready)
+                Button("Перевыпустить токен") { server.setEnabled(true, rotate: true) }
+                    .disabled(!server.enabled || (!server.ready && server.error == nil))
+            }
+            .onChange(of: server.ready) { copied = false }
+            Text("После перевыпуска замените конфигурацию во всех клиентах.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
 }

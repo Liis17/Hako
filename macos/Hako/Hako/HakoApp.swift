@@ -40,6 +40,7 @@ struct HakoApp: App {
                 .environment(services.renameExit)
                 .environment(services.quickLaunch)
                 .environment(services.updates)
+                .environment(services.mcp)
                 .background(InstanceRenameWindowCloseGuard(coordinator: services.renameExit))
                 .task { services.start() }
         }

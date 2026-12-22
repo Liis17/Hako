@@ -22,6 +22,8 @@ nonisolated enum ModrinthSort: String, CaseIterable, Identifiable, Sendable {
 
 nonisolated struct ModrinthProject: Decodable, Identifiable, Sendable {
     let id: String
+    let author: String?
+    let downloads: Int?
     let slug: String?
     let title: String
     let description: String
@@ -30,11 +32,13 @@ nonisolated struct ModrinthProject: Decodable, Identifiable, Sendable {
     let allProjectTypes: [String]
     var pageURL: URL { URL(string: "https://modrinth.com")!.appendingPathComponent(projectType).appendingPathComponent(slug ?? id) }
 
-    private enum CodingKeys: String, CodingKey { case id, projectID = "project_id", slug, title, description, iconURL = "icon_url", projectType = "project_type", allProjectTypes = "all_project_types" }
+    private enum CodingKeys: String, CodingKey { case author, downloads, id, projectID = "project_id", slug, title, description, iconURL = "icon_url", projectType = "project_type", allProjectTypes = "all_project_types" }
     /// Поиск отдаёт `project_id`, а `/projects` — `id`.
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         id = try values.decodeIfPresent(String.self, forKey: .projectID) ?? values.decode(String.self, forKey: .id)
+        author = try values.decodeIfPresent(String.self, forKey: .author)
+        downloads = try values.decodeIfPresent(Int.self, forKey: .downloads)
         slug = try values.decodeIfPresent(String.self, forKey: .slug)
         title = try values.decode(String.self, forKey: .title)
         description = try values.decodeIfPresent(String.self, forKey: .description) ?? ""
@@ -80,6 +84,7 @@ nonisolated struct ModrinthVersion: Decodable, Sendable {
     }
     let id: String
     let projectID: String
+    var name: String? = nil
     let number: String
     let channel: String
     let published: String
@@ -88,7 +93,7 @@ nonisolated struct ModrinthVersion: Decodable, Sendable {
     let files: [File]
     let dependencies: [Dependency]?
     private enum CodingKeys: String, CodingKey {
-        case id, projectID = "project_id", number = "version_number", channel = "version_type", published = "date_published"
+        case name, id, projectID = "project_id", number = "version_number", channel = "version_type", published = "date_published"
         case gameVersions = "game_versions", loaders, files, dependencies
     }
 
@@ -202,10 +207,10 @@ actor ModrinthClient {
         return try JSONDecoder().decode(ModrinthSearchPage.self, from: await data(request(url("search", parameters))))
     }
 
-    func searchModpacks(_ query: String, minecraft: String?, sort: ModrinthSort, offset: Int) async throws -> ModrinthSearchPage {
+    func searchModpacks(_ query: String, minecraft: String?, sort: ModrinthSort, offset: Int, limit: Int = 20) async throws -> ModrinthSearchPage {
         var facets = [["project_type:modpack"], ["categories:fabric", "categories:minecraft"], ["environment!=dedicated_server_only"]]
         if let minecraft { facets.append(["versions:\(minecraft)"]) }
-        var parameters = ["facets": try json(facets), "index": sort.rawValue, "offset": String(offset), "limit": "20"]
+        var parameters = ["facets": try json(facets), "index": sort.rawValue, "offset": String(offset), "limit": String(limit)]
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if !query.isEmpty { parameters["query"] = query }
         return try JSONDecoder().decode(ModrinthSearchPage.self, from: await data(request(url("search", parameters))))

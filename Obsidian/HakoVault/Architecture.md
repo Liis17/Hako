@@ -32,6 +32,7 @@ CocoaPods, Carthage не используются) нет; NuGet-пакеты Wi
 | AppKit, App Intents, Core Spotlight | Меню Dock, поиск сборок и запуск через Siri/Shortcuts | [[UI/SystemIntegration]] |
 | UserDefaults / `@AppStorage` | Глобальные параметры игры, язык интерфейса | `macos/Hako/Hako/GameLaunchDefaults.swift`, `macos/Hako/Hako/Views/Launcher/SettingsView.swift`, `macos/Hako/Hako/AppLanguage.swift` |
 | String Catalog | Русский и английский интерфейс | `macos/Hako/Hako/Localizable.xcstrings` |
+| Network.framework | [[App/MCP-macOS]] — опциональный HTTP-сервер на loopback, отдельный токен Keychain | `macos/Hako/Hako/MCP/` |
 | Security (Keychain) | Независимые токены Microsoft и сессия Telegram/Hako | `macos/Hako/Hako/Auth/TokenKeychain.swift`, `HakoSessionKeychainStore.swift` |
 | URLSession | Авторизация Microsoft и Hako, синхронизация игрового времени Hako, Minecraft/Java, Fabric Meta/API, Modrinth, Minecraft Java Profile API и обновления | `macos/Hako/Hako/Auth/MicrosoftAuth.swift`, `HakoAuthAPIClient.swift`, `HakoPlaytimeAPIClient.swift`, `MinecraftProfileAPI.swift`, `macos/Hako/Hako/Minecraft/MojangClient.swift`, `macos/Hako/Hako/Minecraft/MinecraftInstaller.swift`, `macos/Hako/Hako/Minecraft/FabricClient.swift`, `macos/Hako/Hako/Minecraft/ModrinthClient.swift` |
 | Xcode 27, macOS SDK | Сборка; минимальная ОС macOS 27.0 (`MACOSX_DEPLOYMENT_TARGET`) | `macos/Hako/Hako.xcodeproj/project.pbxproj` |

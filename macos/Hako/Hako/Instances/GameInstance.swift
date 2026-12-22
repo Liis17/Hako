@@ -144,9 +144,11 @@ struct InstanceDraft {
     var argumentSource = LaunchArgumentSource.mojang
     var offlineMode = false
     var offlineUsername = "Player"
-    var parameters = InstanceParameters(defaults: .load())
+    var parameters: InstanceParameters
 
-    init() {}
+    init(defaults: UserDefaults = .standard) {
+        parameters = InstanceParameters(defaults: .load(from: defaults))
+    }
 
     init(instance: GameInstance) {
         modLoader = instance.modLoader

@@ -62,14 +62,14 @@ nonisolated struct InstanceBackupManifest: Codable, Sendable {
 
 extension InstanceStore {
     /// Упаковывает всю папку сборки в `~/.hako/backups/{папка}_{дата}.hakobackup` с `data.json` в корне архива.
-    func backup(_ instance: GameInstance, content: InstanceContent, includeWorlds: Bool = true) async throws -> URL {
+    func backup(_ instance: GameInstance, content: InstanceContent, includeWorlds: Bool = true, destination: URL? = nil) async throws -> URL {
         if let reason = managementBlockedReason(instance) { throw InstanceFileError.message(reason) }
         guard instance.state == .ready else { throw InstanceFileError.message(String(appLocalized: "Дождитесь завершения установки сборки.")) }
         guard try !context.fetch(FetchDescriptor<GameInstance>()).contains(where: { $0.folderName.lowercased() == InstanceStorage.backupsFolder }) else {
             throw InstanceFileError.message(String(appLocalized: "Папку backups занимает сборка. Переименуйте её, чтобы сохранять резервные копии."))
         }
         let root = try storage.directory(instance.folderName)
-        let backups = try storage.directory(InstanceStorage.backupsFolder)
+        let backups = try destination ?? storage.directory(InstanceStorage.backupsFolder)
         let icon = try InstanceStorage.containedURL("icon.png", in: root)
         let iconPNG = instance.iconSymbol.isEmpty && FileManager.default.fileExists(atPath: icon.path) ? try Data(contentsOf: icon) : nil
         let fabric = try instance.fabricConfiguration()
@@ -92,20 +92,19 @@ extension InstanceStore {
             minecraftVersion: versionID, modLoader: modLoader, loaderVersion: fabric?.loaderVersion,
             javaMajorVersion: javaMajorVersion, iconSymbol: iconSymbol, iconPNG: iconPNG,
             modCount: mods.count, mods: mods, profile: profile)
-        return try await InstanceBackup.archive(root, manifest: manifest, into: backups, includeWorlds: includeWorlds)
+        return try await InstanceBackup.archive(root, manifest: manifest, into: backups, includeWorlds: includeWorlds, unique: destination != nil)
     }
 }
 
 nonisolated enum InstanceBackup {
     /// Архив собирается во временный файл рядом с итоговым и появляется под своим именем только целиком.
-    @concurrent static func archive(_ source: URL, manifest: InstanceBackupManifest, into backups: URL, includeWorlds: Bool) async throws -> URL {
+    @concurrent static func archive(_ source: URL, manifest: InstanceBackupManifest, into backups: URL, includeWorlds: Bool, unique: Bool = false) async throws -> URL {
         let manager = FileManager.default
-        try manager.createDirectory(at: backups, withIntermediateDirectories: true)
+        if !unique { try manager.createDirectory(at: backups, withIntermediateDirectories: true) }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss"
-        let target = backups.appendingPathComponent("\(manifest.folderName)_\(formatter.string(from: manifest.backupCreatedAt)).\(InstanceBackupManifest.fileExtension)")
-        guard !manager.fileExists(atPath: target.path) else { throw InstanceFileError.message(String(appLocalized: "Резервная копия с таким именем уже существует. Повторите через секунду.")) }
+        let target = try InstanceBackup.archiveTarget(in: backups, filename: "\(manifest.folderName)_\(formatter.string(from: manifest.backupCreatedAt)).\(InstanceBackupManifest.fileExtension)")
         let partial = backups.appendingPathComponent(".\(UUID().uuidString).partial")
         let staging = manager.temporaryDirectory.appendingPathComponent("Hako-Backup-\(UUID().uuidString)")
         defer { try? manager.removeItem(at: partial); try? manager.removeItem(at: staging) }
@@ -119,8 +118,7 @@ nonisolated enum InstanceBackup {
             exclusions += ["minecraft/saves", "minecraft/saves/*"]
         }
         try await zip(["-q", "-r", "-y", partial.path, ".", "-x"] + exclusions, in: source)
-        try manager.moveItem(at: partial, to: target)
-        return target
+        return try InstanceBackup.publish(partial, to: target, unique: unique)
     }
 
     /// Ожидание через terminationHandler: waitUntilExit на потоках Swift Concurrency может не вернуться.
@@ -136,5 +134,31 @@ nonisolated enum InstanceBackup {
             do { try process.run() } catch { continuation.resume(throwing: error) }
         }
         guard status == 0 else { throw InstanceFileError.message(String(appLocalized: "Не удалось создать архив резервной копии (zip, код \(status)).")) }
+    }
+}
+
+extension InstanceBackup {
+    /// Never resolve the final component. A pre-existing symlink is a name collision.
+    static func archiveTarget(in directory: URL, filename: String) throws -> URL {
+        guard !filename.contains("/"), !filename.contains("\\"), !filename.contains("\0") else {
+            throw InstanceFileError.message(String(appLocalized: "Недопустимый путь к файлу сборки."))
+        }
+        return directory.appendingPathComponent(filename)
+    }
+
+    /// Atomic even when another writer creates a file or symlink after zip finishes.
+    static func publish(_ partial: URL, to target: URL, unique: Bool = true) throws -> URL {
+        let stem = target.deletingPathExtension().lastPathComponent
+        var candidate = target
+        var index = 1
+        while renamex_np(partial.path, candidate.path, UInt32(RENAME_EXCL)) != 0 {
+            guard errno == EEXIST else { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }
+            guard unique else {
+                throw InstanceFileError.message(String(appLocalized: "Резервная копия с таким именем уже существует. Повторите через секунду."))
+            }
+            index += 1
+            candidate = target.deletingLastPathComponent().appendingPathComponent("\(stem) \(index).\(target.pathExtension)")
+        }
+        return candidate
     }
 }

@@ -1,6 +1,198 @@
 {
   "sourceLanguage" : "ru",
   "strings" : {
+    "Локальный сервер MCP": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Локальный сервер MCP"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local MCP server"
+          }
+        }
+      }
+    },
+    "Включить MCP": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включить MCP"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable MCP"
+          }
+        }
+      }
+    },
+    "Сервер работает": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер работает"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server running"
+          }
+        }
+      }
+    },
+    "Сервер выключен": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер выключен"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server off"
+          }
+        }
+      }
+    },
+    "Запуск сервера…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запуск сервера…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starting server…"
+          }
+        }
+      }
+    },
+    "Конфигурация содержит секретный токен. Доверенные клиенты смогут читать данные сборок, устанавливать модпаки, запускать игру и создавать копии.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Конфигурация содержит секретный токен. Доверенные клиенты смогут читать данные сборок, устанавливать модпаки, запускать игру и создавать копии."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The configuration contains a secret token. Trusted clients can read instance data, install modpacks, launch the game, and create backups."
+          }
+        }
+      }
+    },
+    "Конфигурация скопирована": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Конфигурация скопирована"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configuration copied"
+          }
+        }
+      }
+    },
+    "Скопировать JSON": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скопировать JSON"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy JSON"
+          }
+        }
+      }
+    },
+    "Перевыпустить токен": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перевыпустить токен"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rotate token"
+          }
+        }
+      }
+    },
+    "После перевыпуска замените конфигурацию во всех клиентах.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "После перевыпуска замените конфигурацию во всех клиентах."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After rotating the token, update the configuration in all clients."
+          }
+        }
+      }
+    },
+    "Не удалось прочитать или сохранить токен MCP в связке ключей.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать или сохранить токен MCP в связке ключей."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read or save the MCP token in Keychain."
+          }
+        }
+      }
+    },
+    "Не удалось запустить MCP. Проверьте, свободен ли порт 47821.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось запустить MCP. Проверьте, свободен ли порт 47821."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not start MCP. Check whether port 47821 is available."
+          }
+        }
+      }
+    },
     "Не удалось подключиться к Hako. Проверьте интернет и попробуйте снова." : {
       "localizations": {
         "en": {
