@@ -3,6 +3,110 @@ import SwiftData
 import Testing
 
 @MainActor struct MCPTests {
+    private func withInstance(_ run: (MCPTools, URL, MCPObject) async throws -> Void) async throws {
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        let services = try HakoServices.isolatedPreview(catalogSession: session, runner: .init()) { _ in
+            throw MCPFailure("Unexpected launch")
+        }
+        let store = services.installations.store
+        defer { try? FileManager.default.removeItem(at: services.installations.store.storage.root) }
+        var draft = InstanceDraft(defaults: services.appStorage)
+        draft.name = "Content"
+        let instance = try store.create(draft, versionID: "test", metadataURL: "", metadataSHA1: "")
+        instance.state = .ready
+        let game = try store.storage.directory(instance.folderName).appendingPathComponent("minecraft")
+        try await run(MCPTools(services), game, ["instance_id": instance.id.uuidString])
+    }
+
+    @Test func modMetadataAndPackNames() async throws {
+        try await withInstance { tools, game, args in
+            let mods = game.appendingPathComponent("mods")
+            try FileManager.default.createDirectory(at: mods, withIntermediateDirectories: true)
+            let json = Data(#"{"name":"Example","version":"2.1"}"#.utf8)
+            for (name, data) in [("mod.jar.disabled", json), ("large.jar", json + Data(repeating: 32, count: 1_048_576))] {
+                let archive = try await ModpackTests.archive(in: game, manifest: ModpackTests.manifest(), entries: ["fabric.mod.json": data])
+                try FileManager.default.moveItem(at: archive, to: mods.appendingPathComponent(name))
+            }
+            try Data("broken".utf8).write(to: mods.appendingPathComponent("local.v1.jar"))
+            let missing = Data("no metadata".utf8)
+            try missing.write(to: mods.appendingPathComponent("remote.jar"))
+            let origin = ModOrigin(source: .modrinth, projectID: "p", versionID: "v",
+                                   pageURL: URL(string: "https://modrinth.com/mod/p")!,
+                                   sha512: FabricClient.hash(missing), versionNumber: "3.0")
+            try JSONEncoder().encode(ModRegistry(files: ["remote.jar": origin]))
+                .write(to: game.appendingPathComponent(".hako-mods.json"))
+            let result = try await tools.call("list_mods", args)
+            let rows = try #require(result["mods"] as? [MCPObject])
+            let mod = try #require(rows.first { $0["file_name"] as? String == "mod.jar.disabled" })
+            #expect(mod["name"] as? String == "Example" && mod["version"] as? String == "2.1")
+            #expect(mod["enabled"] as? Bool == false)
+            #expect(rows.first { $0["name"] as? String == "remote" }?["version"] as? String == "3.0")
+            for name in ["local.v1", "large"] {
+                let row = rows.first { $0["file_name"] as? String == name + ".jar" }
+                #expect(row?["name"] as? String == name, "\(String(describing: row))")
+                #expect(row?["version"] as? String == nil)
+            }
+            let packs = game.appendingPathComponent("resourcepacks")
+            try FileManager.default.createDirectory(at: packs.appendingPathComponent("Folder.v1"), withIntermediateDirectories: true)
+            try Data().write(to: packs.appendingPathComponent("Pack.v2.zip"))
+            let resources = try await tools.call("list_resource_packs", args)
+            let names = (resources["resource_packs"] as? [MCPObject])?.compactMap { $0["name"] as? String }
+            #expect(names == ["Folder.v1", "Pack.v2"])
+        }
+    }
+
+    @Test func unreadableDatapacksOnlyAffectOneWorld() async throws {
+        try await withInstance { tools, game, args in
+            for name in ["Good", "Bad"] {
+                let world = game.appendingPathComponent("saves/" + name)
+                try FileManager.default.createDirectory(at: world, withIntermediateDirectories: true)
+                try Data().write(to: world.appendingPathComponent("level.dat"))
+                let packs = world.appendingPathComponent("datapacks")
+                if name == "Bad" {
+                    try FileManager.default.createSymbolicLink(at: packs, withDestinationURL: game)
+                } else {
+                    try FileManager.default.createDirectory(at: packs, withIntermediateDirectories: false)
+                    try Data().write(to: packs.appendingPathComponent("Demo.zip"))
+                }
+            }
+            let result = try await tools.call("list_worlds", args)
+            let worlds = try #require(result["worlds"] as? [MCPObject])
+            #expect(worlds.first { $0["id"] as? String == "Bad" }?["datapacks"] is NSNull)
+            let good = worlds.first { $0["id"] as? String == "Good" }?["datapacks"] as? [MCPObject]
+            #expect(good?.first?["name"] as? String == "Demo")
+        }
+    }
+
+    @Test(arguments: ["mods", "resourcepacks", "datapacks"])
+    func malformedRegistryKeepsFiles(kind: String) async throws {
+        try await withInstance { tools, game, args in
+            let world = kind == "datapacks"
+            let parent = world ? game.appendingPathComponent("saves/Test") : game
+            let folder = parent.appendingPathComponent(kind)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            if world { try Data().write(to: parent.appendingPathComponent("level.dat")) }
+            try Data("invalid".utf8).write(to: parent.appendingPathComponent(".hako-\(kind).json"))
+            try Data().write(to: folder.appendingPathComponent(kind == "mods" ? "Test.jar" : "Test.zip"))
+            let key = world ? "worlds" : kind == "mods" ? "mods" : "resource_packs"
+            let result = try await tools.call("list_" + key, args)
+            let rows = result[key] as? [MCPObject]
+            let items = world ? rows?.first?["datapacks"] as? [MCPObject] : rows
+            #expect(items?.first?["source"] as? String == "local")
+        }
+    }
+
+    @Test func unsupportedVersionReportsRequestedAndSupported() async throws {
+        let body = Data(#"{"jsonrpc":"2.0","id":1,"method":"server/discover"}"#.utf8)
+        let (status, data) = await MCPProtocol.respond(body, headers: ["mcp-protocol-version": "2099-01-01"]) { _, _ in [:] }
+        let response = try JSONSerialization.jsonObject(with: data) as? MCPObject
+        let error = response?["error"] as? MCPObject
+        let details = error?["data"] as? MCPObject
+        #expect(status == 400 && error?["code"] as? Int == -32022)
+        #expect(details?["requested"] as? String == "2099-01-01")
+        #expect(details?["supported"] as? [String] == MCPProtocol.versions)
+    }
+
     @Test func consoleBytesSecretsAndTruncation() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).resolvingSymlinksInPath()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -128,7 +232,9 @@ extension ModpackTests {
         #expect(try await send("notifications/initialized", notify: true).0 == 202)
         let modern = ["MCP-Method": "server/discover", "MCP-Protocol-Version": "2026-07-28"]
         let meta = ["_meta": ["io.modelcontextprotocol/protocolVersion": "2026-07-28"]]
-        #expect(try await send("server/discover", params: meta, headers: modern).0 == 200)
+        let discovery = try await send("server/discover", params: meta, headers: modern)
+        #expect(discovery.0 == 200)
+        #expect((discovery.1["result"] as? MCPObject)?["supportedVersions"] as? [String] == MCPProtocol.versions)
         #expect(try await send("tools/list", params: meta, headers: modern).0 == 400)
         let listed = try await send("tools/list")
         let schemas = try #require((listed.1["result"] as? MCPObject)?["tools"] as? [MCPObject])
@@ -208,13 +314,19 @@ extension ModpackTests {
         let version: MCPObject = ["id": "v1", "project_id": "project", "version_number": "1", "name": "Pack 1",
                                   "version_type": "release", "date_published": "2026-01-01", "game_versions": ["test"],
                                   "loaders": ["minecraft"], "files": [try JSONSerialization.jsonObject(with: JSONEncoder().encode(plan.archive))]]
-        routes["/v2/project/project/version"] = try JSONSerialization.data(withJSONObject: [version])
+        var multi = version
+        multi["id"] = "multi"
+        multi["game_versions"] = ["test", "other"]
+        routes["/v2/project/project/version"] = try JSONSerialization.data(withJSONObject: [version, multi])
         ModpackTestProtocol.prepare(routes)
         _ = try await call("list_minecraft_versions", [:])
         _ = try await call("list_fabric_loaders", ["minecraft_version": "test"])
         let page = try await call("search_modpacks", ["query": "Pack", "limit": 1])
         #expect((page["modpacks"] as? [MCPObject])?.first?["downloads"] as? Int == 42)
-        _ = try await call("list_modpack_versions", ["project_id": "project"])
+        let catalog = try await call("list_modpack_versions", ["project_id": "project"])
+        let versions = try #require(catalog["versions"] as? [MCPObject])
+        #expect(versions.first { $0["version_id"] as? String == "multi" }?["minecraft_version"] is NSNull)
+        #expect(versions.first { $0["version_id"] as? String == "v1" }?["minecraft_version"] as? String == "test")
         let vanilla = try await call("create_instance", ["name": "Vanilla", "minecraft_version": "test", "loader": "vanilla"])
         let pack = try await call("install_modpack", ["project_id": "project"])
         for result in [vanilla, pack] {

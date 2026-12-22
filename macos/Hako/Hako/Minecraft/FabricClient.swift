@@ -101,7 +101,7 @@ actor FabricClient {
         let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         guard FileManager.default.createFile(atPath: output.path, contents: nil, attributes: [.posixPermissions: 0o600]) else { throw MojangError.invalid(String(appLocalized: "Не удалось прочитать Fabric API.")) }
         defer { try? FileManager.default.removeItem(at: output) }
-        let handle = try FileHandle(forWritingTo: output)
+        let handle = try FileHandle(forUpdating: output)
         defer { try? handle.close() }
         let process = Process(); process.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
         // waitUntilExit крутит run loop текущего потока и на потоках Swift Concurrency может не вернуться.
@@ -110,16 +110,22 @@ actor FabricClient {
         try process.run()
         let deadline = Date().addingTimeInterval(10)
         while process.isRunning {
-            let size = try output.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-            if Task.isCancelled || Date() > deadline || size > limit {
+            // URL resource values can cache the size observed before unzip wrote the entry.
+            var info = stat()
+            if Task.isCancelled || Date() > deadline || fstat(handle.fileDescriptor, &info) != 0 || info.st_size > limit {
                 process.interrupt(); process.terminate(); kill(process.processIdentifier, SIGKILL); while process.isRunning { usleep(1_000) }
                 try Task.checkCancellation()
                 throw MojangError.invalid(String(appLocalized: "Не удалось прочитать metadata Fabric API."))
             }
             try await Task.sleep(for: .milliseconds(20))
         }
-        guard process.terminationStatus == 0, (try output.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) <= limit else { throw MojangError.invalid(String(appLocalized: "В Fabric API отсутствует fabric.mod.json.")) }
-        return try Data(contentsOf: output)
+        try Task.checkCancellation()
+        let size = try handle.seekToEnd()
+        guard process.terminationStatus == 0, size <= limit else { throw MojangError.invalid(String(appLocalized: "В Fabric API отсутствует fabric.mod.json.")) }
+        try handle.seek(toOffset: 0)
+        let data = try handle.read(upToCount: Int(size)) ?? Data()
+        guard data.count == size else { throw CocoaError(.fileReadCorruptFile) }
+        return data
     }
 
     func profile(minecraft: String, loader: String) async throws -> (FabricProfile, Data) {

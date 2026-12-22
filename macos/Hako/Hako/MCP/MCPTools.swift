@@ -50,15 +50,47 @@ import SwiftData
         return result
     }
 
-    private func files(_ instance: GameInstance, _ target: ModrinthInstallTarget) async throws -> [MCPObject] {
-        let folder = try services.content.folder(instance, target: target)
-        let items = try await installs.content.list(at: folder, mods: target == .mods)
-        return items.map { item in
-            var entry: MCPObject = ["file_name": item.name, "name": item.logicalName,
-                                    "enabled": item.enabled, "source": item.source.rawValue]
-            if target.world == nil { entry["version"] = item.origin?.versionNumber as Any }
-            return entry
+    @concurrent private static func modMetadata(_ file: URL) async throws -> (name: String?, version: String?) {
+        do {
+            let data = try await FabricClient.archiveEntry("fabric.mod.json", in: file, limit: 1_048_576)
+            let json = try JSONSerialization.jsonObject(with: data) as? MCPObject
+            return (json?["name"] as? String, json?["version"] as? String)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            try Task.checkCancellation()
+            return (nil, nil)
         }
+    }
+
+    private func files(_ instance: GameInstance, _ target: ModrinthInstallTarget) async throws -> [MCPObject] {
+        try Task.checkCancellation()
+        let folder = try services.content.folder(instance, target: target)
+        let mods = target == .mods
+        let items: [InstanceContentItem]
+        do {
+            items = try await installs.content.list(at: folder, mods: mods)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            try Task.checkCancellation()
+            items = try await installs.content.list(at: folder, mods: mods, readOrigins: false)
+        }
+        var entries = [MCPObject]()
+        for item in items {
+            try Task.checkCancellation()
+            let metadata = mods ? try await Self.modMetadata(item.url) : (name: nil, version: nil)
+            let fallback = item.isDirectory ? item.name : (item.logicalName as NSString).deletingPathExtension
+            var entry: MCPObject = ["file_name": item.name, "name": metadata.name ?? fallback,
+                                    "enabled": item.enabled, "source": item.source.rawValue]
+            if target.world == nil {
+                let version: String? = metadata.version ?? item.origin?.versionNumber
+                entry["version"] = version as Any
+            }
+            entries.append(entry)
+        }
+        try Task.checkCancellation()
+        return entries
     }
 
     private func worlds(_ item: GameInstance) async throws -> MCPObject {
@@ -66,7 +98,15 @@ import SwiftData
         var list = [MCPObject]()
         let modes = [0: "survival", 1: "creative", 2: "adventure", 3: "spectator"]
         for world in try await services.content.worlds.list(in: root) {
-            let packs = try await files(item, .worldDatapacks(world.id))
+            let packs: Any
+            do {
+                packs = try await files(item, .worldDatapacks(world.id))
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                try Task.checkCancellation()
+                packs = NSNull()
+            }
             list.append(["id": world.id, "name": world.name, "game_mode": world.gameType.flatMap { modes[$0] } as Any,
                          "last_played": world.lastPlayed?.ISO8601Format() as Any, "size_bytes": world.size as Any, "datapacks": packs])
         }
@@ -108,7 +148,7 @@ import SwiftData
             let versions = try await modrinth.modpackVersions(project: project, minecraft: nil)
             if tool == "list_modpack_versions" {
                 return ["versions": versions.map {
-                    ["version_id": $0.id, "name": $0.name ?? $0.number, "minecraft_version": $0.gameVersions.first as Any,
+                    ["version_id": $0.id, "name": $0.name ?? $0.number, "minecraft_version": ($0.gameVersions.count == 1 ? $0.gameVersions.first : nil) as Any,
                      "loader": $0.loaders.contains("fabric") ? "fabric" : "vanilla"] as MCPObject
                 }]
             }
