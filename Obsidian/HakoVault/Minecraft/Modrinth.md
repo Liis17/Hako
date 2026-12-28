@@ -202,11 +202,11 @@ Busy снимается владельцем per-instance operation gate нез�
 проверяет установленные по происхождению или SHA-512 файлы, предлагает включить отключённые и показывает отсутствующие,
 неподдерживаемые и несовместимые элементы. Для цели мира сначала ищется совместимая datapack-версия зависимости,
 включая проект Modrinth с `project_type:mod`; такой файл ставится в тот же мир. Ресурспак-зависимости идут в `.Packs`,
-а моды — в `.Mods` только у Fabric. Если доступна только версия мода, неподдерживаемая цель или нет совместимой версии,
+а моды — в `.Mods` у сборок с загрузчиком. Если доступна только версия мода, неподдерживаемая цель или нет совместимой версии,
 подтверждение показывает соответствующий note code. Root может выбирать release/beta/alpha; зависимости берут последнюю
 совместимую версию независимо от канала root. Все выбранные файлы сначала загружаются в отдельные подпапки
 `%TEMP%/Hako-Modrinth-*`, сверяются клиентом по размеру, SHA-1 и SHA-512, а каждый staged ZIP датапака дополнительно
-проверяется по `pack.mcmeta`. Перед публикацией проверяются совместимость Fabric Loader/Java для модов, несовместимости
+проверяется по `pack.mcmeta`. Перед публикацией проверяются совместимость Loader/Java для Fabric-модов, несовместимости
 только в сборке и выбранном мире, и коллизии имён. Операция удерживает один `InstanceStore` content-lease; внутренние
 методы `InstanceContent.*UnderLeaseAsync` повторный lease не захватывают. После отмены или ошибки снимки затронутых
 target-ов перечитываются.
@@ -224,7 +224,7 @@ release поиск продолжается для beta/alpha. Связанны�
 
 `windows/Hako/App.xaml.cs` создаёт один app-lifetime `ModrinthClient`, `InstanceContent` и
 `InstanceContentController`; экземпляр Modrinth общий с `FabricClient`. В UI профиль сборки держит разделы «Моды»
-(только Fabric), «Ресурспаки», «Миры» и «Настройки». `InstanceContentView` и `ModrinthCatalogView` используют
+(кроме Vanilla), «Ресурспаки», «Миры» и «Настройки». `InstanceContentView` и `ModrinthCatalogView` используют
 `InstanceContentTarget`; kind-overload оставлен совместимым для модов и ресурспаков. Локальные списки и каталог
 размещены внутри `InstanceContentView`, поэтому возврат из каталога не пересоздаёт профильный черновик. Picker
 принимает JAR для модов, ZIP/папки для ресурспаков и датапаков; drag-and-drop фильтруется теми же правилами,
@@ -293,9 +293,13 @@ UI ставит coalesced refresh в `DispatcherQueue`, затем читает 
 ### Windows-клиент
 
 `windows/Hako.Core/Minecraft/ModrinthClient.cs` использует общий HTTP-клиент Fabric и каталога. `SearchModpacksAsync`
-строит facets `project_type:modpack`, OR для Fabric/Minecraft, исключение dedicated-server-only, сортировку,
+строит facets `project_type:modpack`, OR для Fabric/Minecraft/Forge/NeoForge/Quilt, исключение dedicated-server-only, сортировку,
 точный Minecraft-фильтр и offset. `GetModpackVersionsAsync` повторно сверяет `project_id`, `game_versions`,
 loaders, канал и наличие installable `.mrpack`; каталог/pagination — `Instances/ModpackCatalog.cs`.
+
+Поиск модов, выбор версии, зависимости, обновления и смена версии игры используют точный загрузчик сборки.
+В `.mrpack` допускается один ключ загрузчика из `fabric-loader`, `forge`, `neoforge`, `quilt-loader`. План установки
+сверяется с семейством и версией сборки при каждом повторе.
 
 Windows `Minecraft/ModpackArchive.cs` читает central directory напрямую, а файлы распаковывает потоково через
 `ZipArchive`. По умолчанию ограничены архив (2 GiB), число записей (50 000), индекс (16 MiB), один файл (2 GiB),

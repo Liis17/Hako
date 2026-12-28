@@ -369,6 +369,9 @@ project/version ID, страницу, SHA-512 и закреплённый descri
   `HakoJsonContext` пишет camelCase; значения источника аргументов, состояния установки и загрузчика — `global`/`mojang`/`custom`,
   `queued`/`installing`/`paused`/`ready`/`failed`, `vanilla`/`fabric`. В записи сохраняются параметры сборки, offline-ник,
   конфигурация Fabric, состояние паузы, Java, совместимость текстурпаков и архитектура.
+- Для `modLoader` со значением `forge`, `neoforge` или `quilt` реестр Windows хранит строку `loaderVersion`
+  (для Forge без префикса игры), `loaderProfileSHA1` и локальные `loaderFileHashes`. Дублирование сохраняет
+  профиль. Смена версии сбрасывает хеши до завершения установки. См. [[Minecraft/Installation]].
 - `FabricConfiguration` хранит `loaderVersion` и optional `api`; в API-дескрипторе JSON-ключи `projectID`, `versionID`,
   `version`, `channel`, `filename`, `url`, `size`, `sha1`, `sha512` совпадают со Swift. После установки SHA-1 точного
   профиля из Fabric Meta сохраняется в `fabricProfileSHA1`; профиль расположен в `minecraft/.hako-fabric.json`.

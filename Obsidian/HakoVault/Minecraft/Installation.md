@@ -185,6 +185,21 @@ Fabric profile/json проверяется по `inheritsFrom`, сохраняе
 `minecraft/.hako-mods.json` хранит происхождение внешних модов и `apiProvisioned`; повторная установка
 не возвращает API после пользовательского удаления или отключения. Готовность включает все компоненты.
 
+## Windows — Forge, NeoForge и Quilt
+
+`windows/Hako.Core/Minecraft/LoaderCatalog.cs` получает версии Forge из Maven MinecraftForge для точной
+версии игры от 1.20.1. NeoForge использует Maven NeoForged от 1.20.2 с проверкой номера игры и версии
+в установщике. Quilt Meta v3 возвращает версии для выбранной игры. При смене версии семейство остаётся
+прежним. `InstanceContentController.VersionChange.cs` проверяет совместимость модов через Modrinth.
+Локальные моды новых загрузчиков без совпадения по хешу сохраняются со статусом «неизвестно».
+
+`MinecraftInstaller.InstallLoaderAsync` в `LoaderInstallation.cs` получает профиль Quilt из Meta или
+`version.json` из официального установщика Forge/NeoForge с проверкой SHA-1. Библиотеки и Java
+устанавливаются в папку сборки общим загрузчиком. `ForgeProcessors.cs` выполняет только клиентские шаги
+из проверенного `install_profile.json` через `java/bin/java.exe` сборки. Проверяются classpath, выходные файлы
+и заявленные контрольные суммы. Отмена останавливает дерево процесса, повтор заново выполняет обработку.
+После успеха исходный профиль сохраняется в `minecraft/.hako-loader.json`. Fabric API не добавляется.
+
 ## Windows: Fabric
 
 `windows/Hako.Core/Minecraft/FabricClient.cs` запрашивает Fabric Meta и использует общий
@@ -204,8 +219,8 @@ Fabric API проверяется по требованиям JAR и публи�
 
 ## Установка готового модпака
 
-`InstallationCoordinator` вызывает `ModpackInstaller` после Java, Minecraft и Fabric Loader. Перед
-повтором/восстановлением он сверяет сохранённый план с Minecraft и Fabric-конфигурацией профиля; состояние
+`InstallationCoordinator` вызывает `ModpackInstaller` после Java, Minecraft и выбранного загрузчика. Перед
+повтором/восстановлением он сверяет сохранённый план с Minecraft, семейством и версией загрузчика профиля; состояние
 ready выставляется только после импорта содержимого. Пауза, ошибки, повтор и восстановление используют прежнюю
 очередь и блокировки. Сборки без плана проходят прежний путь; повреждённый или несовпадающий план не переключает
 сборку на Vanilla.
