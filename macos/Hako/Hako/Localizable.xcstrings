@@ -1,6 +1,518 @@
 {
   "sourceLanguage" : "ru",
   "strings" : {
+    "Версия загрузчика отличается: в копии %@, в сборке %@.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Версия загрузчика отличается: в копии %@, в сборке %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loader versions differ. Backup: %@, instance: %@."
+          }
+        }
+      }
+    },
+    "Конфигурация загрузчика отсутствует. Повторите установку сборки.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Конфигурация загрузчика отсутствует. Повторите установку сборки."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The loader configuration is missing. Reinstall the instance."
+          }
+        }
+      }
+    },
+    "Установленная версия загрузчика не соответствует сборке. Повторите установку.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Установленная версия загрузчика не соответствует сборке. Повторите установку."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The installed loader version does not match this instance. Reinstall it."
+          }
+        }
+      }
+    },
+    "Библиотека загрузчика отсутствует. Повторите установку сборки.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Библиотека загрузчика отсутствует. Повторите установку сборки."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A loader library is missing. Reinstall the instance."
+          }
+        }
+      }
+    },
+    "Выберите версию загрузчика.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите версию загрузчика."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select a loader version."
+          }
+        }
+      }
+    },
+    "Выбраны текущие версии игры и загрузчика.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбраны текущие версии игры и загрузчика."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The current game and loader versions are already selected."
+          }
+        }
+      }
+    },
+    "Загрузчик %@ недоступен для Minecraft %@.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузчик %@ недоступен для Minecraft %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loader %@ is unavailable for Minecraft %@."
+          }
+        }
+      }
+    },
+    "Дождитесь завершения установки загрузчика.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дождитесь завершения установки загрузчика."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wait for the loader installation to finish."
+          }
+        }
+      }
+    },
+    "Несовместимый мод": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Несовместимый мод"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incompatible mod"
+          }
+        }
+      }
+    },
+    "Файл %@ не подходит для этой сборки.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл %@ не подходит для этой сборки."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The file %@ is incompatible with this instance."
+          }
+        }
+      }
+    },
+    "Всё равно добавить": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всё равно добавить"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Anyway"
+          }
+        }
+      }
+    },
+    "У «%@» нет релиза для Minecraft %@ и %@.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У «%@» нет релиза для Minecraft %@ и %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” has no release for Minecraft %@ and %@."
+          }
+        }
+      }
+    },
+    "У «%@» нет беты для Minecraft %@ и %@.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У «%@» нет беты для Minecraft %@ и %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” has no beta for Minecraft %@ and %@."
+          }
+        }
+      }
+    },
+    "У «%@» нет альфы для Minecraft %@ и %@.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У «%@» нет альфы для Minecraft %@ и %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” has no alpha for Minecraft %@ and %@."
+          }
+        }
+      }
+    },
+    "У «%@» нет версии для Minecraft %@ и %@.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У «%@» нет версии для Minecraft %@ и %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” has no version for Minecraft %@ and %@."
+          }
+        }
+      }
+    },
+    "Нужна сборка с загрузчиком модов": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нужна сборка с загрузчиком модов"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requires an instance with a mod loader"
+          }
+        }
+      }
+    },
+    "Не удалось установить загрузчик модов. Проверьте подключение и повторите установку.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось установить загрузчик модов. Проверьте подключение и повторите установку."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not install the mod loader. Check your connection and try again."
+          }
+        }
+      }
+    },
+    "Подготавливаем загрузчик модов…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подготавливаем загрузчик модов…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing mod loader…"
+          }
+        }
+      }
+    },
+    "Устанавливаем загрузчик модов…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Устанавливаем загрузчик модов…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installing mod loader…"
+          }
+        }
+      }
+    },
+    "Мир и его датапаки будут восстановлены в выбранную сборку. Если версии Minecraft или загрузчика отличаются, приложение запросит подтверждение перед записью.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мир и его датапаки будут восстановлены в выбранную сборку. Если версии Minecraft или загрузчика отличаются, приложение запросит подтверждение перед записью."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The world and its data packs will be restored to the selected instance. If the Minecraft or loader versions differ, Hako will ask for confirmation first."
+          }
+        }
+      }
+    },
+    "Получаем версии загрузчика…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Получаем версии загрузчика…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fetching loader versions…"
+          }
+        }
+      }
+    },
+    "Версия загрузчика": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Версия загрузчика"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loader version"
+          }
+        }
+      }
+    },
+    "Проверяем профиль загрузчика…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверяем профиль загрузчика…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking loader profile…"
+          }
+        }
+      }
+    },
+    "Для этой версии Minecraft нет совместимого загрузчика.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для этой версии Minecraft нет совместимого загрузчика."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No compatible loader is available for this Minecraft version."
+          }
+        }
+      }
+    },
+    "Готовые модпаки для Vanilla, Fabric, Forge, NeoForge и Quilt": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готовые модпаки для Vanilla, Fabric, Forge, NeoForge и Quilt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modpacks for Vanilla, Fabric, Forge, NeoForge and Quilt"
+          }
+        }
+      }
+    },
+    "Используются обязательные и рекомендуемые аргументы Mojang и загрузчика.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Используются обязательные и рекомендуемые аргументы Mojang и загрузчика."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Using required and recommended arguments from Mojang and the mod loader."
+          }
+        }
+      }
+    },
+    "Некорректная Maven-библиотека загрузчика.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Некорректная Maven-библиотека загрузчика."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid Maven library for the loader."
+          }
+        }
+      }
+    },
+    "Профиль загрузчика не соответствует версии Minecraft.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Профиль загрузчика не соответствует версии Minecraft."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The loader profile does not match the Minecraft version."
+          }
+        }
+      }
+    },
+    "Профиль загрузчика отсутствует. Повторите установку сборки.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Профиль загрузчика отсутствует. Повторите установку сборки."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The loader profile is missing. Reinstall the instance."
+          }
+        }
+      }
+    },
+    "Некорректный ответ сервера загрузчика.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Некорректный ответ сервера загрузчика."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid response from the loader server."
+          }
+        }
+      }
+    },
+    "Отсутствует контрольная сумма библиотеки загрузчика.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отсутствует контрольная сумма библиотеки загрузчика."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A loader library checksum is missing."
+          }
+        }
+      }
+    },
+    "Библиотека загрузчика в резервной копии отсутствует или повреждена.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Библиотека загрузчика в резервной копии отсутствует или повреждена."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A loader library is missing or corrupted in the backup."
+          }
+        }
+      }
+    },
     "Локальный сервер MCP": {
       "localizations": {
         "ru": {

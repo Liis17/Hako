@@ -34,7 +34,7 @@ actor MinecraftInstaller {
         self.fabricClient = fabricClient; self.content = content
     }
 
-    func install(_ version: MinecraftVersion, at root: URL, platform: MinecraftPlatform = .current, fabric: FabricConfiguration? = nil, progress: @escaping @Sendable (InstallationProgress) async -> Void) async throws -> InstallationResult {
+    func install(_ version: MinecraftVersion, at root: URL, platform: MinecraftPlatform = .current, fabric: LoaderConfiguration? = nil, progress: @escaping @Sendable (InstallationProgress) async -> Void) async throws -> InstallationResult {
         await progress(.init(stage: String(appLocalized: "Проверяем файлы версии…")))
         let prepared = try await client.prepare(version, platform: platform)
         let runtimeData = try await client.data(for: prepared.runtime.manifest)
@@ -63,11 +63,12 @@ actor MinecraftInstaller {
         files.append(.init(download: clientFile, path: "\(versionDirectory)/\(version.id).jar"))
         for library in prepared.libraries { files.append(.init(download: library.download, path: "minecraft/libraries/\(library.path)")) }
         var fabricSHA1: String?
-        if let fabric {
-            await progress(.init(stage: String(appLocalized: "Подготавливаем Fabric…")))
-            let (profile, data) = try await fabricClient.profile(minecraft: version.id, loader: fabric.loaderVersion)
+        if let fabric { try fabric.validate(for: fabric.kind, minecraft: version.id) }
+        if let fabric, !fabric.kind.isForge {
+            await progress(.init(stage: String(appLocalized: "Подготавливаем загрузчик модов…")))
+            let (profile, data) = try await fabricClient.profile(minecraft: version.id, loader: fabric.loaderVersion, kind: fabric.kind)
             for library in try await fabricClient.libraries(profile) { files.append(.init(download: library.download, path: "minecraft/libraries/\(library.path)")) }
-            try Self.write(data, relativePath: "minecraft/.hako-fabric.json", root: root)
+            try Self.write(data, relativePath: fabric.kind.profilePath, root: root)
             fabricSHA1 = Insecure.SHA1.hash(data: data).map { String(format: "%02x", $0) }.joined()
         }
         if let logging = manifest.logging?["client"] {
@@ -157,6 +158,13 @@ actor MinecraftInstaller {
             try FileManager.default.createDirectory(at: try InstanceStorage.containedURL(path, in: root), withIntermediateDirectories: true)
         }
         guard FileManager.default.isExecutableFile(atPath: try InstanceStorage.containedURL(executable, in: javaRoot).path) else { throw MojangError.invalid(String(appLocalized: "Не удалось подготовить Java к запуску.")) }
+        if let fabric, fabric.kind.isForge {
+            await progress(.init(stage: String(appLocalized: "Устанавливаем загрузчик модов…")))
+            let java = try InstanceStorage.containedURL(executable, in: javaRoot)
+            let bytes = try await ForgeInstaller.install(fabric, minecraft: version.id, root: root, java: java, session: session)
+            try Self.write(bytes, relativePath: fabric.kind.profilePath, root: root)
+            fabricSHA1 = Insecure.SHA1.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        }
         if let fabric, let api = fabric.api {
             let folder = try InstanceStorage.containedURL("minecraft/mods", in: root)
             if try await !content.apiWasProvisioned(in: folder) {

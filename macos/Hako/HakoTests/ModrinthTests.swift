@@ -26,6 +26,25 @@ import Testing
         #expect(item(requests[1], "query") == nil)
     }
 
+    @Test func alternateLoaderFiltersSearchAndFiles() async throws {
+        let session = ModrinthTestProtocol.session(); defer { session.invalidateAndCancel() }
+        let client = ModrinthClient(session: session)
+        let versions = ["fabric", "forge", "neoforge", "quilt"].map {
+            Self.version($0, project: "root", loader: $0, file: ("\($0).jar", Data($0.utf8)))
+        }
+        for kind in [ModLoader.forge, .neoforge, .quilt] {
+            ModrinthTestProtocol.prepare([
+                "\(api)/search": Data(#"{"hits":[],"total_hits":0}"#.utf8),
+                "\(api)/project/root/version": try JSONSerialization.data(withJSONObject: versions)
+            ])
+            _ = try await client.search("", kind: .mod, minecraft: "test", modLoader: kind, sort: .downloads, offset: 0)
+            let url = try #require(ModrinthTestProtocol.requests.first?.url)
+            #expect(url.absoluteString.removingPercentEncoding?.contains("categories:\(kind.rawValue)") == true)
+            let selected = try await client.compatibleVersions(project: "root", kind: .mod, minecraft: "test", modLoader: kind)
+            #expect(selected.map(\.id) == [kind.rawValue])
+        }
+    }
+
     @Test func latestVersionPrefersReleaseAndSkipsForeignVersionsAndBrokenFiles() async throws {
         let session = ModrinthTestProtocol.session(); defer { session.invalidateAndCancel() }
         let bytes = Data("x".utf8)

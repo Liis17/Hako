@@ -157,8 +157,8 @@ struct ModrinthUpdate {
     func disabledReason(_ instance: GameInstance, mods: Bool) -> String? {
         if installations.store.launchBusy.contains(instance.id) { return String(appLocalized: "Закройте Minecraft перед изменением файлов сборки.") }
         if installations.contentBusy.contains(instance.id) { return String(appLocalized: "Дождитесь завершения операции с файлами.") }
-        if mods && instance.modLoader != .fabric { return String(appLocalized: "Моды доступны для сборок с Fabric.") }
-        if mods && (instance.state == .queued || instance.state == .installing) { return String(appLocalized: "Дождитесь завершения установки Fabric.") }
+        if mods && instance.modLoader == .vanilla { return String(appLocalized: "Моды доступны только для сборок с выбранным модлоадером.") }
+        if mods && (instance.state == .queued || instance.state == .installing) { return String(appLocalized: "Дождитесь завершения установки загрузчика.") }
         return nil
     }
 
@@ -256,6 +256,13 @@ struct ModrinthUpdate {
             var failures: [String] = [], imported = 0
             for source in sources {
                 do {
+                    if target == .mods, instance.modLoader != .fabric, let configuration = try instance.fabricConfiguration(),
+                       await ModMetadata.read(source, kind: configuration.kind, minecraft: instance.versionID,
+                                              loader: configuration.loaderVersion, java: instance.javaMajorVersion)?.compatible == false {
+                        guard await confirm(.init(title: String(appLocalized: "Несовместимый мод"),
+                            message: String(appLocalized: "Файл \(source.lastPathComponent) не подходит для этой сборки."),
+                            action: String(appLocalized: "Всё равно добавить"), destructive: false)) else { continue }
+                    }
                     if let world = target.world {
                         try await installations.content.importDatapack(from: source, world: world, in: installations.store.storage.directory(instance.folderName))
                     } else {
@@ -509,7 +516,7 @@ struct ModrinthUpdate {
             let ordinaryHashes = Set(matches.values.map(\.sha512)).subtracting(attachedPackHashes)
             var latest: [String: ModrinthVersion] = [:]
             if !ordinaryHashes.isEmpty {
-                latest.merge(try await modrinth.latestVersions(for: Array(ordinaryHashes), kind: target.kind, minecraft: instance.versionID), uniquingKeysWith: { _, next in next })
+                latest.merge(try await modrinth.latestVersions(for: Array(ordinaryHashes), kind: target.kind, minecraft: instance.versionID, modLoader: instance.modLoader), uniquingKeysWith: { _, next in next })
             }
             if !attachedPackHashes.isEmpty {
                 latest.merge(try await modrinth.latestVersions(for: Array(attachedPackHashes), kind: .datapack, minecraft: instance.versionID), uniquingKeysWith: { _, next in next })
@@ -646,9 +653,9 @@ struct ModrinthUpdate {
         let target: ModrinthInstallTarget
         var mods: Bool { target == .mods }
 
-        var origin: ModOrigin? {
+        func origin(for kind: ModLoader) -> ModOrigin? {
             // Fabric API сохраняет дескриптор, чтобы работала проверка его обновлений.
-            if project.id == FabricAPIDescriptor.project {
+            if kind == .fabric, project.id == FabricAPIDescriptor.project {
                 return ModOrigin(api: .init(projectID: project.id, versionID: version.id, version: version.number, channel: version.channel, filename: file.filename, url: file.url, size: file.size, sha1: file.sha1, sha512: file.sha512))
             }
             return ModOrigin(source: .modrinth, projectID: project.id, versionID: version.id, pageURL: project.pageURL, sha512: file.sha512, versionNumber: version.number, iconURL: project.iconURL, fileType: file.fileType)
@@ -660,22 +667,22 @@ struct ModrinthUpdate {
     private func installFromModrinth(_ project: ModrinthProject, in instance: GameInstance, target: ModrinthInstallTarget, channel: String? = nil, version requested: ModrinthVersion? = nil, requestedFile: ModrinthVersion.File? = nil, replacing: (item: InstanceContentItem, sha512: String)? = nil, interactive: Bool = true) async throws -> Bool {
         let mods = target == .mods
         let minecraft = instance.versionID
-        let latest = requested == nil ? try await modrinth.latestVersion(project: project.id, kind: target.kind, minecraft: minecraft, channel: channel) : requested
-        guard let version = latest, let file = requestedFile ?? version.file(kind: target.kind), file.isInstallable(kind: target.kind) else {
+        let latest = requested == nil ? try await modrinth.latestVersion(project: project.id, kind: target.kind, minecraft: minecraft, modLoader: instance.modLoader, channel: channel) : requested
+        guard let version = latest, !mods || version.loaders.contains(instance.modLoader.modrinthID), let file = requestedFile ?? version.file(kind: target.kind), file.isInstallable(kind: target.kind) else {
             let title = project.title
             let message = switch (channel, mods) {
-            case ("release"?, true): String(appLocalized: "У «\(title)» нет релиза для Minecraft \(minecraft) и Fabric.")
+            case ("release"?, true): String(appLocalized: "У «\(title)» нет релиза для Minecraft \(minecraft) и \(instance.modLoader.title).")
             case ("release"?, false): String(appLocalized: "У «\(title)» нет релиза для Minecraft \(minecraft).")
-            case ("beta"?, true): String(appLocalized: "У «\(title)» нет беты для Minecraft \(minecraft) и Fabric.")
+            case ("beta"?, true): String(appLocalized: "У «\(title)» нет беты для Minecraft \(minecraft) и \(instance.modLoader.title).")
             case ("beta"?, false): String(appLocalized: "У «\(title)» нет беты для Minecraft \(minecraft).")
-            case ("alpha"?, true): String(appLocalized: "У «\(title)» нет альфы для Minecraft \(minecraft) и Fabric.")
+            case ("alpha"?, true): String(appLocalized: "У «\(title)» нет альфы для Minecraft \(minecraft) и \(instance.modLoader.title).")
             case ("alpha"?, false): String(appLocalized: "У «\(title)» нет альфы для Minecraft \(minecraft).")
-            case (_, true): String(appLocalized: "У «\(title)» нет версии для Minecraft \(minecraft) и Fabric.")
+            case (_, true): String(appLocalized: "У «\(title)» нет версии для Minecraft \(minecraft) и \(instance.modLoader.title).")
             case (_, false): String(appLocalized: "У «\(title)» нет версии для Minecraft \(minecraft).")
             }
             throw InstanceFileError.message(message)
         }
-        let modsAvailable = instance.modLoader == .fabric && instance.state != .queued && instance.state != .installing
+        let modsAvailable = instance.modLoader != .vanilla && instance.state != .queued && instance.state != .installing
         var installed: [ModrinthInstallTarget: [String: [InstanceContentItem]]] = [:]
         var downloads: [CatalogDownload] = [], enable: [(item: InstanceContentItem, target: ModrinthInstallTarget)] = [], listed: [ContentConfirmation.Project] = []
         var pending = [version], seen: Set<String> = [project.id]
@@ -696,14 +703,14 @@ struct ModrinthUpdate {
                     if dependency.projectType == "resourcepack" { dependencyTarget = .packs }
                 }
                 guard let dependencyTarget else { listed.append(entry(String(appLocalized: "Не поддерживается Hako"))); continue }
-                guard dependencyTarget != .mods || modsAvailable else { listed.append(entry(String(appLocalized: "Нужна сборка с Fabric"))); continue }
+                guard dependencyTarget != .mods || modsAvailable else { listed.append(entry(String(appLocalized: "Нужна сборка с загрузчиком модов"))); continue }
                 if installed[dependencyTarget] == nil { installed[dependencyTarget] = try await installedProjects(instance, target: dependencyTarget) }
                 if let present = installed[dependencyTarget]?[dependency.id] {
                     guard !present.contains(where: \.enabled), let disabled = present.first else { continue }
                     enable.append((disabled, dependencyTarget)); listed.append(entry(String(appLocalized: "Отключён — будет включён")))
                     continue
                 }
-                if next == nil { next = try await modrinth.latestVersion(project: dependency.id, kind: dependencyTarget.kind, minecraft: minecraft) }
+                if next == nil { next = try await modrinth.latestVersion(project: dependency.id, kind: dependencyTarget.kind, minecraft: minecraft, modLoader: instance.modLoader) }
                 guard let next, let nextFile = next.file(kind: dependencyTarget.kind) else {
                     listed.append(entry(String(appLocalized: "Нет совместимой версии"))); continue
                 }
@@ -762,7 +769,13 @@ struct ModrinthUpdate {
                 }
             }
             if download.mods, let loader {
-                let notes = await compatibilityNotes(url, loader: loader, java: instance.javaMajorVersion)
+                let notes: [String]
+                if instance.modLoader == .fabric {
+                    notes = await compatibilityNotes(url, loader: loader, java: instance.javaMajorVersion)
+                } else {
+                    let info = await ModMetadata.read(url, kind: instance.modLoader, minecraft: minecraft, loader: loader, java: instance.javaMajorVersion)
+                    notes = info?.compatible == false ? [String(appLocalized: "Несовместимый мод")] : []
+                }
                 if !notes.isEmpty { warnings.append(.init(id: download.project.id, title: download.project.title, iconURL: download.project.iconURL, note: notes.joined(separator: "; "))) }
             }
             files.append(url)
@@ -798,9 +811,9 @@ struct ModrinthUpdate {
             let destination = try folder(instance, target: download.target)
             if let replacing, download.project.id == project.id, download.target == target {
                 if let world = target.world {
-                    try await installations.content.replaceDatapack(replacing.item, from: url, filename: url.lastPathComponent, world: world, in: installations.store.storage.directory(instance.folderName), expectedSHA512: replacing.sha512, origin: download.origin)
+                    try await installations.content.replaceDatapack(replacing.item, from: url, filename: url.lastPathComponent, world: world, in: installations.store.storage.directory(instance.folderName), expectedSHA512: replacing.sha512, origin: download.origin(for: instance.modLoader))
                 } else {
-                    try await installations.content.replaceItem(replacing.item, from: url, filename: url.lastPathComponent, in: destination, mods: mods, expectedSHA512: replacing.sha512, origin: download.origin)
+                    try await installations.content.replaceItem(replacing.item, from: url, filename: url.lastPathComponent, in: destination, mods: mods, expectedSHA512: replacing.sha512, origin: download.origin(for: instance.modLoader))
                 }
                 modrinthUpdates[updateKey(instance, target: target)]?.removeValue(forKey: replacing.item.logicalName.lowercased())
                 continue
@@ -825,9 +838,9 @@ struct ModrinthUpdate {
 
     private func publish(_ download: CatalogDownload, from url: URL, in instance: GameInstance, replace: Bool = false) async throws {
         if let world = download.target.world {
-            try await installations.content.importDatapack(from: url, world: world, in: installations.store.storage.directory(instance.folderName), replace: replace, origin: download.origin)
+            try await installations.content.importDatapack(from: url, world: world, in: installations.store.storage.directory(instance.folderName), replace: replace, origin: download.origin(for: instance.modLoader))
         } else {
-            try await installations.content.importItem(from: url, into: folder(instance, target: download.target), mods: download.mods, replace: replace, origin: download.origin)
+            try await installations.content.importItem(from: url, into: folder(instance, target: download.target), mods: download.mods, replace: replace, origin: download.origin(for: instance.modLoader))
         }
     }
 

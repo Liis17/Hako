@@ -57,16 +57,18 @@ JSON с отсортированными ключами, даты — ISO 8601. 
 | `name`, `folderName` | Имя и папка сборки на момент копии |
 | `instanceCreatedAt` | Дата создания сборки |
 | `minecraftVersion` | ID версии Minecraft |
-| `modLoader`, `loaderVersion` | `vanilla` или `fabric`; версия Fabric Loader либо отсутствует |
+| `modLoader`, `loaderVersion` | `vanilla`, `fabric`, `forge`, `neoforge` или `quilt`. Версия загрузчика без префикса Minecraft, для Vanilla отсутствует |
 | `javaMajorVersion` | Мажорная версия управляемой Java |
 | `iconSymbol` | SF Symbol иконки; пустая строка — своя картинка |
 | `iconPNG` | Base64 PNG 256×256 своей картинки (`icon.png`); отсутствует у иконки-символа |
 | `modCount`, `mods` | Число и список JAR из `minecraft/mods`: `file` (имя без `.disabled`), `enabled`, `source`, `projectID`, `versionID` |
-| `profile` | `metadataURL`, `metadataSHA1`, `argumentSource`, `offlineMode`, `offlineUsername`, `parameters` (`InstanceParameters`), `javaExecutable`, `legacyTexturepacks`, `fabricConfiguration`, `fabricProfileSHA1` |
+| `profile` | `metadataURL`, `metadataSHA1`, `argumentSource`, `offlineMode`, `offlineUsername`, `parameters` (`InstanceParameters`), `javaExecutable`, `legacyTexturepacks`, `fabricConfiguration`, `fabricProfileSHA1`, `loaderProfileSHA1` |
 
 Окно восстановления показывает иконку через `InstanceIcon(symbol:data:)`: `iconPNG` как `data`
 либо `iconSymbol`. `profile` нужен для запуска: по `metadataURL`/`metadataSHA1` проверяется
 целостность версии, по `fabricConfiguration`/`fabricProfileSHA1` — профиль Fabric ([[Minecraft/Launching]]).
+На macOS у Forge, NeoForge и Quilt вместо полей Fabric используется `profile.loaderProfileSHA1` для
+`minecraft/.hako-loader.json`. Конфигурация восстанавливается из `modLoader` и `loaderVersion` манифеста.
 Если реестр модов не читается, список строится без происхождения (`source: local`).
 
 ## Восстановление на macOS
@@ -86,7 +88,7 @@ Unicode-имена выводятся в канонической форме. Д
 дубли, файлово-каталожные конфликты, типы записей,
 смещения и описатели данных. Архивы с шифрованием, неизвестным сжатием, специальными файлами или
 небезопасными путями отклоняются. Java проверяется статически (Mach-O-архитектура, права, `release`,
-минимальная версия) без запуска бинарника из архива; Minecraft, Fabric и Fabric API сверяются с
+минимальная версия) без запуска бинарника из архива; Minecraft, профиль загрузчика, его библиотеки и Fabric API сверяются с
 локальными SHA/размером. Сеть и переустановка Java не используются. Файлы извлекаются потоково в
 изолированную staging-папку под корнем Hako; отмена удаляет только созданный staging.
 

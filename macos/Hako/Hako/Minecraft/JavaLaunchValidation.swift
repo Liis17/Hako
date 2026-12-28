@@ -50,7 +50,10 @@ nonisolated enum JavaLaunchValidation {
 
     static func environment() -> [String: String] {
         var environment = ProcessInfo.processInfo.environment
-        for key in ["JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS"] { environment[key] = nil }
+        // Xcode's library search paths can make JNA 5.12.1 abort in LOAD_ERROR on Minecraft 1.20.1.
+        for key in ["JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS", "DYLD_LIBRARY_PATH", "DYLD_FRAMEWORK_PATH"] {
+            environment[key] = nil
+        }
         return environment
     }
 }

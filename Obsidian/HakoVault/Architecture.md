@@ -17,7 +17,7 @@ Windows-клиент — отдельный стек WinUI 3 в каталоге
 редактор PNG-скина/плаща и анимированный 3D-скин) и выход.
 Создание сборки запускает независимую установку Java и Minecraft из официальных API Mojang в фоне; для собственной Fabric-сборки дополнительно устанавливаются закреплённый Loader и проверенный Fabric API. Готовые модпаки Modrinth сохраняют версии и состав автора; API берётся только из пакета.
 Установленные сборки запускаются онлайн или в offline-mode; гостевой вход открывает лаунчер без аккаунта.
-Поддерживаются Vanilla и Fabric, локальные моды и Fabric API из официального проекта Modrinth. Каталог Modrinth устанавливает моды и ресурспаки в сборку и датапаки в выбранный локальный мир ([[Minecraft/Modrinth]]); каталог CurseForge не реализован. В macOS-приложении сторонних зависимостей (Swift Package Manager,
+Поддерживаются Vanilla, Fabric, Forge, NeoForge и Quilt, локальные моды и Fabric API из официального проекта Modrinth. Каталог Modrinth устанавливает моды и ресурспаки в сборку и датапаки в выбранный локальный мир ([[Minecraft/Modrinth]]); каталог CurseForge не реализован. В macOS-приложении сторонних зависимостей (Swift Package Manager,
 CocoaPods, Carthage не используются) нет; NuGet-пакеты Windows-клиента — в разделе [[#Windows-клиент]].
 Игровое время macOS синхронизируется с Hako по закреплённым игровым сегментам; серверный итог, локальные счётчики и сохранённая очередь остаются отдельными состояниями.
 
@@ -34,7 +34,7 @@ CocoaPods, Carthage не используются) нет; NuGet-пакеты Wi
 | String Catalog | Русский и английский интерфейс | `macos/Hako/Hako/Localizable.xcstrings` |
 | Network.framework | [[App/MCP-macOS]] — опциональный HTTP-сервер на loopback, отдельный токен Keychain | `macos/Hako/Hako/MCP/` |
 | Security (Keychain) | Независимые токены Microsoft и сессия Telegram/Hako | `macos/Hako/Hako/Auth/TokenKeychain.swift`, `HakoSessionKeychainStore.swift` |
-| URLSession | Авторизация Microsoft и Hako, синхронизация игрового времени Hako, Minecraft/Java, Fabric Meta/API, Modrinth, Minecraft Java Profile API и обновления | `macos/Hako/Hako/Auth/MicrosoftAuth.swift`, `HakoAuthAPIClient.swift`, `HakoPlaytimeAPIClient.swift`, `MinecraftProfileAPI.swift`, `macos/Hako/Hako/Minecraft/MojangClient.swift`, `macos/Hako/Hako/Minecraft/MinecraftInstaller.swift`, `macos/Hako/Hako/Minecraft/FabricClient.swift`, `macos/Hako/Hako/Minecraft/ModrinthClient.swift` |
+| URLSession | Авторизация Microsoft и Hako, синхронизация игрового времени Hako, Minecraft/Java, Fabric Meta/API, Quilt Meta, каталоги Forge/NeoForge, Modrinth, Minecraft Java Profile API и обновления | `macos/Hako/Hako/Auth/MicrosoftAuth.swift`, `HakoAuthAPIClient.swift`, `HakoPlaytimeAPIClient.swift`, `MinecraftProfileAPI.swift`, `macos/Hako/Hako/Minecraft/MojangClient.swift`, `macos/Hako/Hako/Minecraft/MinecraftInstaller.swift`, `macos/Hako/Hako/Minecraft/FabricClient.swift`, `macos/Hako/Hako/Minecraft/ModrinthClient.swift` |
 | Xcode 27, macOS SDK | Сборка; минимальная ОС macOS 27.0 (`MACOSX_DEPLOYMENT_TARGET`) | `macos/Hako/Hako.xcodeproj/project.pbxproj` |
 
 ## Структура репозитория
@@ -258,14 +258,16 @@ Windows собирается на `windows-2025` с .NET 8/MSBuild для x64 и
 2. Новую модель SwiftData зарегистрировать по правилам [[Data/Persistence]].
 3. Новое представление подключить к иерархии, начиная с `ContentView`, или как новую сцену в `HakoApp.body`.
 
-## Fabric
+## Загрузчики модов на macOS
 
-Сборки выбирают Vanilla либо Fabric при создании. `Minecraft/FabricClient.swift` обращается к Fabric Meta
-и официальному проекту Fabric API в Modrinth, кэширует проверенный API для предварительной совместимости.
-Установка сохраняет исходный Mojang manifest и отдельный дочерний профиль Fabric; запуск разрешает их
+`Minecraft/FabricModels.swift` описывает семейство (`ModLoader`), закреплённую версию (`LoaderConfiguration`) и профиль запуска (`LoaderProfile`).
+`Minecraft/FabricClient.swift` и `Minecraft/LoaderCatalog.swift` получают версии из каталогов загрузчиков.
+Для Forge и NeoForge `Minecraft/ForgeInstaller.swift` запускает официальный установщик через Java сборки
+в отдельной временной папке ([[Minecraft/Installation]]). Только собственные сборки Fabric получают Fabric API автоматически.
+Установка сохраняет исходный Mojang manifest и отдельный дочерний профиль загрузчика. Запуск разрешает их
 совместно, без запросов к сети. Моды, ресурспаки и датапаки миров из Modrinth ставятся через каталог
 и обновляются с сохранением происхождения в файловых реестрах ([[Minecraft/Modrinth]]);
-локальные датапаки устанавливаются из ZIP/папок в выбранный мир. Готовые модпаки Fabric/Vanilla создаются отдельным каталогом; `InstallationCoordinator` владеет `ModpackInstaller`, а план хранится файлом без расширения SwiftData. У модпака `FabricConfiguration.api` отсутствует, автоматическое добавление API отключено. Каталога CurseForge нет.
+локальные датапаки устанавливаются из ZIP/папок в выбранный мир. Готовые модпаки для этих же семейств создаются отдельным каталогом. `InstallationCoordinator` владеет `ModpackInstaller`, а план хранится файлом без расширения SwiftData. У модпака `LoaderConfiguration.api` отсутствует, автоматическое добавление API отключено. Каталога CurseForge нет.
 
 ## Windows-клиент
 

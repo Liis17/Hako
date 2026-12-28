@@ -4,8 +4,8 @@ Parent: [[Index]]
 
 ## Назначение
 
-Каталог Modrinth для сборки: поиск модов Fabric, ресурспаков и датапаков выбранного мира, выбор совместимой версии, проверка загрузки
-и установка вместе с обязательными зависимостями. Отдельный каталог готовых модпаков создаёт независимые Vanilla/Fabric-сборки из `.mrpack`. Страница каталога описана в [[UI/Launcher]];
+Каталог Modrinth для сборки: поиск модов выбранного загрузчика, ресурспаков и датапаков выбранного мира, выбор совместимой версии, проверка загрузки
+и установка вместе с обязательными зависимостями. Отдельный каталог готовых модпаков создаёт независимые сборки Vanilla, Fabric, Forge, NeoForge и Quilt из `.mrpack`. Страница каталога описана в [[UI/Launcher]];
 официальный Fabric API при создании сборки — в [[Minecraft/Installation]].
 
 ## Источники
@@ -27,14 +27,14 @@ Parent: [[Index]]
 | Метод | Запрос | Контракт |
 |-------|--------|----------|
 | `search(_:kind:minecraft:sort:offset:)` | `GET /search`, `limit=20` | Пустой запрос не передаётся; `+` кодируется как `%2B`. `ModrinthSort`: relevance, downloads, newest, updated |
-| `compatibleVersions(project:kind:minecraft:)` | `GET /project/{id}/version` | Точная версия Minecraft и загрузчик `fabric` (моды), `minecraft` (ресурспаки) или `datapack` (датапаки), только версии с устанавливаемым файлом; release → beta → alpha, внутри канала — новейшие по `date_published` |
+| `compatibleVersions(project:kind:minecraft:modLoader:)` | `GET /project/{id}/version` | Точная версия Minecraft и загрузчик сборки (моды), `minecraft` (ресурспаки) или `datapack` (датапаки), только версии с устанавливаемым файлом; release → beta → alpha, внутри канала — новейшие по `date_published` |
 | `latestVersion(project:kind:minecraft:channel:)` | то же | Первая из `compatibleVersions`; с `channel` — новейшая только этого канала |
 | `projects(_:)` / `versions(_:)` | `GET /projects`, `GET /versions` | Названия, иконки и типы зависимостей; проект по `version_id` |
 | `versions(of:)` | `POST /version_files` (`sha512`) | `URL → ModrinthFileMatch` (проект, версия, дата, SHA-512); хеши и известные версии берутся из кеша |
 | `latestVersions(for:kind:minecraft:)` | `POST /version_files/update` | Новейшие версии по хешам с загрузчиком выбранного вида; `version_types` запрашиваются по очереди release → beta → alpha только для ненайденных хешей; прежний адаптер `mods:` сохранён |
 | `download(_:into:)` | URL файла | Временный файл переносится под именем из Modrinth; размер и SHA-512 обязаны совпасть |
 
-Фасеты модов: `project_type:mod`, `categories:fabric`, `versions:<mc>`, `environment!=dedicated_server_only` —
+Фасеты модов: `project_type:mod`, `categories:<loader>`, `versions:<mc>`, `environment!=dedicated_server_only` —
 скрыты только моды выделенного сервера; `server_only` работает во встроенном сервере одиночной игры и показывается. Ресурспаков: `project_type:resourcepack`, `versions:<mc>`.
 `ModrinthVersion.file(kind:)` выбирает primary либо первый `.jar`/`.zip` без `sources/dev/javadoc-jar`,
 с HTTPS, ненулевым размером, SHA-1 и SHA-512; версия без такого файла не устанавливается.
@@ -60,9 +60,9 @@ Parent: [[Index]]
 2. Обязательные (`required`) зависимости обходятся в ширину, включая зависимости зависимостей, до 30 проектов.
    Установленные и включённые пропускаются; отключённые помечаются «Отключён — будет включён»;
    отсутствующие получают последнюю совместимую версию или пометку «Нет совместимой версии».
-   Моды-зависимости ставятся только в Fabric-сборку вне очереди/установки («Нужна сборка с Fabric»);
+   Моды-зависимости ставятся только в сборку с подходящим загрузчиком вне очереди/установки.
    Для установки в мир сначала ищется совместимая datapack-версия зависимости, включая проекты типа `mod`.
-   Датапаки идут в тот же мир, ресурспаки — в сборку, Fabric-моды — в сборку с Fabric;
+   Датапаки идут в тот же мир, ресурспаки — в сборку, моды — в сборку с тем же загрузчиком,
    остальные типы — «Не поддерживается Hako».
 3. Если список не пуст, модалка «Нужны зависимости» предлагает «Добавить с зависимостями»
    (нет кнопки, если ставить нечего), «Только мод»/«Только ресурспак»/«Только датапак» или «Отмена».
@@ -72,9 +72,12 @@ Parent: [[Index]]
    «Добавить с ресурспаком» добавляет ровно один вариант в сборку, «Без ресурспака» пропускает его,
    «Отмена» отменяет всю операцию до изменения файлов. Ресурспак нужно включить в Minecraft самостоятельно.
    Совпадение по SHA-512 с локальным файлом исключает повторную загрузку; отключённый файл включается.
-5. Все файлы загружаются во временную папку и проверяются до изменения сборки. Для JAR читается
-   `fabric.mod.json`: `fabricloader` сравнивается с закреплённым Loader, `java` — с Java сборки, если она известна;
-   без `fabric.mod.json` или с нечитаемым предикатом проверка пропускается. Зависимости `incompatible` версий плана
+5. Все файлы загружаются во временную папку и проверяются до изменения сборки. Для модов поиск, зависимости и обновления требуют точного тега загрузчика, включая Quilt.
+   `Minecraft/ModMetadata.swift` читает метаданные JAR. Для Fabric и Quilt используются `fabric.mod.json`
+   и `quilt.mod.json` с проверкой требований к игре, загрузчику и Java. Для локального JAR в Quilt допускается
+   чтение метаданных Fabric. У Forge и NeoForge читаются простые поля `META-INF/mods.toml` и
+   `META-INF/neoforge.mods.toml` и числовые диапазоны версий обязательных клиентских зависимостей.
+   Неизвестные ограничения сами по себе не отключают мод. Зависимости `incompatible` версий плана
    сверяются с включёнными проектами сборки и для датапаков — выбранного мира. ZIP датапака должен
    содержать читаемый JSON `pack.mcmeta` с объектом `pack` в корне архива. Найденное показывается модалкой «Возможна несовместимость»
    с «Установить всё равно»/«Обновить всё равно» (destructive) и «Отмена»; отмена не меняет сборку.
@@ -258,16 +261,17 @@ UI ставит coalesced refresh в `DispatcherQueue`, затем читает 
 ## Готовые модпаки
 
 `ModrinthClient.searchModpacks(_:minecraft:sort:offset:)` использует `project_type:modpack`, OR-фасет
-`categories:fabric`/`categories:minecraft`, исключает dedicated-server-only и добавляет точный Minecraft,
+для minecraft, fabric, forge, neoforge и quilt с учётом минимальной версии игры, исключает dedicated-server-only и добавляет точный Minecraft,
 если выбран фильтр. `modpackVersions(project:minecraft:)` повторно проверяет проект, Minecraft, загрузчики
 конкретной версии и `.mrpack` с HTTPS, размером и SHA-1/SHA-512; порядок — release → beta → alpha,
 внутри канала — по дате. Контракты отдельных модов и паков сохранены.
 
 `Minecraft/ModpackManifest.swift` задаёт `ModpackManifest`, `ModpackPlan` и `PreparedModpack`.
-Поддерживаются formatVersion 1, game minecraft и зависимости `minecraft`, необязательная `fabric-loader`;
-неизвестные зависимости отклоняются. `Minecraft/ModpackInstaller.swift` — actor, принадлежащий
+Поддерживаются formatVersion 1, game minecraft и обязательная зависимость `minecraft`.
+Допускается не больше одного загрузчика из `fabric-loader`, `forge`, `neoforge`, `quilt-loader`.
+Неизвестные зависимости отклоняются. `Minecraft/ModpackInstaller.swift` — actor, принадлежащий
 общему `InstallationCoordinator`. Подготовка проверяет архив, точную версию Minecraft через `MojangClient.prepare`
-и закреплённый Loader/профиль через Fabric Meta; автоматический Fabric API не запрашивается.
+и закреплённую версию загрузчика через соответствующий каталог. Автоматический Fabric API не запрашивается.
 
 `Minecraft/ModpackArchive.swift` читает системным `unzip` список записей и индекс; выбранные записи
 передаются через stdout в обычные файлы staging без прав и ссылок из ZIP. Пути проверяются до записи:

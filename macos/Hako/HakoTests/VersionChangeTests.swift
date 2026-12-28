@@ -53,6 +53,28 @@ import Testing
         #expect(!fixture.installations.store.contentBusy.contains(fixture.instance.id))
     }
 
+    @Test func changingNeoForgeVersionPreservesFamilyAndRejectsForge() throws {
+        let fixture = try fixture()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let store = fixture.installations.store
+        var draft = InstanceDraft()
+        draft.name = "NeoForge"
+        draft.modLoader = .neoforge
+        draft.fabricConfiguration = .init(loaderVersion: "21.1.200", api: nil, kind: .neoforge)
+        let game = version("1.21.1")
+        let instance = try store.create(draft, versionID: game.id, metadataURL: game.url.absoluteString, metadataSHA1: game.sha1, javaMajorVersion: 21)
+        instance.state = .ready
+        instance.fabricProfileSHA1 = "previous"
+        #expect(throws: ModpackError.self) {
+            try store.changeVersion(instance, to: game, javaMajorVersion: 21, fabric: .init(loaderVersion: "52.1.22", api: nil, kind: .forge))
+        }
+        #expect(instance.state == .ready && instance.fabricProfileSHA1 == "previous")
+        try store.changeVersion(instance, to: game, javaMajorVersion: 21, fabric: .init(loaderVersion: "21.1.269", api: nil, kind: .neoforge))
+        let updated = try #require(try instance.fabricConfiguration())
+        #expect(updated.kind == .neoforge && updated.loaderVersion == "21.1.269")
+        #expect(instance.state == .queued && instance.fabricProfileSHA1 == nil)
+    }
+
     @Test func versionChangeRejectsUnchangedLegacyAndStaleTargets() async throws {
         let fixture = try fixture()
         defer { try? FileManager.default.removeItem(at: fixture.root) }

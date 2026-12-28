@@ -43,7 +43,7 @@ import SwiftData
     }
 
     @Test func mavenPathsAndParentAreValidated() throws {
-        let profile = try JSONDecoder().decode(FabricProfile.self, from: Data(#"{"id":"fabric-loader-0.19.5-26.3","inheritsFrom":"26.3","mainClass":"KnotClient","libraries":[{"name":"org.ow2.asm:asm:9.10.1","url":"https://maven.fabricmc.net/"}]}"#.utf8))
+        let profile = try JSONDecoder().decode(LoaderProfile.self, from: Data(#"{"id":"fabric-loader-0.19.5-26.3","inheritsFrom":"26.3","mainClass":"KnotClient","libraries":[{"name":"org.ow2.asm:asm:9.10.1","url":"https://maven.fabricmc.net/"}]}"#.utf8))
         try profile.validate(minecraft: "26.3")
         #expect(try profile.libraries[0].path == "org/ow2/asm/asm/9.10.1/asm-9.10.1.jar")
         #expect(throws: MojangError.self) { try profile.validate(minecraft: "1.21.5") }
@@ -72,7 +72,7 @@ import SwiftData
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         for minecraft in ["1.19", "26.3"] {
             let base = try JSONDecoder().decode(MinecraftVersionManifest.self, from: Data(contentsOf: #require(SkinTestFixtures.bundle.url(forResource: minecraft, withExtension: "json"))))
-            let fabric = try JSONDecoder().decode(FabricProfile.self, from: Data(contentsOf: #require(SkinTestFixtures.bundle.url(forResource: "fabric-\(minecraft)", withExtension: "json"))))
+            let fabric = try JSONDecoder().decode(LoaderProfile.self, from: Data(contentsOf: #require(SkinTestFixtures.bundle.url(forResource: "fabric-\(minecraft)", withExtension: "json"))))
             for source in LaunchArgumentSource.allCases {
                 let plan = try MinecraftLaunchPlan.build(manifest: base, root: root, executable: root.appendingPathComponent("java/bin/java"), identity: .offline(name: "Player"), source: source, parameters: InstanceParameters(), fabric: fabric)
                 #expect(plan.arguments.contains(fabric.mainClass))
@@ -89,6 +89,29 @@ import SwiftData
                 #expect(templates.java.contains("-DFabricMcEmu= net.minecraft.client.main.Main "))
             }
         }
+    }
+
+    @Test func loaderCatalogRespectsForgePromotionsAndQuiltReleases() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [FabricTestProtocol.self]
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        let forge = URL(string: "https://files.minecraftforge.net/net/minecraftforge/forge/")!
+        let quilt = URL(string: "https://meta.quiltmc.org/v3/versions/loader/1.21.1")!
+        FabricTestProtocol.prepare([
+            forge.appendingPathComponent("promotions_slim.json"): .init(data: Data(#"{"promos":{"1.21.1-recommended":"52.1.2"}}"#.utf8)),
+            forge.appendingPathComponent("maven-metadata.json"): .init(data: Data(#"{"1.21.1":["1.21.1-52.1.2","1.21.1-52.1.10","1.21.1-invalid","1.21-51.0.1"]}"#.utf8)),
+            quilt: .init(data: Data(#"[{"loader":{"version":"0.30.1"}},{"loader":{"version":"0.31.0-beta.1"}}]"#.utf8))
+        ])
+        let client = FabricClient(session: session)
+        let builds = try await client.loaderVersions(minecraft: "1.21.1", kind: .forge)
+        #expect(builds.map(\.version) == ["52.1.10", "52.1.2"])
+        #expect(builds.allSatisfy { $0.stable })
+        #expect(builds.filter(\.recommended).map(\.version) == ["52.1.2"])
+        let quiltBuilds = try await client.loaderVersions(minecraft: "1.21.1", kind: .quilt)
+        #expect(quiltBuilds.filter(\.recommended).map(\.version) == ["0.30.1"])
+        #expect(try await client.loaderVersions(minecraft: "1.20.1", kind: .neoforge).isEmpty)
+        #expect(FabricTestProtocol.requests.count == 3)
     }
 
     @Test func apiPreflightFiltersLoaderAndReusesOnlyVerifiedCache() async throws {
@@ -137,7 +160,7 @@ import SwiftData
         await controller.checkUpdates(instance)
         #expect(controller.updates[instance.id]?.isEmpty != false)
         #expect(controller.updateMessages[instance.id]?.contains("другой версии") == true)
-        instance.fabricConfigurationData = try JSONEncoder().encode(FabricConfiguration(loaderVersion: "0.19.5", api: old))
+        instance.fabricConfigurationData = try JSONEncoder().encode(LoaderConfiguration(loaderVersion: "0.19.5", api: old))
         await controller.checkUpdates(instance)
         #expect(controller.updates[instance.id]?["old-api.jar"]?.versionID == "new")
         let item = try #require(controller.mods[instance.id]?.first)

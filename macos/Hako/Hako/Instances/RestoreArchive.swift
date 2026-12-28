@@ -352,7 +352,7 @@ nonisolated enum RestoreArchive {
               !manifest.name.isEmpty, !manifest.folderName.isEmpty,
               manifest.minecraftVersion.range(of: #"^[A-Za-z0-9._+-]{1,128}$"#, options: .regularExpression) != nil,
               let loader = ModLoader(rawValue: manifest.modLoader),
-              (loader == .fabric) == (manifest.loaderVersion != nil),
+              (loader != .vanilla) == (manifest.loaderVersion != nil),
               manifest.javaMajorVersion > 0,
               manifest.profile.metadataSHA1.count == 40,
               manifest.profile.metadataSHA1.allSatisfy(\.isHexDigit),
@@ -364,9 +364,17 @@ nonisolated enum RestoreArchive {
               manifest.mods.allSatisfy({ !$0.file.isEmpty && !$0.file.contains("/") && !$0.file.contains("\\") }) else {
             throw error("Манифест резервной копии сборки повреждён или не поддерживается.")
         }
+        if let version = manifest.loaderVersion {
+            guard LoaderConfiguration.validVersion(version), loader.supports(manifest.minecraftVersion) else { throw ModpackError.invalidManifest }
+        }
+        if loader != .fabric && loader != .vanilla {
+            guard let hash = manifest.profile.loaderProfileSHA1, hash.count == 40, hash.allSatisfy(\.isHexDigit) else {
+                throw ModpackError.invalidManifest
+            }
+        } else if manifest.profile.loaderProfileSHA1 != nil { throw ModpackError.invalidManifest }
         if loader == .fabric {
             guard let configuration = manifest.profile.fabricConfiguration,
-                  configuration.loaderVersion == manifest.loaderVersion,
+                  configuration.kind == .fabric, configuration.loaderVersion == manifest.loaderVersion,
                   !configuration.loaderVersion.isEmpty,
                   manifest.profile.fabricProfileSHA1?.count == 40,
                   manifest.profile.fabricProfileSHA1?.allSatisfy(\.isHexDigit) == true else {
@@ -400,7 +408,7 @@ nonisolated enum RestoreArchive {
               !manifest.folderName.contains("/"), !manifest.folderName.contains("\\"),
               manifest.folderName != ".", manifest.folderName != "..",
               ModLoader(rawValue: manifest.sourceInstance.modLoader) != nil,
-              (manifest.sourceInstance.modLoader == ModLoader.fabric.rawValue) == (manifest.sourceInstance.loaderVersion != nil) else {
+              (manifest.sourceInstance.modLoader != ModLoader.vanilla.rawValue) == (manifest.sourceInstance.loaderVersion != nil) else {
             throw error("Манифест резервной копии мира повреждён или не поддерживается.")
         }
         let paths = manifest.datapacks.map(\.path)
@@ -453,35 +461,30 @@ nonisolated enum RestoreArchive {
         }
         let java = try InstanceStorage.containedURL("java/\(manifest.profile.javaExecutable)", in: root)
         try validateJava(java, in: root, minimumMajor: max(manifest.javaMajorVersion, parsed.java.majorVersion))
-        let fabricProfile: FabricProfile?
-        if manifest.modLoader == ModLoader.fabric.rawValue {
-            let profileURL = root.appendingPathComponent("minecraft/.hako-fabric.json")
-            let profileData = try Data(contentsOf: profileURL)
-            guard let expected = manifest.profile.fabricProfileSHA1 else { throw error("Профиль Fabric отсутствует.") }
-            try MojangIntegrity.check(profileData, download: .init(url: profileURL, sha1: expected))
-            let profile = try JSONDecoder().decode(FabricProfile.self, from: profileData)
-            try profile.validate(minecraft: manifest.minecraftVersion)
-            guard profile.id == "fabric-loader-\(manifest.loaderVersion!)-\(manifest.minecraftVersion)" else {
-                throw error("Профиль Fabric не соответствует загрузчику в манифесте.")
+        let fabricProfile: LoaderProfile?
+        if let loaderVersion = manifest.loaderVersion, let kind = ModLoader(rawValue: manifest.modLoader) {
+            let profile = try LoaderProfile.installed(root: root, minecraft: manifest.minecraftVersion,
+                sha1: manifest.profile.loaderProfileSHA1 ?? manifest.profile.fabricProfileSHA1, kind: kind)
+            guard profile.id == kind.profileID(minecraft: manifest.minecraftVersion, version: loaderVersion) else {
+                throw ModpackError.invalidManifest
             }
             fabricProfile = profile
-        } else {
-            fabricProfile = nil
-        }
+        } else { fabricProfile = nil }
         let fabricOverrides = Set(fabricProfile?.libraries.map(\.key) ?? [])
         for library in parsed.libraries where library.allowed(on: .current) {
             guard let download = library.downloads?.artifact, let path = download.path,
-                  !fabricOverrides.contains(FabricProfile.Library.key(library.name)) else { continue }
+                  !fabricOverrides.contains(LoaderProfile.Library.key(library.name)) else { continue }
             let file = try InstanceStorage.containedURL("minecraft/libraries/\(path)", in: root)
             guard try MojangIntegrity.validFile(file, download: download) else {
                 throw error("Библиотека Minecraft в резервной копии отсутствует или повреждена.")
             }
         }
         for library in fabricProfile?.libraries ?? [] {
-            guard let sha1 = library.sha1 else { continue }
             let file = try InstanceStorage.containedURL("minecraft/libraries/\(library.path)", in: root)
+            guard FileManager.default.fileExists(atPath: file.path) else { throw ModpackError.damagedFile(file.lastPathComponent) }
+            guard let sha1 = library.sha1 else { continue }
             guard try MojangIntegrity.validFile(file, download: .init(url: file, sha1: sha1, size: library.size)) else {
-                throw error("Библиотека Fabric в резервной копии отсутствует или повреждена.")
+                throw error("Библиотека загрузчика в резервной копии отсутствует или повреждена.")
             }
         }
         if let api = manifest.profile.fabricConfiguration?.api {

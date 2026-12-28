@@ -64,7 +64,7 @@ import Testing
         let first = try #require(URLComponents(url: requests[0].url!, resolvingAgainstBaseURL: false))
         let second = try #require(URLComponents(url: requests[1].url!, resolvingAgainstBaseURL: false))
         let facets = try JSONDecoder().decode([[String]].self, from: Data(try #require(first.queryItems?.first { $0.name == "facets" }?.value).utf8))
-        #expect(facets == [["project_type:modpack"], ["categories:fabric", "categories:minecraft"], ["environment!=dedicated_server_only"]])
+        #expect(facets == [["project_type:modpack"], ["categories:minecraft", "categories:fabric", "categories:forge", "categories:neoforge", "categories:quilt"], ["environment!=dedicated_server_only"]])
         #expect(first.percentEncodedQuery?.contains("c%2B%2B") == true)
         #expect(first.queryItems?.first { $0.name == "offset" }?.value == "20")
         #expect(second.queryItems?.first { $0.name == "query" } == nil)
@@ -73,7 +73,7 @@ import Testing
 
     @Test func versionsRejectUnsupportedLoadersAndFilesAndPreferRelease() async throws {
         let session = ModpackTestProtocol.session(); defer { session.invalidateAndCancel() }
-        let versions = try [Self.version("beta", channel: "beta"), Self.version("release"), Self.version("forge", loader: "forge"), Self.version("other", game: "other"), Self.version("jar", filename: "mod.jar")]
+        let versions = try [Self.version("beta", channel: "beta"), Self.version("release"), Self.version("unsupported", loader: "rift"), Self.version("unsupported-forge", loader: "forge"), Self.version("other", game: "other"), Self.version("jar", filename: "mod.jar")]
         // Preserve API wire fields without making the application version model Encodable.
         let data = try JSONSerialization.data(withJSONObject: versions.map { value in
             ["id": value.id, "project_id": value.projectID, "version_number": value.number, "version_type": value.channel, "date_published": value.published, "game_versions": value.gameVersions, "loaders": value.loaders, "files": try JSONSerialization.jsonObject(with: JSONEncoder().encode(value.files))] as [String: Any]
@@ -82,8 +82,17 @@ import Testing
         #expect(try await ModrinthClient(session: session).modpackVersions(project: "project", minecraft: "test").map(\.id) == ["release", "beta"])
     }
 
+    @Test func manifestPinsExactlyOneModLoader() throws {
+        for (kind, key) in [(ModLoader.forge, "forge"), (.neoforge, "neoforge"), (.quilt, "quilt-loader")] {
+            let manifest = Self.manifest(dependencies: ["minecraft": "1.21.1", key: "1.0"])
+            try manifest.validate()
+            #expect(manifest.loader == kind)
+            #expect(manifest.loaderVersion == "1.0")
+        }
+    }
+
     @Test func manifestRejectsUnknownDependenciesUnsafePathsAndCollisions() throws {
-        for dependencies in [["minecraft": "test", "forge": "1"], ["minecraft": "test", "neoforge": "1"], ["minecraft": "test", "quilt-loader": "1"], ["fabric-loader": "1"]] {
+        for dependencies in [["minecraft": "test", "forge": "1"], ["minecraft": "test", "neoforge": "1"], ["minecraft": "1.21.1", "quilt-loader": "1", "forge": "52.0"], ["minecraft": "test", "rift": "1"], ["fabric-loader": "1"]] {
             #expect(throws: ModpackError.self) { try Self.manifest(dependencies: dependencies).validate() }
         }
         for path in ["../escape", "/escape", "mods/../../escape", "C:/escape", "mods\\escape", "mods/.hako-mods.json", "versions/client.jar", "mods/*", "mods/a\nb"] {

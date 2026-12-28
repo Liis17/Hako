@@ -17,11 +17,15 @@ nonisolated struct ModpackManifest: Codable, Equatable, Sendable {
     let files: [File]
     let dependencies: [String: String]
     var minecraft: String { dependencies["minecraft"] ?? "" }
-    var loaderVersion: String? { dependencies["fabric-loader"] }
+    var loader: ModLoader {
+        ModLoader.allCases.first { $0 != .vanilla && dependencies[$0.dependency] != nil } ?? .vanilla
+    }
+    var loaderVersion: String? { loader == .vanilla ? nil : dependencies[loader.dependency] }
 
     func validate() throws {
         guard formatVersion == 1, game == "minecraft", !minecraft.isEmpty,
-              dependencies.keys.allSatisfy({ ["minecraft", "fabric-loader"].contains($0) }),
+              dependencies.keys.allSatisfy({ $0 == "minecraft" || $0 == loader.dependency }),
+              loader.supports(minecraft), loaderVersion.map(LoaderConfiguration.validVersion) ?? true,
               dependencies.values.allSatisfy({ !$0.isEmpty }), files.count <= 50_000 else {
             throw ModpackError.invalidManifest
         }

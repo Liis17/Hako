@@ -50,19 +50,6 @@ import SwiftData
         return result
     }
 
-    @concurrent private static func modMetadata(_ file: URL) async throws -> (name: String?, version: String?) {
-        do {
-            let data = try await FabricClient.archiveEntry("fabric.mod.json", in: file, limit: 1_048_576)
-            let json = try JSONSerialization.jsonObject(with: data) as? MCPObject
-            return (json?["name"] as? String, json?["version"] as? String)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            try Task.checkCancellation()
-            return (nil, nil)
-        }
-    }
-
     private func files(_ instance: GameInstance, _ target: ModrinthInstallTarget) async throws -> [MCPObject] {
         try Task.checkCancellation()
         let folder = try services.content.folder(instance, target: target)
@@ -79,12 +66,13 @@ import SwiftData
         var entries = [MCPObject]()
         for item in items {
             try Task.checkCancellation()
-            let metadata = mods ? try await Self.modMetadata(item.url) : (name: nil, version: nil)
+            let metadata = mods ? await ModMetadata.read(item.url, kind: instance.modLoader) : nil
+            try Task.checkCancellation()
             let fallback = item.isDirectory ? item.name : (item.logicalName as NSString).deletingPathExtension
-            var entry: MCPObject = ["file_name": item.name, "name": metadata.name ?? fallback,
+            var entry: MCPObject = ["file_name": item.name, "name": metadata?.name ?? fallback,
                                     "enabled": item.enabled, "source": item.source.rawValue]
             if target.world == nil {
-                let version: String? = metadata.version ?? item.origin?.versionNumber
+                let version: String? = metadata?.version ?? item.origin?.versionNumber
                 entry["version"] = version as Any
             }
             entries.append(entry)
@@ -132,9 +120,15 @@ import SwiftData
             let versions = try await installs.client.catalog().versions
             return ["versions": versions.filter { $0.type == "release" || (args["include_snapshots"] as? Bool == true && $0.type == "snapshot") }
                 .map { ["id": $0.id, "type": $0.type] }]
-        case "list_fabric_loaders":
-            let loaders = try await installs.fabricClient.loaderVersions(minecraft: minecraft)
-            return ["loaders": loaders.map { ["version": $0.version, "stable": $0.stable] as MCPObject }]
+        case "list_fabric_loaders", "list_loaders":
+            let kind = tool == "list_fabric_loaders" ? ModLoader.fabric : ModLoader(rawValue: string("loader"))
+            guard let kind, kind != .vanilla else { throw MCPFailure("Invalid loader") }
+            let loaders = try await installs.fabricClient.loaderVersions(minecraft: minecraft, kind: kind)
+            return ["loaders": loaders.map { value in
+                var entry: MCPObject = ["version": value.version, "stable": value.stable]
+                if tool == "list_loaders" { entry["recommended"] = value.recommended }
+                return entry
+            }]
         case "create_instance":
             return try await create(name: string("name"), minecraft: minecraft, loader: string("loader"), version: args["loader_version"] as? String)
         case "search_modpacks":
@@ -149,7 +143,7 @@ import SwiftData
             if tool == "list_modpack_versions" {
                 return ["versions": versions.map {
                     ["version_id": $0.id, "name": $0.name ?? $0.number, "minecraft_version": ($0.gameVersions.count == 1 ? $0.gameVersions.first : nil) as Any,
-                     "loader": $0.loaders.contains("fabric") ? "fabric" : "vanilla"] as MCPObject
+                     "loader": $0.modpackLoaders.first?.rawValue as Any] as MCPObject
                 }]
             }
             guard let version = versions.first(where: { args["version_id"] == nil || $0.id == string("version_id") }),
@@ -159,8 +153,8 @@ import SwiftData
             var draft = InstanceDraft(defaults: services.appStorage)
             draft.name = args["name"] as? String ?? pack.title
             if let loader = prepared.plan.manifest.loaderVersion {
-                draft.modLoader = .fabric
-                draft.fabricConfiguration = .init(loaderVersion: loader, api: nil)
+                draft.modLoader = prepared.plan.manifest.loader
+                draft.fabricConfiguration = .init(loaderVersion: loader, api: nil, kind: draft.modLoader)
             }
             return try enqueue(draft, prepared.minecraft, prepared.plan)
         default: break
@@ -201,11 +195,20 @@ import SwiftData
         draft.name = name
         if loader == "fabric" {
             let fabric = try await installs.fabricClient.prepare(minecraft: minecraft, java: prepared.manifest.java.majorVersion)
-            guard let selected = fabric.loaders.first(where: { version == nil ? $0.stable : $0.version == version })
+            guard let selected = fabric.loaders.first(where: { version == nil ? $0.recommended : $0.version == version })
             else { throw MCPFailure("No compatible Fabric loader") }
             _ = try await installs.fabricClient.profile(minecraft: minecraft, loader: selected.version)
             draft.modLoader = .fabric
             draft.fabricConfiguration = .init(loaderVersion: selected.version, api: fabric.api)
+        } else if let kind = ModLoader(rawValue: loader), kind != .vanilla {
+            let available = try await installs.fabricClient.loaderVersions(minecraft: minecraft, kind: kind)
+            guard let selected = available.first(where: { version == nil ? $0.recommended : $0.version == version })
+            else { throw MCPFailure("No compatible loader") }
+            if kind == .quilt {
+                _ = try await installs.fabricClient.profile(minecraft: minecraft, loader: selected.version, kind: kind)
+            }
+            draft.modLoader = kind
+            draft.fabricConfiguration = .init(loaderVersion: selected.version, api: nil, kind: kind)
         } else if version != nil { throw MCPFailure("Vanilla has no loader_version") }
         return try enqueue(draft, prepared)
     }

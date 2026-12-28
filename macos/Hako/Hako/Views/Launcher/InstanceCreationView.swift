@@ -36,20 +36,21 @@ struct InstanceCreationView: View {
     @State private var cancelConfirmation = false
     @State private var saveError: String?
     @State private var saving = false
-    @State private var preparedFabric: PreparedFabric?
+    @State private var loaders: [LoaderVersion] = []
+    @State private var api: FabricAPIDescriptor?
     @State private var selectedLoader = ""
-    @State private var fabricProfile: FabricProfile?
-    @State private var fabricChecking = false
+    @State private var loaderProfile: LoaderProfile?
+    @State private var loaderChecking = false
     @State private var profileChecking = false
-    @State private var fabricError: String?
+    @State private var loaderError: String?
     @State private var profileError: String?
-    @State private var fabricRetry = UUID()
-    @State private var checkedFabricKey = ""
+    @State private var loaderRetry = UUID()
+    @State private var checkedLoaderKey = ""
     @State private var checkedProfileKey = ""
 
-    private var fabricKey: String { "\(draft.modLoader.rawValue):\(selectedID):\(prepared?.version.id ?? ""):\(fabricRetry)" }
-    private var profileKey: String { "\(fabricKey):\(selectedLoader)" }
-    private var fabricReady: Bool { draft.modLoader == .vanilla || (checkedFabricKey == fabricKey && checkedProfileKey == profileKey && preparedFabric != nil && fabricProfile != nil && !fabricChecking && !profileChecking && fabricError == nil && profileError == nil) }
+    private var loaderKey: String { "\(draft.modLoader.rawValue):\(selectedID):\(prepared?.version.id ?? ""):\(loaderRetry)" }
+    private var profileKey: String { "\(loaderKey):\(selectedLoader)" }
+    private var loaderReady: Bool { draft.modLoader == .vanilla || (checkedLoaderKey == loaderKey && loaders.contains { $0.version == selectedLoader } && (draft.modLoader.isForge || (checkedProfileKey == profileKey && loaderProfile != nil)) && !loaderChecking && !profileChecking && loaderError == nil && profileError == nil) }
 
     private var versions: [MinecraftVersion] {
         (catalog?.versions ?? []).filter { filter.includes($0) && (search.isEmpty || $0.id.localizedCaseInsensitiveContains(search)) }
@@ -101,26 +102,35 @@ struct InstanceCreationView: View {
                         Text("Загрузчик модов").font(.headline)
                         Picker("Загрузчик", selection: $draft.modLoader) {
                             Text("Vanilla — без загрузчика").tag(ModLoader.vanilla)
-                            Text("Fabric").tag(ModLoader.fabric)
+                            ForEach(ModLoader.allCases.filter { $0 != .vanilla && $0.supports(selectedID) }, id: \.self) { kind in
+                                Text(verbatim: kind.title).tag(kind)
+                            }
                         }
-                        if draft.modLoader == .fabric {
-                            if fabricChecking { ProgressView("Подбираем Fabric и проверяем Fabric API…").font(.callout) }
-                            if let preparedFabric {
-                                Picker("Версия Fabric Loader", selection: $selectedLoader) {
-                                    ForEach(preparedFabric.loaders) { loader in
-                                        (loader.stable ? Text("\(loader.version) — рекомендуется") : Text(verbatim: loader.version)).tag(loader.version)
+                        .onChange(of: selectedID) {
+                            if !draft.modLoader.supports(selectedID) { draft.modLoader = .vanilla }
+                        }
+                        if draft.modLoader != .vanilla {
+                            if loaderChecking { ProgressView("Получаем версии загрузчика…").font(.callout) }
+                            if !loaders.isEmpty, checkedLoaderKey == loaderKey {
+                                Picker("Версия загрузчика", selection: $selectedLoader) {
+                                    ForEach(loaders) { loader in
+                                        (loader.recommended ? Text("\(loader.version) — рекомендуется") : Text(verbatim: loader.version)).tag(loader.version)
                                     }
                                 }.pickerStyle(.menu)
-                                Text("Fabric API \(preparedFabric.api.version)\(preparedFabric.api.channel == "release" ? "" : " · \(preparedFabric.api.channel)") установится автоматически.")
+                            }
+                            if let api, draft.modLoader == .fabric {
+                                Text("Fabric API \(api.version)\(api.channel == "release" ? "" : " · \(api.channel)") установится автоматически.")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
-                            if profileChecking { ProgressView("Проверяем профиль Fabric…").font(.callout) }
-                            if let error = fabricError ?? profileError {
+                            if profileChecking { ProgressView("Проверяем профиль загрузчика…").font(.callout) }
+                            if let error = loaderError ?? profileError {
                                 Text(error).font(.callout).foregroundStyle(Color.shu)
-                                Button("Повторить проверку Fabric") { fabricRetry = UUID() }.buttonStyle(.glass).disabled(fabricChecking || profileChecking)
+                                Button("Повторить проверку") { loaderRetry = UUID() }.buttonStyle(.glass).disabled(loaderChecking || profileChecking)
                             }
-                            Text("Fabric API заранее скачивается в кэш для проверки совместимости. Установка сборки начнётся после сохранения.")
-                                .font(.caption).foregroundStyle(.secondary)
+                            if draft.modLoader == .fabric {
+                                Text("Fabric API заранее скачивается в кэш для проверки совместимости. Установка сборки начнётся после сохранения.")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
                         }
                     }
                     VStack(alignment: .leading, spacing: 0) {
@@ -140,7 +150,7 @@ struct InstanceCreationView: View {
                         .buttonStyle(.plain)
 
                         if advanced {
-                            InstanceParametersEditor(draft: $draft, isValid: $parametersValid, manifest: prepared?.manifest, fabric: fabricProfile)
+                            InstanceParametersEditor(draft: $draft, isValid: $parametersValid, manifest: prepared?.manifest, fabric: loaderProfile)
                                 .padding(.top, 16)
                         }
                     }
@@ -153,7 +163,7 @@ struct InstanceCreationView: View {
                 Button("Отмена") { cancelConfirmation = true }.buttonStyle(.glass).keyboardShortcut(.cancelAction)
                 Button("Сохранить сборку", action: save).buttonStyle(.glassProminent).tint(.sakuraDeep)
                     .keyboardShortcut(.defaultAction)
-                    .disabled(saving || prepared == nil || checking || nameError != nil || !parametersValid || !fabricReady)
+                    .disabled(saving || prepared == nil || checking || nameError != nil || !parametersValid || !loaderReady)
             }
         }
         .padding(28).frame(width: 660, height: 500)
@@ -165,8 +175,8 @@ struct InstanceCreationView: View {
         } message: { Text("Название, иконка и выбранные параметры не будут сохранены.") }
         .task { await loadCatalog() }
         .task(id: selectedID) { await checkCompatibility() }
-        .task(id: fabricKey) { await checkFabric() }
-        .task(id: profileKey) { await loadFabricProfile() }
+        .task(id: loaderKey) { await checkLoader() }
+        .task(id: profileKey) { await loadLoaderProfile() }
         .onChange(of: filter) { selectVisibleVersion() }
         .onChange(of: search) { selectVisibleVersion() }
     }
@@ -199,8 +209,8 @@ struct InstanceCreationView: View {
         }
     }
     private func save() {
-        guard let prepared, prepared.version.id == selectedID, !saving, parametersValid, fabricReady else { return }
-        draft.fabricConfiguration = draft.modLoader == .fabric ? preparedFabric.map { .init(loaderVersion: selectedLoader, api: $0.api) } : nil
+        guard let prepared, prepared.version.id == selectedID, !saving, parametersValid, loaderReady else { return }
+        draft.fabricConfiguration = draft.modLoader == .vanilla ? nil : .init(loaderVersion: selectedLoader, api: api, kind: draft.modLoader)
         saving = true
         do {
             _ = try installations.store.create(draft, versionID: prepared.version.id, metadataURL: prepared.version.url.absoluteString, metadataSHA1: prepared.version.sha1, javaMajorVersion: prepared.manifest.java.majorVersion, legacyTexturepacks: prepared.manifest.legacyTexturepacks)
@@ -210,34 +220,44 @@ struct InstanceCreationView: View {
         } catch { saveError = error.localizedDescription; saving = false }
     }
 
-    private func checkFabric() async {
-        let key = fabricKey
-        preparedFabric = nil; selectedLoader = ""; fabricProfile = nil; fabricError = nil; profileError = nil
-        fabricChecking = false
-        guard draft.modLoader == .fabric, let prepared, prepared.version.id == selectedID else { return }
-        fabricChecking = true
+    private func checkLoader() async {
+        let key = loaderKey
+        loaders = []; api = nil; selectedLoader = ""; loaderProfile = nil; loaderError = nil; profileError = nil
+        loaderChecking = false
+        guard draft.modLoader != .vanilla, let prepared, prepared.version.id == selectedID else { return }
+        loaderChecking = true
         do {
-            let result = try await installations.fabricClient.prepare(minecraft: selectedID, java: prepared.manifest.java.majorVersion)
-            guard !Task.isCancelled, fabricKey == key else { return }
-            preparedFabric = result
-            checkedFabricKey = key
-            selectedLoader = result.loaders.first(where: \.stable)?.version ?? result.loaders.first?.version ?? ""
-            fabricChecking = false
+            let available: [LoaderVersion]
+            var selectedAPI: FabricAPIDescriptor?
+            if draft.modLoader == .fabric {
+                let result = try await installations.fabricClient.prepare(minecraft: selectedID, java: prepared.manifest.java.majorVersion)
+                available = result.loaders
+                selectedAPI = result.api
+            } else {
+                available = try await installations.fabricClient.loaderVersions(minecraft: selectedID, kind: draft.modLoader)
+            }
+            guard !Task.isCancelled, loaderKey == key else { return }
+            guard !available.isEmpty else { throw MojangError.unsupported(String(appLocalized: "Для этой версии Minecraft нет совместимого загрузчика.")) }
+            loaders = available
+            api = selectedAPI
+            checkedLoaderKey = key
+            selectedLoader = available.first(where: \.recommended)?.version ?? available[0].version
+            loaderChecking = false
         } catch {
-            guard !Task.isCancelled, fabricKey == key else { return }
-            fabricError = error.localizedDescription; fabricChecking = false
+            guard !Task.isCancelled, loaderKey == key else { return }
+            loaderError = error.localizedDescription; loaderChecking = false
         }
     }
 
-    private func loadFabricProfile() async {
+    private func loadLoaderProfile() async {
         let key = profileKey
-        fabricProfile = nil; profileError = nil; profileChecking = false
-        guard draft.modLoader == .fabric, preparedFabric != nil, !selectedLoader.isEmpty else { return }
+        loaderProfile = nil; profileError = nil; profileChecking = false
+        guard !draft.modLoader.isForge, draft.modLoader != .vanilla, checkedLoaderKey == loaderKey, !loaders.isEmpty, !selectedLoader.isEmpty else { return }
         profileChecking = true
         do {
-            let (profile, _) = try await installations.fabricClient.profile(minecraft: selectedID, loader: selectedLoader)
+            let (profile, _) = try await installations.fabricClient.profile(minecraft: selectedID, loader: selectedLoader, kind: draft.modLoader)
             guard !Task.isCancelled, profileKey == key else { return }
-            fabricProfile = profile; checkedProfileKey = key; profileChecking = false
+            loaderProfile = profile; checkedProfileKey = key; profileChecking = false
         } catch {
             guard !Task.isCancelled, profileKey == key else { return }
             profileError = error.localizedDescription; profileChecking = false

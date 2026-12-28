@@ -113,8 +113,9 @@ nonisolated struct InstanceStorage: Sendable {
         instance.javaMajorVersion = javaMajorVersion
         instance.legacyTexturepacks = legacyTexturepacks
         do {
-            if draft.modLoader == .fabric {
-                guard let configuration = draft.fabricConfiguration, !configuration.loaderVersion.isEmpty else { throw InstanceFileError.message(String(appLocalized: "Выберите версию Fabric Loader.")) }
+            if draft.modLoader != .vanilla {
+                guard let configuration = draft.fabricConfiguration, !configuration.loaderVersion.isEmpty else { throw InstanceFileError.message(String(appLocalized: "Выберите версию загрузчика.")) }
+                try configuration.validate(for: draft.modLoader, minecraft: versionID)
                 instance.fabricConfigurationData = try JSONEncoder().encode(configuration)
             }
             instance.modLoaderRaw = draft.modLoader.rawValue
@@ -124,7 +125,7 @@ nonisolated struct InstanceStorage: Sendable {
             if let modpack {
                 guard !modpack.completed, modpack.manifest.minecraft == versionID,
                       modpack.manifest.loaderVersion == draft.fabricConfiguration?.loaderVersion,
-                      (modpack.manifest.loaderVersion == nil) == (draft.modLoader == .vanilla),
+                      modpack.manifest.loader == draft.modLoader,
                       draft.fabricConfiguration?.api == nil else { throw ModpackError.invalidManifest }
                 try modpack.write(in: url)
             }
@@ -179,13 +180,14 @@ nonisolated struct InstanceStorage: Sendable {
 
     /// Переводит сборку на другую версию игры или Fabric Loader и ставит её в очередь установки.
     /// Профиль Fabric и Java установщик получит заново; загрузчик сборки не меняется.
-    func changeVersion(_ instance: GameInstance, to version: MinecraftVersion, javaMajorVersion: Int, fabric: FabricConfiguration?) throws {
+    func changeVersion(_ instance: GameInstance, to version: MinecraftVersion, javaMajorVersion: Int, fabric: LoaderConfiguration?) throws {
         guard instance.state != .installing, instance.state != .queued, !launchBusy.contains(instance.id) else {
             throw InstanceFileError.message(String(appLocalized: "Остановите загрузку и закройте игру перед сменой версии."))
         }
         guard (fabric == nil) == (instance.modLoader == .vanilla), version.url.scheme == "https", !version.sha1.isEmpty else {
             throw InstanceFileError.message(String(appLocalized: "Некорректная версия для сборки."))
         }
+        try fabric?.validate(for: instance.modLoader, minecraft: version.id)
         let data = try fabric.map { try JSONEncoder().encode($0) }
         instance.versionID = version.id
         instance.metadataURL = version.url.absoluteString
@@ -366,8 +368,11 @@ nonisolated struct InstanceStorage: Sendable {
         instance.javaExecutable = manifest.profile.javaExecutable
         instance.legacyTexturepacks = manifest.profile.legacyTexturepacks
         instance.modLoaderRaw = manifest.modLoader
-        instance.fabricConfigurationData = try manifest.profile.fabricConfiguration.map { try JSONEncoder().encode($0) }
-        instance.fabricProfileSHA1 = manifest.profile.fabricProfileSHA1
+        let configuration = manifest.profile.fabricConfiguration ?? manifest.loaderVersion.map {
+            LoaderConfiguration(loaderVersion: $0, api: nil, kind: instance.modLoader)
+        }
+        instance.fabricConfigurationData = try configuration.map { try JSONEncoder().encode($0) }
+        instance.fabricProfileSHA1 = manifest.profile.loaderProfileSHA1 ?? manifest.profile.fabricProfileSHA1
         instance.iconSymbol = manifest.iconSymbol
         instance.argumentSource = manifest.profile.argumentSource
         instance.offlineMode = manifest.profile.offlineMode

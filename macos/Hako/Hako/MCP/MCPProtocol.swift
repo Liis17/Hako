@@ -33,7 +33,8 @@ struct MCPFailure: LocalizedError {
         MCPTool("read_game_console", "Read the launch log by byte offset or tail. Default 65536 bytes.", ["instance_id"], ["offset", "max_bytes"]),
         MCPTool("list_minecraft_versions", "List Mojang releases, optionally including snapshots.", [], ["include_snapshots"]),
         MCPTool("list_fabric_loaders", "List Fabric loaders for Minecraft.", ["minecraft_version"]),
-        MCPTool("create_instance", "Queue a new Vanilla or Fabric instance.", ["name", "minecraft_version", "loader"], ["loader_version"], writes: true),
+        MCPTool("list_loaders", "List loader versions for Minecraft.", ["minecraft_version", "loader"]),
+        MCPTool("create_instance", "Queue a Vanilla, Fabric, Forge, NeoForge or Quilt instance.", ["name", "minecraft_version", "loader"], ["loader_version"], writes: true),
         MCPTool("search_modpacks", "Search compatible Modrinth modpacks.", ["query"], ["limit", "offset"]),
         MCPTool("list_modpack_versions", "List compatible Modrinth versions.", ["project_id"]),
         MCPTool("install_modpack", "Prepare and queue a new instance from Modrinth.", ["project_id"], ["version_id", "name"], writes: true),
@@ -51,13 +52,17 @@ struct MCPFailure: LocalizedError {
         }
     }
 
+    private var allowedLoaders: [String] {
+        ModLoader.allCases.filter { name != "list_loaders" || $0 != .vanilla }.map(\.rawValue)
+    }
+
     var schema: MCPObject {
         var properties = MCPObject()
         for key in required + optional {
             if let range = range(key) {
                 properties[key] = ["type": "integer", "minimum": range.lowerBound, "maximum": range.upperBound] as MCPObject
             } else if key == "loader" {
-                properties[key] = ["type": "string", "enum": ["vanilla", "fabric"]] as MCPObject
+                properties[key] = ["type": "string", "enum": allowedLoaders] as MCPObject
             } else { properties[key] = ["type": key == "include_snapshots" ? "boolean" : "string"] }
         }
         return ["name": name, "description": description,
@@ -78,7 +83,7 @@ struct MCPFailure: LocalizedError {
             } else {
                 guard let s = value as? String, !s.contains("\0"), s.utf8.count <= 4096,
                       !s.isEmpty || key == "query" else { throw bad }
-                if key == "loader", !["vanilla", "fabric"].contains(s) { throw bad }
+                if key == "loader", !allowedLoaders.contains(s) { throw bad }
                 if ["minecraft_version", "project_id"].contains(key),
                    s.contains("/") || s.contains("\\") || s == "." || s == ".." { throw bad }
             }

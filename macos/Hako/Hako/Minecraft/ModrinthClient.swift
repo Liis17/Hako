@@ -97,6 +97,9 @@ nonisolated struct ModrinthVersion: Decodable, Sendable {
         case gameVersions = "game_versions", loaders, files, dependencies
     }
 
+    var modpackLoaders: [ModLoader] { ModLoader.allCases.filter { loaders.contains($0.modrinthID) } }
+    var loaderTitles: String { modpackLoaders.map(\.title).joined(separator: ", ") }
+
     var modpackFile: File? {
         let candidates = files.filter { $0.isInstallable(extension: ".mrpack") }
         return candidates.first(where: \.primary) ?? candidates.first
@@ -193,9 +196,9 @@ actor ModrinthClient {
         try await search(query, kind: mods ? .mod : .resourcePack, minecraft: minecraft, sort: sort, offset: offset)
     }
 
-    func search(_ query: String, kind: ModrinthContentKind, minecraft: String, sort: ModrinthSort, offset: Int) async throws -> ModrinthSearchPage {
+    func search(_ query: String, kind: ModrinthContentKind, minecraft: String, modLoader: ModLoader = .fabric, sort: ModrinthSort, offset: Int) async throws -> ModrinthSearchPage {
         var facets: [[String]] = switch kind {
-        case .mod: [["project_type:mod"], ["categories:fabric"]]
+        case .mod: [["project_type:mod"], ["categories:\(modLoader.modrinthID)"]]
         case .resourcePack: [["project_type:resourcepack"]]
         case .datapack: [["all_project_types:datapack"], ["categories:datapack"]]
         }
@@ -208,7 +211,8 @@ actor ModrinthClient {
     }
 
     func searchModpacks(_ query: String, minecraft: String?, sort: ModrinthSort, offset: Int, limit: Int = 20) async throws -> ModrinthSearchPage {
-        var facets = [["project_type:modpack"], ["categories:fabric", "categories:minecraft"], ["environment!=dedicated_server_only"]]
+        let kinds = ModLoader.allCases.filter { kind in minecraft.map(kind.supports) ?? true }
+        var facets = [["project_type:modpack"], kinds.map { "categories:\($0.modrinthID)" }, ["environment!=dedicated_server_only"]]
         if let minecraft { facets.append(["versions:\(minecraft)"]) }
         var parameters = ["facets": try json(facets), "index": sort.rawValue, "offset": String(offset), "limit": String(limit)]
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -217,15 +221,17 @@ actor ModrinthClient {
     }
 
     func modpackVersions(project: String, minecraft: String?) async throws -> [ModrinthVersion] {
-        var parameters = ["loaders": try json(["fabric", "minecraft"]), "include_changelog": "false"]
+        var parameters = ["loaders": try json(ModLoader.allCases.map(\.modrinthID)), "include_changelog": "false"]
         if let minecraft { parameters["game_versions"] = try json([minecraft]) }
         let path = "project/\(try checkedIDs([project])[0])/version"
         let versions = try JSONDecoder().decode([ModrinthVersion].self, from: await data(request(url(path, parameters))))
         let priority = ["release": 0, "beta": 1, "alpha": 2]
-        return versions.filter {
-            $0.projectID == project && $0.modpackFile != nil && priority[$0.channel] != nil
-                && !$0.loaders.isEmpty && $0.loaders.allSatisfy { ["fabric", "minecraft"].contains($0) }
-                && (minecraft == nil || $0.gameVersions.contains(minecraft!))
+        return versions.filter { version in
+            guard version.projectID == project, version.modpackFile != nil, priority[version.channel] != nil,
+                  !version.loaders.isEmpty, version.modpackLoaders.count == version.loaders.count else { return false }
+            return version.gameVersions.contains { game in
+                (minecraft == nil || minecraft == game) && version.modpackLoaders.contains { $0.supports(game) }
+            }
         }.sorted {
             let lhs = priority[$0.channel]!, rhs = priority[$1.channel]!
             return lhs == rhs ? $0.published > $1.published : lhs < rhs
@@ -238,8 +244,8 @@ actor ModrinthClient {
         try await latestVersion(project: project, kind: mods ? .mod : .resourcePack, minecraft: minecraft, channel: channel)
     }
 
-    func latestVersion(project: String, kind: ModrinthContentKind, minecraft: String, channel: String? = nil) async throws -> ModrinthVersion? {
-        try await compatibleVersions(project: project, kind: kind, minecraft: minecraft).first { channel == nil || $0.channel == channel }
+    func latestVersion(project: String, kind: ModrinthContentKind, minecraft: String, modLoader: ModLoader = .fabric, channel: String? = nil) async throws -> ModrinthVersion? {
+        try await compatibleVersions(project: project, kind: kind, minecraft: minecraft, modLoader: modLoader).first { channel == nil || $0.channel == channel }
     }
 
     /// Устанавливаемые версии для Minecraft и загрузчика: release, затем beta, затем alpha; внутри канала — новейшие первыми.
@@ -247,8 +253,8 @@ actor ModrinthClient {
         try await compatibleVersions(project: project, kind: mods ? .mod : .resourcePack, minecraft: minecraft)
     }
 
-    func compatibleVersions(project: String, kind: ModrinthContentKind, minecraft: String) async throws -> [ModrinthVersion] {
-        let loader = kind.loader
+    func compatibleVersions(project: String, kind: ModrinthContentKind, minecraft: String, modLoader: ModLoader = .fabric) async throws -> [ModrinthVersion] {
+        let loader = kind == .mod ? modLoader.modrinthID : kind.loader
         let path = "project/\(try checkedIDs([project])[0])/version"
         let versions = try JSONDecoder().decode([ModrinthVersion].self, from: await data(request(url(path, ["game_versions": try json([minecraft]), "loaders": try json([loader]), "include_changelog": "false"]))))
         let priority = ["release": 0, "beta": 1, "alpha": 2]
@@ -316,8 +322,8 @@ actor ModrinthClient {
         try await latestVersions(for: hashes, kind: mods ? .mod : .resourcePack, minecraft: minecraft)
     }
 
-    func latestVersions(for hashes: [String], kind: ModrinthContentKind, minecraft: String) async throws -> [String: ModrinthVersion] {
-        let loader = kind.loader
+    func latestVersions(for hashes: [String], kind: ModrinthContentKind, minecraft: String, modLoader: ModLoader = .fabric) async throws -> [String: ModrinthVersion] {
+        let loader = kind == .mod ? modLoader.modrinthID : kind.loader
         var remaining = Set(hashes), result: [String: ModrinthVersion] = [:]
         for channel in ["release", "beta", "alpha"] where !remaining.isEmpty {
             let body: [String: Any] = ["hashes": Array(remaining), "algorithm": "sha512", "loaders": [loader], "game_versions": [minecraft], "version_types": [channel]]

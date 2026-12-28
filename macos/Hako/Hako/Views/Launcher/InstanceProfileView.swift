@@ -51,7 +51,7 @@ struct InstanceProfileView: View {
         self.account = account
         self.onBack = onBack
         self.onDelete = onDelete
-        _section = State(initialValue: instance.modLoader == .fabric ? .mods : .packs)
+        _section = State(initialValue: instance.modLoader != .vanilla ? .mods : .packs)
         _nameDraft = State(initialValue: instance.name)
     }
 
@@ -69,7 +69,7 @@ struct InstanceProfileView: View {
         .onAppear(perform: syncPendingRename)
         .onChange(of: backupRestore.navigation?.id, initial: true) {
             guard let navigation = backupRestore.navigation, navigation.instanceID == instance.id else { return }
-            let target = navigation.world == nil ? (instance.modLoader == .fabric ? InstanceSection.mods : .packs) : .worlds
+            let target = navigation.world == nil ? (instance.modLoader != .vanilla ? InstanceSection.mods : .packs) : .worlds
             requestSectionChange(target, restoreNavigationID: navigation.id)
         }
         .onChange(of: nameDraft) { syncPendingRename() }
@@ -128,9 +128,9 @@ struct InstanceProfileView: View {
             Picker("Раздел сборки", selection: Binding(get: { section }, set: { requestSectionChange($0) })) {
                 ForEach(InstanceSection.allCases) { item in
                     Text(item.title).tag(item)
-                        .disabled(item == .mods && instance.modLoader != .fabric)
-                        .selectionDisabled(item == .mods && instance.modLoader != .fabric)
-                        .help(item == .mods && instance.modLoader != .fabric ? "Моды доступны только для сборок с выбранным модлоадером." : "")
+                        .disabled(item == .mods && instance.modLoader == .vanilla)
+                        .selectionDisabled(item == .mods && instance.modLoader == .vanilla)
+                        .help(item == .mods && instance.modLoader == .vanilla ? "Моды доступны только для сборок с выбранным модлоадером." : "")
                 }
             }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 600, alignment: .leading)
             ScrollView {
@@ -297,7 +297,7 @@ private struct InstanceSettingsView: View {
     @State private var error: String?
     @State private var manifest: MinecraftVersionManifest?
     @State private var manifestError: String?
-    @State private var fabricProfile: FabricProfile?
+    @State private var fabricProfile: LoaderProfile?
     @State private var changingVersion = false
 
     init(instance: GameInstance, name: Binding<String>, onSaveName: @escaping () -> Void) {
@@ -380,8 +380,8 @@ private struct InstanceSettingsView: View {
             guard result.id == instance.versionID else { throw MojangError.invalid(String(appLocalized: "Описание версии не соответствует сборке.")) }
             if let configuration = try instance.fabricConfiguration() {
                 let root = try installations.store.storage.directory(instance.folderName)
-                if instance.fabricProfileSHA1 != nil { fabricProfile = try FabricProfile.installed(root: root, minecraft: instance.versionID, sha1: instance.fabricProfileSHA1) }
-                else { fabricProfile = try await installations.fabricClient.profile(minecraft: instance.versionID, loader: configuration.loaderVersion).0 }
+                if instance.fabricProfileSHA1 != nil { fabricProfile = try LoaderProfile.installed(root: root, minecraft: instance.versionID, sha1: instance.fabricProfileSHA1, kind: configuration.kind) }
+                else if !configuration.kind.isForge { fabricProfile = try await installations.fabricClient.profile(minecraft: instance.versionID, loader: configuration.loaderVersion, kind: configuration.kind).0 }
                 guard !Task.isCancelled else { return }
             }
             manifest = result
@@ -453,7 +453,7 @@ private struct InstanceFilesView: View {
             }
             ForEach(items) { item in
                 HStack(spacing: 12) {
-                    InstanceFileIcon(item: item, mods: mods)
+                    InstanceFileIcon(item: item, mods: mods, loader: instance.modLoader)
                     VStack(alignment: .leading, spacing: 6) {
                         Text(item.logicalName).lineLimit(2).textSelection(.enabled).foregroundStyle(item.enabled ? .primary : .secondary)
                         HStack(spacing: 8) {
@@ -524,6 +524,7 @@ private struct InstanceFilesView: View {
 struct InstanceFileIcon: View {
     let item: InstanceContentItem
     let mods: Bool
+    var loader: ModLoader = .fabric
     @Environment(InstanceContentController.self) private var content
     @State private var image: NSImage?
 
@@ -544,7 +545,7 @@ struct InstanceFileIcon: View {
         .accessibilityHidden(true)
         .task(id: "\(item.url.path):\(item.modificationDate?.timeIntervalSince1970 ?? 0)") {
             image = nil
-            let data = try? await (mods ? content.installations.content.modIconData(item) : content.installations.content.packIconData(item))
+            let data = try? await (mods ? content.installations.content.modIconData(item, kind: loader) : content.installations.content.packIconData(item))
             if let data, !Task.isCancelled { image = NSImage(data: data) }
         }
     }
