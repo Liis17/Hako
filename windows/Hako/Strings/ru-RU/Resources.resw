@@ -435,7 +435,7 @@
   <data name="ContentCatalogRetry" xml:space="preserve"><value>Повторить</value></data>
   <data name="ContentCatalogAdd" xml:space="preserve"><value>Добавить</value></data>
   <data name="ContentCatalogInstalled" xml:space="preserve"><value>Установлен</value></data>
-  <data name="ContentCatalogAdding" xml:space="preserve"><value>Добавляем…</value></data>
+  <data name="ContentCatalogAdding" xml:space="preserve"><value>Добавление</value></data>
   <data name="ContentCatalogBusy" xml:space="preserve"><value>Дождитесь завершения текущей операции с контентом.</value></data>
   <data name="ContentCatalogNoRelease" xml:space="preserve"><value>Нет совместимой стабильной версии. Проверьте бета- и альфа-версии в меню.</value></data>
   <data name="ContentCatalogVersionsLoading" xml:space="preserve"><value>Проверяем версии…</value></data>
