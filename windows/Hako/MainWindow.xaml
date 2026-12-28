@@ -19,7 +19,8 @@
         <TitleBar x:Name="AppTitleBar" Title="Hako" IsPaneToggleButtonVisible="False" PaneToggleRequested="AppTitleBar_PaneToggleRequested">
             <TitleBar.Resources>
                 <x:Double x:Key="TitleBarCompactHeight">32</x:Double>
-                <x:Double x:Key="TitleBarExpandedHeight">32</x:Double>
+                <x:Double x:Key="TitleBarExpandedHeight">44</x:Double>
+                <HorizontalAlignment x:Key="TitleBarContentHorizontalAlignment">Stretch</HorizontalAlignment>
                 <x:Double x:Key="TitleBarMinDragRegionWidth">8</x:Double>
             </TitleBar.Resources>
             <TitleBar.IconSource>
@@ -79,7 +80,10 @@
                 </NavigationViewItem>
             </NavigationView.FooterMenuItems>
 
-            <Frame x:Name="ShellFrame" />
+            <Grid>
+                <Frame x:Name="ShellFrame" />
+                <ContentControl x:Name="CatalogHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Visibility="Collapsed" />
+            </Grid>
         </NavigationView>
     </Grid>
 </Window>

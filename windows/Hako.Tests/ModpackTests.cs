@@ -18,6 +18,30 @@ public sealed class ModpackTests
     private const string Loader = "0.16.10";
 
     [TestMethod]
+    public async Task PaginationKeepsCategoryAndStopsAtEmptyPageDespiteStaleTotal()
+    {
+        using var temporary = new TemporaryDirectory();
+        var requests = new List<string>();
+        using var client = new ModrinthClient(new HttpClient(new CallbackHttpHandler((request, _) =>
+        {
+            requests.Add(Uri.UnescapeDataString(request.RequestUri!.Query));
+            return Task.FromResult(TestData.Json(HttpStatusCode.OK, requests.Count == 1
+                ? """{"hits":[{"project_id":"pack","project_type":"modpack"}],"total_hits":50}"""
+                : """{"hits":[],"total_hits":50}"""));
+        })), ApiBase, cacheRoot: temporary.Root);
+        using var catalog = new ModpackCatalog(client);
+        await catalog.SearchAsync("sky", Minecraft, ModrinthSort.Downloads, category: "quests");
+        Assert.IsTrue(catalog.HasMore);
+        await catalog.LoadMoreAsync();
+        Assert.IsFalse(catalog.HasMore);
+        await catalog.LoadMoreAsync();
+        Assert.AreEqual(2, requests.Count);
+        StringAssert.Contains(requests[1], "offset=1");
+        StringAssert.Contains(requests[1], "categories:quests");
+        Assert.AreEqual("pack", catalog.Projects.Single().Id);
+    }
+
+    [TestMethod]
     public void SwiftPlanFixtureUsesExactKeysAndMissingCompletedDefaultsFalse()
     {
         var fixturePath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Modpack", "plan.json");
@@ -196,7 +220,7 @@ public sealed class ModpackTests
         })), ApiBase, cacheRoot: temporary.Root);
 
         await client.SearchModpacksAsync("c++", null, ModrinthSort.Downloads, offset: 20);
-        await client.SearchModpacksAsync("", Minecraft, ModrinthSort.Updated);
+        await client.SearchModpacksAsync("", Minecraft, ModrinthSort.Updated, category: "quests");
         var versions = await client.GetModpackVersionsAsync("project123", Minecraft);
 
         var searchWithoutVersion = Uri.UnescapeDataString(requests[0].Query);
@@ -207,6 +231,7 @@ public sealed class ModpackTests
         StringAssert.Contains(searchWithoutVersion, "environment!=dedicated_server_only");
         Assert.IsFalse(searchWithoutVersion.Contains("versions:", StringComparison.Ordinal));
         StringAssert.Contains(searchWithVersion, "versions:1.21.4");
+        StringAssert.Contains(searchWithVersion, "categories:quests");
         StringAssert.Contains(requests[0].Query, "offset=20");
         StringAssert.Contains(requests[0].Query, "index=downloads");
         StringAssert.Contains(requests[1].Query, "index=updated");

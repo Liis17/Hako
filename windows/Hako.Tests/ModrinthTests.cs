@@ -52,7 +52,8 @@ public sealed class ModrinthTests
                     : await request.Content.ReadAsStringAsync(token));
                 return TestData.Json(HttpStatusCode.OK, request.RequestUri!.AbsolutePath.EndsWith("/version") ? "[]" : "{}");
             })), ApiBase, cacheRoot: temporary.Root);
-            await client.SearchAsync("", ModrinthContentKind.Mod, "1.21.1", family: family);
+            await client.SearchAsync("", ModrinthContentKind.Mod, "1.21.1", family: family, category: "magic");
+            StringAssert.Contains(requests[0], "categories:magic");
             await client.GetLatestVersionAsync("project123", ModrinthContentKind.Mod, "1.21.1", family: family);
             await client.LatestVersionsAsync([new string('a', 128)], ModrinthContentKind.Mod, "1.21.1", family: family);
             Assert.IsTrue(requests.Count >= 3);

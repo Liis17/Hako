@@ -39,10 +39,15 @@ public sealed partial class ModrinthCatalogView : UserControl
     private string? _availabilityBlockReason;
     private MenuFlyout? _channelMenu;
 
+    private readonly TextBox SearchBox = new() { MaxWidth = 600, HorizontalAlignment = HorizontalAlignment.Stretch };
+    private bool _updatingCategories;
+
     public ModrinthCatalogView()
     {
         InitializeComponent();
+        SearchBox.TextChanged += SearchBox_TextChanged;
         ProjectsRepeater.ItemsSource = _rows;
+        CatalogPagination.Watch(CatalogScroll, ProjectsRepeater, LoadNextPage);
         SortBox.SelectedIndex = 0;
         _searchTimer = DispatcherQueue.CreateTimer();
         _searchTimer.Interval = TimeSpan.FromMilliseconds(300);
@@ -114,6 +119,12 @@ public sealed partial class ModrinthCatalogView : UserControl
     {
         if (_active == active) return;
         _active = active;
+        if (App.CurrentWindow is MainWindow window)
+        {
+            if (active) window.ShowCatalog(this);
+            else window.HideCatalog(this);
+            window.SetCatalogSearch(SearchBox, active);
+        }
         if (active)
         {
             _activeCancellation = new CancellationTokenSource();
@@ -148,18 +159,21 @@ public sealed partial class ModrinthCatalogView : UserControl
         });
         BackButton.Content = HakoStrings.Get("ContentCatalogBack");
         SearchBox.PlaceholderText = HakoStrings.Get("ContentCatalogSearchPlaceholder");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SearchBox, SearchBox.PlaceholderText);
+        _updatingCategories = true;
+        CatalogCategories.Populate(CategoryBox, _kind);
+        _updatingCategories = false;
         SetSortLabel(0, "ContentCatalogSortRelevance");
         SetSortLabel(1, "ContentCatalogSortDownloads");
         SetSortLabel(2, "ContentCatalogSortNewest");
         SetSortLabel(3, "ContentCatalogSortUpdated");
         RetryButton.Content = HakoStrings.Get("ContentCatalogRetry");
         CatalogEmptyText.Text = HakoStrings.Get("ContentCatalogNoResults");
-        LoadMoreButton.Content = HakoStrings.Get("ContentCatalogLoadMore");
         CatalogContextText.Text = _instance is { } instance
             ? _target.WorldId is { } worldId
                 ? string.Format(HakoStrings.Get("ContentCatalogDatapackContext"), instance.Name,
                     _targetName ?? worldId, instance.VersionID)
-                : string.Format(HakoStrings.Get("ContentCatalogContext"),
+                : instance.Name + " · " + string.Format(HakoStrings.Get("ContentCatalogContext"),
                     InstanceText.LoaderTitle(instance),
                     instance.VersionID)
             : "";
@@ -203,9 +217,9 @@ public sealed partial class ModrinthCatalogView : UserControl
         _searchTimer?.Start();
     }
 
-    private void SortBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void Filter_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!_active) return;
+        if (!_active || _updatingCategories) return;
         _searchTimer?.Stop();
         _ = SearchAsync(reset: true);
     }
@@ -224,14 +238,19 @@ public sealed partial class ModrinthCatalogView : UserControl
         _failedOffset = offset;
         _loadingSearch = true;
         _searchError = "";
-        if (reset) _actionFeedback = "";
+        if (reset)
+        {
+            _actionFeedback = "";
+            CatalogScroll.ChangeView(null, 0, null);
+        }
         RefreshState();
         try
         {
             var page = await services.Modrinth.SearchAsync(SearchBox.Text, _kind, instance.VersionID,
-                SelectedSort(), offset, 20, cancellationToken, instance.ModLoader);
+                SelectedSort(), offset, 20, cancellationToken, instance.ModLoader, CategoryBox.SelectedValue as string);
             if (!IsCurrentSearch(generation, cancellationToken)) return;
             if (reset || offset == 0) _rows.Clear();
+            var firstNewRow = _rows.Count;
             foreach (var project in page.Hits)
             {
                 if (_rows.All(row => !string.Equals(row.Project.Id, project.Id, StringComparison.Ordinal)))
@@ -240,9 +259,9 @@ public sealed partial class ModrinthCatalogView : UserControl
 
             _totalHits = page.TotalHits;
             _nextOffset = offset + page.Hits.Count;
-            _hasMore = _nextOffset < _totalHits;
+            _hasMore = page.Hits.Count > 0 && _nextOffset < _totalHits;
             _failedOffset = -1;
-            RefreshRows();
+            RefreshRows(firstNewRow);
         }
         catch (OperationCanceledException) { }
         catch (Exception)
@@ -280,9 +299,10 @@ public sealed partial class ModrinthCatalogView : UserControl
         await SearchAsync(reset: offset == 0, retryOffset: offset);
     }
 
-    private async void LoadMoreButton_Click(object sender, RoutedEventArgs e)
+    private void LoadNextPage()
     {
-        if (_hasMore && !_loadingSearch) await SearchAsync(reset: false);
+        if (_active && _hasMore && !_loadingSearch && _searchError.Length == 0)
+            _ = SearchAsync(reset: false);
     }
 
     private async Task RefreshInstalledProjectsAsync()
@@ -330,7 +350,6 @@ public sealed partial class ModrinthCatalogView : UserControl
         RetryButton.Visibility = _searchError.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         CatalogEmptyText.Visibility = !_loadingSearch && _searchError.Length == 0 && _rows.Count == 0
             ? Visibility.Visible : Visibility.Collapsed;
-        LoadMoreButton.Visibility = _hasMore && !_loadingSearch ? Visibility.Visible : Visibility.Collapsed;
         var blocked = BlockReason();
         CatalogBlockedText.Text = _contentState.IsBusy ? HakoStrings.Get("ContentCatalogBusy") : blocked ?? "";
         CatalogBlockedText.Visibility = _contentState.IsBusy || blocked is not null ? Visibility.Visible : Visibility.Collapsed;
@@ -356,14 +375,13 @@ public sealed partial class ModrinthCatalogView : UserControl
     private ModrinthSort SelectedSort() => SortBox.SelectedItem is ComboBoxItem { Tag: string value }
         && Enum.TryParse<ModrinthSort>(value, out var sort) ? sort : ModrinthSort.Relevance;
 
-    private void RefreshRows()
+    private void RefreshRows(int start = 0)
     {
         if (_rows.Count == 0) return;
         var canInstall = BlockReason() is null && !_contentState.IsBusy && !_contentState.IsCheckingUpdates;
-        var projects = _rows.Select(row => row.Project).ToArray();
-        for (var index = 0; index < projects.Length; index++)
+        for (var index = start; index < _rows.Count; index++)
         {
-            var project = projects[index];
+            var project = _rows[index].Project;
             _rows[index] = new ModrinthCatalogRow(project,
                 installed: _installed.Contains(project.Id),
                 isBusy: _contentState.IsBusy && string.Equals(_contentState.CurrentProjectId, project.Id, StringComparison.Ordinal),
@@ -522,6 +540,7 @@ public sealed class ModrinthCatalogRow
     }
 
     public ModrinthProject Project { get; }
+    public string OpenLabel => HakoStrings.Get("ModpackOpenProject");
     public string Title { get; }
     public string Description { get; }
     public ImageSource? Icon { get; }

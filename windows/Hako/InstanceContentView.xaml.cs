@@ -26,6 +26,7 @@ public sealed partial class InstanceContentView : UserControl
     private CancellationTokenSource? _readCancellation;
     private long _appliedRevision = -1;
     private bool _active;
+    private readonly ModrinthCatalogView _catalogPane = new();
     private bool _catalogVisible;
     private bool _importing;
     private bool _pendingOpenCheck;
@@ -36,7 +37,7 @@ public sealed partial class InstanceContentView : UserControl
     {
         InitializeComponent();
         ContentItems.ItemsSource = _rows;
-        CatalogPane.BackRequested += CatalogPane_BackRequested;
+        _catalogPane.BackRequested += CatalogPane_BackRequested;
         Loaded += (_, _) => HakoStrings.LanguageChanged += HakoStrings_LanguageChanged;
         Unloaded += (_, _) => HakoStrings.LanguageChanged -= HakoStrings_LanguageChanged;
     }
@@ -64,7 +65,8 @@ public sealed partial class InstanceContentView : UserControl
         if (changed && _active)
         {
             CancelRead();
-            CatalogPane.SetActive(false);
+            _catalogVisible = false;
+            _catalogPane.SetActive(false);
         }
 
         _services = services;
@@ -74,18 +76,14 @@ public sealed partial class InstanceContentView : UserControl
         var blockReason = BlockReason(services, instance, target, _state);
         var availabilityChanged = _availabilityBlockReason != blockReason;
         _availabilityBlockReason = blockReason;
-        CatalogPane.Configure(services, instance, target, targetName);
+        _catalogPane.Configure(services, instance, target, targetName);
         if (changed)
         {
             HideDropHint();
             _state = services.ContentController.GetState(instance.Id, target);
             _appliedRevision = _state.Revision;
             RefreshState();
-            if (_active)
-            {
-                if (_catalogVisible) CatalogPane.SetActive(true);
-                else StartLocalReadAndCheck();
-            }
+            if (_active) StartLocalReadAndCheck();
         }
 
         if (stringsChanged) RefreshStrings();
@@ -116,7 +114,7 @@ public sealed partial class InstanceContentView : UserControl
                 }
             }
 
-            if (_catalogVisible) CatalogPane.SetActive(true);
+            if (_catalogVisible) _catalogPane.SetActive(true);
             else StartLocalReadAndCheck();
         }
         else
@@ -128,7 +126,8 @@ public sealed partial class InstanceContentView : UserControl
             _stateRefresh?.Stop();
             _stateRefresh = null;
             CancelRead();
-            CatalogPane.SetActive(false);
+            _catalogVisible = false;
+            _catalogPane.SetActive(false);
         }
 
         RefreshState();
@@ -162,7 +161,7 @@ public sealed partial class InstanceContentView : UserControl
             ModrinthContentKind.Datapack => "ContentEmptyDatapacks",
             _ => "ContentEmptyResourcePacks"
         });
-        CatalogPane.RefreshStrings();
+        _catalogPane.RefreshStrings();
         RefreshRows();
         RefreshState();
     }
@@ -172,18 +171,14 @@ public sealed partial class InstanceContentView : UserControl
         HideDropHint();
         _catalogVisible = true;
         CancelRead();
-        LocalContentPane.Visibility = Visibility.Collapsed;
-        CatalogPane.Visibility = Visibility.Visible;
-        CatalogPane.SetActive(_active);
+        _catalogPane.SetActive(_active);
     }
 
     private void CatalogPane_BackRequested(object? sender, EventArgs e)
     {
         if (_services is null || _instance is null) return;
         _catalogVisible = false;
-        CatalogPane.SetActive(false);
-        CatalogPane.Visibility = Visibility.Collapsed;
-        LocalContentPane.Visibility = Visibility.Visible;
+        _catalogPane.SetActive(false);
         RefreshState();
     }
 
@@ -205,7 +200,7 @@ public sealed partial class InstanceContentView : UserControl
         _appliedRevision = state.Revision;
         _state = state;
         RefreshState();
-        CatalogPane.ContentStateChanged(state);
+        _catalogPane.ContentStateChanged(state);
         if (_pendingOpenCheck && !_catalogVisible && !state.IsBusy && !services.Store.IsContentBusy(instance.Id))
             StartLocalReadAndCheck();
     }
@@ -307,7 +302,7 @@ public sealed partial class InstanceContentView : UserControl
         ContentDiagnosticText.Text = _state.Error?.Arguments.TryGetValue("diagnostic", out var diagnostic) == true
             ? $"{HakoStrings.Get("ContentDiagnosticLabel")} {diagnostic}" : "";
         RefreshRows(canMutate);
-        CatalogPane.ContentStateChanged(_state);
+        _catalogPane.ContentStateChanged(_state);
     }
 
     private string? BlockReason(LauncherServices services, GameInstance instance,

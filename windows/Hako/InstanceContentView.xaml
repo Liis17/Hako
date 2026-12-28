@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Hako">
     <Grid>
-        <StackPanel x:Name="LocalContentPane" Spacing="14">
+        <StackPanel Spacing="14">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                 <TextBlock x:Name="ContentTitle" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" />
                 <TextBlock x:Name="ContentCount" Grid.Column="1" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
@@ -77,6 +77,5 @@
                 </ItemsRepeater.ItemTemplate>
             </ItemsRepeater>
         </StackPanel>
-        <local:ModrinthCatalogView x:Name="CatalogPane" Visibility="Collapsed" />
     </Grid>
 </UserControl>

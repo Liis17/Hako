@@ -135,7 +135,7 @@ Microsoft. При успехе токены сохраняются в `TokenKeyc
   (иконка, имя, подсказка с версией) и «+» (`SelectsOnInvoked=False`, открывает `InstanceCreationChoiceDialog`);
   в `FooterMenuItems` — «Настройки» и аккаунт (Minecraft name, Xbox gamertag, затем Hako username или «Гость»), который открывает раздел «Профиль».
   Пункты сборок обновляются на месте по `InstanceStore.InstancesChanged`; если выбранная сборка исчезла,
-  `AppCoordinator.CloseInstance` возвращает к «Сборкам». Содержимое — `ShellFrame`; для остальных экранов видим только `FlowFrame`.
+  `AppCoordinator.CloseInstance` возвращает к «Сборкам». Содержимое — `ShellFrame`. Для добавления контента `CatalogHost` занимает его место до возврата в профиль. Поиск по каталогу контента и модпакам размещён в `AppTitleBar`. Вне навигации виден только `FlowFrame`.
   При скрытии корневой навигации страница Settings может
   остаться текущей страницей `ShellFrame`, поэтому `MainWindow` отдельно передаёт ей активность экрана и окна.
 - Кнопка «+» и пустое состояние сборок открывают `InstanceCreationChoiceDialog`: «Своя сборка» ведёт в

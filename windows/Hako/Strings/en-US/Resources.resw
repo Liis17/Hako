@@ -222,7 +222,6 @@ Hako</value></data>
   <data name="ModpackVersionLabel" xml:space="preserve"><value>Version</value></data>
   <data name="ModpackLoading" xml:space="preserve"><value>Loading modpacks…</value></data>
   <data name="ModpackRetry" xml:space="preserve"><value>Retry search</value></data>
-  <data name="ModpackLoadMore" xml:space="preserve"><value>Load more</value></data>
   <data name="ModpackChoose" xml:space="preserve"><value>Choose this version</value></data>
   <data name="ModpackOpenProject" xml:space="preserve"><value>Open project on Modrinth</value></data>
   <data name="ModpackAllMinecraftVersions" xml:space="preserve"><value>All Minecraft versions</value></data>
@@ -434,7 +433,6 @@ Hako</value></data>
   <data name="ContentCatalogLoading" xml:space="preserve"><value>Searching projects…</value></data>
   <data name="ContentCatalogNoResults" xml:space="preserve"><value>No projects found.</value></data>
   <data name="ContentCatalogRetry" xml:space="preserve"><value>Retry</value></data>
-  <data name="ContentCatalogLoadMore" xml:space="preserve"><value>Load more</value></data>
   <data name="ContentCatalogAdd" xml:space="preserve"><value>Add</value></data>
   <data name="ContentCatalogInstalled" xml:space="preserve"><value>Installed</value></data>
   <data name="ContentCatalogAdding" xml:space="preserve"><value>Adding…</value></data>
@@ -781,4 +779,34 @@ Hako</value></data>
   <data name="McpErrorToken" xml:space="preserve"><value>Could not read or save the access token.</value></data>
   <data name="McpErrorSettings" xml:space="preserve"><value>Could not save the setting.</value></data>
   <data name="McpErrorCopy" xml:space="preserve"><value>Could not copy the configuration.</value></data>
+  <data name="CatalogCategoryAll" xml:space="preserve"><value>All categories</value></data>
+  <data name="CatalogCategoryadventure" xml:space="preserve"><value>Adventure</value></data>
+  <data name="CatalogCategorymagic" xml:space="preserve"><value>Magic</value></data>
+  <data name="CatalogCategorytechnology" xml:space="preserve"><value>Technology</value></data>
+  <data name="CatalogCategoryoptimization" xml:space="preserve"><value>Optimization</value></data>
+  <data name="CatalogCategoryutility" xml:space="preserve"><value>Utility</value></data>
+  <data name="CatalogCategoryworldgen" xml:space="preserve"><value>World generation</value></data>
+  <data name="CatalogCategorydecoration" xml:space="preserve"><value>Decoration</value></data>
+  <data name="CatalogCategorymobs" xml:space="preserve"><value>Mobs</value></data>
+  <data name="CatalogCategoryequipment" xml:space="preserve"><value>Equipment</value></data>
+  <data name="CatalogCategoryfood" xml:space="preserve"><value>Food</value></data>
+  <data name="CatalogCategorystorage" xml:space="preserve"><value>Storage</value></data>
+  <data name="CatalogCategorytransportation" xml:space="preserve"><value>Transportation</value></data>
+  <data name="CatalogCategorygame-mechanics" xml:space="preserve"><value>Game mechanics</value></data>
+  <data name="CatalogCategorylibrary" xml:space="preserve"><value>Libraries</value></data>
+  <data name="CatalogCategorycombat" xml:space="preserve"><value>Combat</value></data>
+  <data name="CatalogCategoryquests" xml:space="preserve"><value>Quests</value></data>
+  <data name="CatalogCategorymultiplayer" xml:space="preserve"><value>Multiplayer</value></data>
+  <data name="CatalogCategorylightweight" xml:space="preserve"><value>Lightweight</value></data>
+  <data name="CatalogCategorychallenging" xml:space="preserve"><value>Challenging</value></data>
+  <data name="CatalogCategoryrealistic" xml:space="preserve"><value>Realistic</value></data>
+  <data name="CatalogCategorysimplistic" xml:space="preserve"><value>Simplistic</value></data>
+  <data name="CatalogCategoryvanilla-like" xml:space="preserve"><value>Vanilla-like</value></data>
+  <data name="CatalogCategorygui" xml:space="preserve"><value>Interface</value></data>
+  <data name="CatalogCategoryaudio" xml:space="preserve"><value>Sounds</value></data>
+  <data name="CatalogCategoryblocks" xml:space="preserve"><value>Blocks</value></data>
+  <data name="CatalogCategoryitems" xml:space="preserve"><value>Items</value></data>
+  <data name="CatalogCategorymodels" xml:space="preserve"><value>Models</value></data>
+  <data name="CatalogCategoryenvironment" xml:space="preserve"><value>Environment</value></data>
+  <data name="CatalogCategoryfonts" xml:space="preserve"><value>Fonts</value></data>
 </root>

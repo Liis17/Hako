@@ -222,7 +222,6 @@
   <data name="ModpackVersionLabel" xml:space="preserve"><value>Версия</value></data>
   <data name="ModpackLoading" xml:space="preserve"><value>Загружаем модпаки…</value></data>
   <data name="ModpackRetry" xml:space="preserve"><value>Повторить поиск</value></data>
-  <data name="ModpackLoadMore" xml:space="preserve"><value>Загрузить ещё</value></data>
   <data name="ModpackChoose" xml:space="preserve"><value>Выбрать эту версию</value></data>
   <data name="ModpackOpenProject" xml:space="preserve"><value>Открыть проект на Modrinth</value></data>
   <data name="ModpackAllMinecraftVersions" xml:space="preserve"><value>Все версии Minecraft</value></data>
@@ -434,7 +433,6 @@
   <data name="ContentCatalogLoading" xml:space="preserve"><value>Ищем проекты…</value></data>
   <data name="ContentCatalogNoResults" xml:space="preserve"><value>Ничего не найдено.</value></data>
   <data name="ContentCatalogRetry" xml:space="preserve"><value>Повторить</value></data>
-  <data name="ContentCatalogLoadMore" xml:space="preserve"><value>Загрузить ещё</value></data>
   <data name="ContentCatalogAdd" xml:space="preserve"><value>Добавить</value></data>
   <data name="ContentCatalogInstalled" xml:space="preserve"><value>Установлен</value></data>
   <data name="ContentCatalogAdding" xml:space="preserve"><value>Добавляем…</value></data>
@@ -781,4 +779,34 @@
   <data name="McpErrorToken" xml:space="preserve"><value>Не удалось прочитать или сохранить токен доступа.</value></data>
   <data name="McpErrorSettings" xml:space="preserve"><value>Не удалось сохранить настройку.</value></data>
   <data name="McpErrorCopy" xml:space="preserve"><value>Не удалось скопировать конфигурацию.</value></data>
+  <data name="CatalogCategoryAll" xml:space="preserve"><value>Все категории</value></data>
+  <data name="CatalogCategoryadventure" xml:space="preserve"><value>Приключения</value></data>
+  <data name="CatalogCategorymagic" xml:space="preserve"><value>Магия</value></data>
+  <data name="CatalogCategorytechnology" xml:space="preserve"><value>Технологии</value></data>
+  <data name="CatalogCategoryoptimization" xml:space="preserve"><value>Оптимизация</value></data>
+  <data name="CatalogCategoryutility" xml:space="preserve"><value>Утилиты</value></data>
+  <data name="CatalogCategoryworldgen" xml:space="preserve"><value>Генерация мира</value></data>
+  <data name="CatalogCategorydecoration" xml:space="preserve"><value>Декор</value></data>
+  <data name="CatalogCategorymobs" xml:space="preserve"><value>Мобы</value></data>
+  <data name="CatalogCategoryequipment" xml:space="preserve"><value>Снаряжение</value></data>
+  <data name="CatalogCategoryfood" xml:space="preserve"><value>Еда</value></data>
+  <data name="CatalogCategorystorage" xml:space="preserve"><value>Хранение</value></data>
+  <data name="CatalogCategorytransportation" xml:space="preserve"><value>Транспорт</value></data>
+  <data name="CatalogCategorygame-mechanics" xml:space="preserve"><value>Игровые механики</value></data>
+  <data name="CatalogCategorylibrary" xml:space="preserve"><value>Библиотеки</value></data>
+  <data name="CatalogCategorycombat" xml:space="preserve"><value>Бои</value></data>
+  <data name="CatalogCategoryquests" xml:space="preserve"><value>Задания</value></data>
+  <data name="CatalogCategorymultiplayer" xml:space="preserve"><value>Сетевая игра</value></data>
+  <data name="CatalogCategorylightweight" xml:space="preserve"><value>Лёгкие</value></data>
+  <data name="CatalogCategorychallenging" xml:space="preserve"><value>Сложные</value></data>
+  <data name="CatalogCategoryrealistic" xml:space="preserve"><value>Реалистичные</value></data>
+  <data name="CatalogCategorysimplistic" xml:space="preserve"><value>Минимализм</value></data>
+  <data name="CatalogCategoryvanilla-like" xml:space="preserve"><value>В стиле Vanilla</value></data>
+  <data name="CatalogCategorygui" xml:space="preserve"><value>Интерфейс</value></data>
+  <data name="CatalogCategoryaudio" xml:space="preserve"><value>Звуки</value></data>
+  <data name="CatalogCategoryblocks" xml:space="preserve"><value>Блоки</value></data>
+  <data name="CatalogCategoryitems" xml:space="preserve"><value>Предметы</value></data>
+  <data name="CatalogCategorymodels" xml:space="preserve"><value>Модели</value></data>
+  <data name="CatalogCategoryenvironment" xml:space="preserve"><value>Окружение</value></data>
+  <data name="CatalogCategoryfonts" xml:space="preserve"><value>Шрифты</value></data>
 </root>

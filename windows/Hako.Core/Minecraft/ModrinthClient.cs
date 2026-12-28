@@ -155,7 +155,7 @@ public sealed class ModrinthClient : IDisposable
     public async Task<ModrinthSearchPage> SearchAsync(string query, ModrinthContentKind kind, string minecraft,
         ModrinthSort sort = ModrinthSort.Relevance, int offset = 0, int limit = SearchPageSize,
         CancellationToken cancellationToken = default,
-        InstanceModLoader family = InstanceModLoader.Fabric)
+        InstanceModLoader family = InstanceModLoader.Fabric, string? category = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(minecraft);
         if (offset < 0 || limit is < 1 or > 100)
@@ -168,6 +168,7 @@ public sealed class ModrinthClient : IDisposable
             ModrinthContentKind.Datapack => [["all_project_types:datapack"], ["categories:datapack"], [$"versions:{minecraft}"]],
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };
+        if (!string.IsNullOrEmpty(category)) facets = [.. facets, [$"categories:{category}"]];
         var parameters = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["facets"] = JsonSerializer.Serialize(facets, HakoJsonContext.Default.StringArrayArray),
@@ -184,7 +185,7 @@ public sealed class ModrinthClient : IDisposable
 
     public async Task<ModrinthSearchPage> SearchModpacksAsync(string query, string? minecraft,
         ModrinthSort sort = ModrinthSort.Relevance, int offset = 0, int limit = SearchPageSize,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, string? category = null)
     {
         if (offset < 0 || limit is < 1 or > 100)
             throw new ArgumentOutOfRangeException(offset < 0 ? nameof(offset) : nameof(limit));
@@ -198,6 +199,7 @@ public sealed class ModrinthClient : IDisposable
             ["environment!=dedicated_server_only"]
         ];
         if (minecraft is not null) facets = [.. facets, [$"versions:{minecraft}"]];
+        if (!string.IsNullOrEmpty(category)) facets = [.. facets, [$"categories:{category}"]];
         var parameters = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["facets"] = JsonSerializer.Serialize(facets, HakoJsonContext.Default.StringArrayArray),

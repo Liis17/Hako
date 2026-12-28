@@ -13,6 +13,7 @@ public sealed class ModpackCatalog : INotifyPropertyChanged, IDisposable
     private Exception? _error;
     private string _query = "";
     private string? _minecraft;
+    private string? _category;
     private ModrinthSort _sort = ModrinthSort.Relevance;
     private int _nextOffset;
     private int _total;
@@ -37,7 +38,7 @@ public sealed class ModpackCatalog : INotifyPropertyChanged, IDisposable
     public bool HasMore { get { lock (_sync) return _nextOffset < _total; } }
 
     public async Task SearchAsync(string query, string? minecraft, ModrinthSort sort,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, string? category = null)
     {
         CancellationTokenSource search;
         long generation;
@@ -51,6 +52,7 @@ public sealed class ModpackCatalog : INotifyPropertyChanged, IDisposable
             generation = ++_generation;
             _query = query;
             _minecraft = minecraft;
+            _category = category;
             _sort = sort;
             _projects = [];
             _error = null;
@@ -63,7 +65,7 @@ public sealed class ModpackCatalog : INotifyPropertyChanged, IDisposable
 
         try
         {
-            var page = await _client.SearchModpacksAsync(query, minecraft, sort, cancellationToken: search.Token)
+            var page = await _client.SearchModpacksAsync(query, minecraft, sort, cancellationToken: search.Token, category: category)
                 .ConfigureAwait(false);
             lock (_sync)
             {
@@ -71,7 +73,7 @@ public sealed class ModpackCatalog : INotifyPropertyChanged, IDisposable
                 _projects = page.Hits.Where(project => project.ProjectType == "modpack")
                     .DistinctBy(project => project.Id, StringComparer.Ordinal).ToArray();
                 _nextOffset = page.Hits.Count;
-                _total = page.TotalHits;
+                _total = page.Hits.Count == 0 ? _nextOffset : page.TotalHits;
             }
         }
         catch (OperationCanceledException) when (search.IsCancellationRequested)
@@ -101,6 +103,7 @@ public sealed class ModpackCatalog : INotifyPropertyChanged, IDisposable
         int offset;
         string query;
         string? minecraft;
+        string? category;
         ModrinthSort sort;
         lock (_sync)
         {
@@ -110,6 +113,7 @@ public sealed class ModpackCatalog : INotifyPropertyChanged, IDisposable
             offset = _nextOffset;
             query = _query;
             minecraft = _minecraft;
+            category = _category;
             sort = _sort;
             linked = CancellationTokenSource.CreateLinkedTokenSource(_searchCancellation.Token, cancellationToken);
             _isLoadingMore = true;
@@ -119,7 +123,7 @@ public sealed class ModpackCatalog : INotifyPropertyChanged, IDisposable
 
         try
         {
-            var page = await _client.SearchModpacksAsync(query, minecraft, sort, offset, cancellationToken: linked.Token)
+            var page = await _client.SearchModpacksAsync(query, minecraft, sort, offset, cancellationToken: linked.Token, category: category)
                 .ConfigureAwait(false);
             lock (_sync)
             {
@@ -131,7 +135,7 @@ public sealed class ModpackCatalog : INotifyPropertyChanged, IDisposable
                 }
                 _projects = projects.Values.ToArray();
                 _nextOffset += page.Hits.Count;
-                _total = page.TotalHits;
+                _total = page.Hits.Count == 0 ? _nextOffset : page.TotalHits;
             }
         }
         catch (OperationCanceledException) when (linked.IsCancellationRequested)
