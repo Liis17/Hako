@@ -422,6 +422,11 @@ public sealed class GameLaunchCoordinator : INotifyPropertyChanged
         {
             profile = await LoadFabricProfileAsync(request, cancellationToken).ConfigureAwait(false);
         }
+        else if (request.Instance.ModLoader.UsesLoaderProfile())
+        {
+            profile = await MinecraftInstaller.LoadLoaderProfileAsync(request.InstanceRoot, request.Instance, cancellationToken)
+                .ConfigureAwait(false);
+        }
 
         return MinecraftLaunchPlan.Build(manifest, request.InstanceRoot, request.Executable, request.Identity,
             request.ArgumentSource, request.Parameters, request.Architecture, assetIndex,

@@ -12,6 +12,7 @@ namespace Hako.Core.Instances;
 public sealed class InstallationCoordinator : INotifyPropertyChanged, IAsyncDisposable
 {
     private readonly InstanceStore _store;
+    private readonly MinecraftInstaller? _installer;
     private readonly Func<MojangVersionEntry, GameArchitecture?, CancellationToken, Task<PreparedInstallation>> _prepare;
     private readonly Func<PreparedInstallation, string, FabricConfiguration?, IProgress<InstallationProgress>?, CancellationToken, Task<InstallationResult>> _installFabric;
     private readonly Func<string, GameInstance, ModpackPlan?>? _validateModpack;
@@ -49,6 +50,7 @@ public sealed class InstallationCoordinator : INotifyPropertyChanged, IAsyncDisp
             validateModpack: modpackInstaller is null ? null : modpackInstaller.Validate,
             installModpack: modpackInstaller is null ? null : modpackInstaller.InstallAsync)
     {
+        _installer = installer;
     }
 
     /// <summary>Uses custom preparation and installation steps (tests and the offline UI preview).</summary>
@@ -491,8 +493,11 @@ public sealed class InstallationCoordinator : INotifyPropertyChanged, IAsyncDisp
             _store.PinArchitecture(id, prepared.Architecture);
 
             var progress = new InlineProgress<InstallationProgress>(value => SetProgress(id, value));
-            result = await _installFabric(prepared, instanceRoot, instance.FabricConfiguration, progress,
-                cancellation.Token).ConfigureAwait(false);
+            result = instance.ModLoader.UsesLoaderProfile()
+                ? await (_installer ?? throw new InvalidOperationException()).InstallLoaderAsync(prepared, instanceRoot,
+                    instance.ModLoader, instance.LoaderVersion!, progress, cancellation.Token).ConfigureAwait(false)
+                : await _installFabric(prepared, instanceRoot, instance.FabricConfiguration, progress, cancellation.Token)
+                    .ConfigureAwait(false);
             if (modpackPlan is not null)
             {
                 if (_installModpack is null) throw new ModpackException(ModpackError.InvalidManifest);

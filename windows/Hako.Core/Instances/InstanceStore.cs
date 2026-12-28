@@ -545,10 +545,12 @@ public sealed class InstanceStore : INotifyPropertyChanged, IAsyncDisposable
                     JavaMajorVersion = javaMajorVersion > 0 ? javaMajorVersion : draft.JavaMajorVersion,
                     LegacyTexturepacks = legacyTexturepacks || draft.LegacyTexturepacks,
                     ModLoader = draft.ModLoader,
+                    LoaderVersion = draft.LoaderVersion,
                     FabricConfiguration = draft.ModLoader == InstanceModLoader.Fabric ? draft.FabricConfiguration : null,
                     ModpackVersionID = modpackPlan?.VersionId,
                     Architecture = draft.Architecture
                 };
+                LoaderCatalog.Validate(instance.ModLoader, instance.VersionID, instance.LoaderVersion);
                 if (instance.ModLoader == InstanceModLoader.Fabric && string.IsNullOrWhiteSpace(instance.FabricConfiguration?.LoaderVersion))
                 {
                     throw new InstanceStorageException(InstanceStorageError.MissingFabricLoaderVersion,
@@ -695,6 +697,8 @@ public sealed class InstanceStore : INotifyPropertyChanged, IAsyncDisposable
                 JavaExecutable = result.JavaExecutable,
                 JavaMajorVersion = result.JavaMajorVersion,
                 LegacyTexturepacks = result.LegacyTexturepacks,
+                LoaderProfileSHA1 = result.LoaderProfileSHA1,
+                LoaderFileHashes = result.LoaderFileHashes,
                 FabricProfileSHA1 = result.FabricProfileSHA1
             };
             WriteRegistry(registry with
@@ -1534,6 +1538,9 @@ public sealed class InstanceStore : INotifyPropertyChanged, IAsyncDisposable
                     throw new JsonException("The registry contains an invalid instance.");
                 }
 
+                if (!LoaderCatalog.IsValid(instance.ModLoader, instance.VersionID, instance.LoaderVersion)
+                    || instance.ModLoader.UsesLoaderProfile() && instance.FabricConfiguration is not null)
+                    throw new JsonException("Invalid loader configuration.");
                 if (instance.ModLoader == InstanceModLoader.Fabric
                     && string.IsNullOrWhiteSpace(instance.FabricConfiguration?.LoaderVersion))
                 {

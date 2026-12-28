@@ -13,7 +13,11 @@ internal sealed class InstanceInstallationStateJsonConverter : JsonStringEnumCon
     public InstanceInstallationStateJsonConverter() : base(JsonNamingPolicy.CamelCase) { }
 }
 
-internal sealed class InstanceModLoaderJsonConverter : JsonStringEnumConverter<InstanceModLoader>
+internal sealed class InstanceModLoaderJsonConverter : JsonConverter<InstanceModLoader>
 {
-    public InstanceModLoaderJsonConverter() : base(JsonNamingPolicy.CamelCase) { }
+    public override InstanceModLoader Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
+        ModLoaders.Parse(reader.GetString()?.ToLowerInvariant() ?? "") ?? throw new JsonException("Unknown loader.");
+
+    public override void Write(Utf8JsonWriter writer, InstanceModLoader value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(value.Id());
 }
