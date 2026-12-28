@@ -283,6 +283,7 @@ public sealed partial class MainWindow : Window
         }
 
         _shownInstanceId = null;
+        AppTitleBar.Content = null;
         RootNavigation.Visibility = Visibility.Collapsed;
         AppTitleBar.IsPaneToggleButtonVisible = false;
         UpdateSkinAvailability();
@@ -303,6 +304,27 @@ public sealed partial class MainWindow : Window
         var mica = WindowBackdrops.Parse(_services.Settings.Current.WindowBackdrop) == WindowBackdrop.Mica;
         if (mica && SystemBackdrop is not MicaBackdrop) SystemBackdrop = new MicaBackdrop();
         else if (!mica && SystemBackdrop is not DesktopAcrylicBackdrop) SystemBackdrop = new DesktopAcrylicBackdrop();
+    }
+
+    internal void ShowCatalog(ModrinthCatalogView catalog)
+    {
+        ShellFrame.Visibility = Visibility.Collapsed;
+        CatalogHost.Content = catalog;
+        CatalogHost.Visibility = Visibility.Visible;
+    }
+
+    internal void HideCatalog(ModrinthCatalogView catalog)
+    {
+        if (!ReferenceEquals(CatalogHost.Content, catalog)) return;
+        CatalogHost.Content = null;
+        CatalogHost.Visibility = Visibility.Collapsed;
+        ShellFrame.Visibility = Visibility.Visible;
+    }
+
+    internal void SetCatalogSearch(TextBox search, bool visible)
+    {
+        if (visible) AppTitleBar.Content = search;
+        else if (AppTitleBar.Content == search) AppTitleBar.Content = null;
     }
 
     private void AppTitleBar_PaneToggleRequested(TitleBar sender, object args) =>

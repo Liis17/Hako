@@ -8,7 +8,7 @@
         <!-- Width follows the window, not the widest realized row: ItemsRepeater virtualizes and would otherwise grow on scroll. -->
         <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" MaxWidth="1000" />
+                <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
         <StackPanel Padding="32" Spacing="24">

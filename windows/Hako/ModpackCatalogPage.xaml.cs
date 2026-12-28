@@ -12,6 +12,7 @@ namespace Hako;
 
 public sealed partial class ModpackCatalogPage : Page
 {
+    private readonly TextBox SearchBox = new() { MaxWidth = 600, HorizontalAlignment = HorizontalAlignment.Stretch };
     private LauncherServices? _services;
     private CancellationTokenSource? _catalogCancellation;
     private CancellationTokenSource? _versionsCancellation;
@@ -28,25 +29,30 @@ public sealed partial class ModpackCatalogPage : Page
     public ModpackCatalogPage()
     {
         InitializeComponent();
+        CatalogPagination.Watch(CatalogScroll, ProjectList, LoadNextPage);
+        SearchBox.TextChanged += SearchBox_TextChanged;
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
         _services = (LauncherServices)e.Parameter;
-        _isLoaded = true;
+        (App.CurrentWindow as MainWindow)?.SetCatalogSearch(SearchBox, true);
         _searchTimer = DispatcherQueue.CreateTimer();
         _searchTimer.Interval = TimeSpan.FromMilliseconds(300);
         _searchTimer.IsRepeating = false;
         _searchTimer.Tick += (_, _) => _ = SearchAsync();
         HakoStrings.LanguageChanged += HakoStrings_LanguageChanged;
         RefreshStrings();
-        _ = LoadFiltersAndSearchAsync();
+        _isLoaded = true;
+        _ = SearchAsync();
+        _ = LoadFiltersAsync();
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         _isLoaded = false;
+        (App.CurrentWindow as MainWindow)?.SetCatalogSearch(SearchBox, false);
         _searchTimer?.Stop();
         _catalogCancellation?.Cancel();
         _versionsCancellation?.Cancel();
@@ -66,12 +72,12 @@ public sealed partial class ModpackCatalogPage : Page
         RetryVersionsButton.Content = HakoStrings.Get("ModpackRetry");
         LoadingText.Text = HakoStrings.Get("ModpackLoading");
         RetryButton.Content = HakoStrings.Get("ModpackRetry");
-        MoreButton.Content = HakoStrings.Get("ModpackLoadMore");
         ChooseButton.Content = HakoStrings.Get("ModpackChoose");
         ProjectLink.Content = HakoStrings.Get("ModpackOpenProject");
         if (_updatingFilters) return;
         var selectedSort = (SortBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "relevance";
         _updatingFilters = true;
+        CatalogCategories.Populate(CategoryBox, null);
         SortBox.Items.Clear();
         SortBox.Items.Add(SortItem("relevance", "ModpackSortRelevance"));
         SortBox.Items.Add(SortItem("downloads", "ModpackSortDownloads"));
@@ -85,7 +91,7 @@ public sealed partial class ModpackCatalogPage : Page
 
     private ComboBoxItem SortItem(string tag, string key) => new() { Tag = tag, Content = HakoStrings.Get(key) };
 
-    private async Task LoadFiltersAndSearchAsync()
+    private async Task LoadFiltersAsync()
     {
         if (_services is not { } services) return;
         using var cancellation = new CancellationTokenSource();
@@ -115,28 +121,32 @@ public sealed partial class ModpackCatalogPage : Page
             MinecraftBox.SelectedIndex = 0;
             _updatingFilters = false;
         }
-
-        await SearchAsync();
     }
 
     private async Task SearchAsync()
     {
         if (!_isLoaded || _services is not { } services) return;
+        _searchTimer?.Stop();
+        _versionsCancellation?.Cancel();
+        VersionPanel.Visibility = Visibility.Collapsed;
+        ProjectList.Children.Clear();
+        CatalogScroll.ChangeView(null, 0, null);
         _catalogCancellation?.Cancel();
         var cancellation = _catalogCancellation = new CancellationTokenSource();
         var generation = ++_searchGeneration;
         SetLoading(true);
         try
         {
-            await services.ModpackCatalog.SearchAsync(SearchBox.Text, SelectedMinecraft(), SelectedSort(), cancellation.Token);
+            await services.ModpackCatalog.SearchAsync(SearchBox.Text, SelectedMinecraft(), SelectedSort(),
+                cancellation.Token, CategoryBox.SelectedValue as string);
             if (!IsCurrent(cancellation, generation)) return;
             _selectedProject = null;
+            VersionBox.ItemsSource = null;
             _versions = [];
             UpdateSelection();
-            UpdateProjects();
+            AppendProjects(0);
             ErrorPanel.Visibility = services.ModpackCatalog.Error is null ? Visibility.Collapsed : Visibility.Visible;
             ErrorText.Text = services.ModpackCatalog.Error is null ? "" : InstanceText.Error(services.ModpackCatalog.Error);
-            MoreButton.Visibility = services.ModpackCatalog.HasMore ? Visibility.Visible : Visibility.Collapsed;
             if (_services.PreviewOptions?.Page == PreviewPage.ModpackCreate && !_previewCreateStarted
                 && services.ModpackCatalog.Projects.FirstOrDefault() is { } project)
             {
@@ -171,15 +181,13 @@ public sealed partial class ModpackCatalogPage : Page
         if (loading)
         {
             ErrorPanel.Visibility = Visibility.Collapsed;
-            MoreButton.Visibility = Visibility.Collapsed;
         }
     }
 
-    private void UpdateProjects()
+    private void AppendProjects(int start)
     {
-        ProjectList.Children.Clear();
         if (_services is not { } services) return;
-        foreach (var project in services.ModpackCatalog.Projects)
+        foreach (var project in services.ModpackCatalog.Projects.Skip(start))
         {
             var icon = new Image { Width = 42, Height = 42, Stretch = Stretch.UniformToFill };
             var iconBorder = new Border
@@ -196,9 +204,25 @@ public sealed partial class ModpackCatalogPage : Page
             var row = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition() }, ColumnSpacing = 12, Children = { iconBorder } };
             Grid.SetColumn(text, 1);
             row.Children.Add(text);
-            var button = new Button { Tag = project, Content = row, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(10) };
-            button.Click += ProjectButton_Click;
-            ProjectList.Children.Add(button);
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            var link = new HyperlinkButton { NavigateUri = project.PageUrl, Content = new FontIcon { Glyph = "\uE8A7", FontSize = 16 } };
+            ToolTipService.SetToolTip(link, HakoStrings.Get("ModpackOpenProject"));
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(link, HakoStrings.Get("ModpackOpenProject"));
+            actions.Children.Add(link);
+            var button = new Button { Content = HakoStrings.Get("ContentCatalogAdd") };
+            button.Click += async (_, _) =>
+            {
+                ShowVersionsBelow(row);
+                await SelectProjectAsync(project, CancellationToken.None);
+            };
+            actions.Children.Add(button);
+            Grid.SetColumn(actions, 2);
+            row.Children.Add(actions);
+            row.Padding = new Thickness(12);
+            row.CornerRadius = new CornerRadius(10);
+            row.Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"];
+            ProjectList.Children.Add(row);
             _ = LoadProjectIconAsync(project, icon);
         }
     }
@@ -219,9 +243,12 @@ public sealed partial class ModpackCatalogPage : Page
         }
     }
 
-    private async void ProjectButton_Click(object sender, RoutedEventArgs e)
+    private void ShowVersionsBelow(Grid row)
     {
-        if (sender is Button { Tag: ModrinthProject project }) await SelectProjectAsync(project, CancellationToken.None);
+        if (VersionPanel.Parent is Panel parent) parent.Children.Remove(VersionPanel);
+        ProjectList.Children.Insert(ProjectList.Children.IndexOf(row) + 1, VersionPanel);
+        VersionPanel.Visibility = Visibility.Visible;
+        VersionPanel.StartBringIntoView();
     }
 
     private async Task SelectProjectAsync(ModrinthProject project, CancellationToken cancellationToken)
@@ -327,18 +354,24 @@ public sealed partial class ModpackCatalogPage : Page
     private void OpenCreation(ModrinthProject project, ModrinthVersion version) =>
         MainWindow.OpenModpackCreation(App.CurrentWindow, project, version, SelectedMinecraft());
 
-    private async void MoreButton_Click(object sender, RoutedEventArgs e)
+    private void LoadNextPage()
     {
-        if (_services is not { } services || services.ModpackCatalog.IsLoadingMore) return;
+        if (_services?.ModpackCatalog.Error is null) _ = LoadMoreAsync();
+    }
+
+    private async Task LoadMoreAsync()
+    {
+        if (!_isLoaded || _services is not { } services || _searchTimer?.IsRunning == true
+            || LoadingPanel.Visibility == Visibility.Visible || !services.ModpackCatalog.HasMore) return;
         var cancellation = _catalogCancellation;
         if (cancellation is null) return;
         SetLoading(true);
+        var start = services.ModpackCatalog.Projects.Count;
         await services.ModpackCatalog.LoadMoreAsync(cancellation.Token);
         if (!_isLoaded || cancellation.IsCancellationRequested) return;
-        UpdateProjects();
+        AppendProjects(start);
         ErrorPanel.Visibility = services.ModpackCatalog.Error is null ? Visibility.Collapsed : Visibility.Visible;
         ErrorText.Text = services.ModpackCatalog.Error is null ? "" : InstanceText.Error(services.ModpackCatalog.Error);
-        MoreButton.Visibility = services.ModpackCatalog.HasMore ? Visibility.Visible : Visibility.Collapsed;
         SetLoading(false);
     }
 
@@ -360,7 +393,8 @@ public sealed partial class ModpackCatalogPage : Page
             OpenCreation(project, choice.Version);
     }
 
-    private void RetryButton_Click(object sender, RoutedEventArgs e) => _ = SearchAsync();
+    private void RetryButton_Click(object sender, RoutedEventArgs e) =>
+        _ = _services?.ModpackCatalog.HasMore == true ? LoadMoreAsync() : SearchAsync();
 
     private void RetryVersionsButton_Click(object sender, RoutedEventArgs e)
     {
