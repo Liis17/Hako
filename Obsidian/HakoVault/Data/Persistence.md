@@ -255,8 +255,9 @@ Hako-сегментов любого профиля; счётчики сборо
 
 ## Загрузчик сборки
 
-`GameInstance.modLoaderRaw` хранит `vanilla` (значение по умолчанию для прежнего store) или `fabric`.
-`fabricConfigurationData` — Codable-снимок выбранного Loader и необязательного закреплённого Fabric API: project/version ID,
+`GameInstance.modLoaderRaw` хранит `vanilla` (значение по умолчанию для прежнего store) либо `fabric`, `forge`, `neoforge`, `quilt`.
+Имена полей SwiftData сохранены. В `LoaderConfiguration` отсутствие `family` означает Fabric. Семейство сверяется с `modLoaderRaw`.
+`fabricConfigurationData` — Codable-снимок выбранного загрузчика и необязательного закреплённого Fabric API: project/version ID,
 версия, канал, URL, имя, размер, SHA-1 и SHA-512. `fabricProfileSHA1` хранит контрольную сумму установленного профиля.
 `InstanceDraft` переносит конфигурацию, а `InstanceStore.create` проверяет и сохраняет её до постановки в очередь.
 Редактирование параметров не меняет загрузчик. Неизвестный сохранённый загрузчик при чтении конфигурации даёт ошибку.
