@@ -22,7 +22,7 @@ struct ModpackCatalogView: View {
                 .buttonStyle(.plain).foregroundStyle(.secondary).keyboardShortcut("[", modifiers: .command)
             VStack(alignment: .leading, spacing: 6) {
                 Text("Сборки с Modrinth").font(.system(size: 44, weight: .heavy)).tracking(-1).lineLimit(1).minimumScaleFactor(0.55)
-                Text("Готовые модпаки для Fabric и Vanilla").foregroundStyle(.secondary)
+                Text("Готовые модпаки для Vanilla, Fabric, Forge, NeoForge и Quilt").foregroundStyle(.secondary)
             }
             HStack(spacing: 12) {
                 HStack(spacing: 10) {

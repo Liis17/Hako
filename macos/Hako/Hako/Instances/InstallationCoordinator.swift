@@ -93,7 +93,7 @@ import SwiftData
                 if contentBusy.contains(instance.id) { continue }
                 let root: URL
                 let version: MinecraftVersion
-                let fabric: FabricConfiguration?
+                let fabric: LoaderConfiguration?
                 do {
                     guard let url = URL(string: instance.metadataURL), url.scheme == "https" else {
                         throw InstanceFileError.message(String(appLocalized: "Не удалось прочитать описание версии."))

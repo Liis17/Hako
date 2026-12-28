@@ -167,14 +167,14 @@ import Testing
         let installer = MinecraftInstaller(client: MojangClient(session: session), session: session, fabricClient: fabric, content: content)
         let result = try await installer.install(version, at: root, fabric: .init(loaderVersion: "0.19.5", api: api)) { _ in }
         #expect(result.fabricProfileSHA1 == sha(profile))
-        #expect(try FabricProfile.installed(root: root, minecraft: "test", sha1: result.fabricProfileSHA1).mainClass.contains("KnotClient"))
+        #expect(try LoaderProfile.installed(root: root, minecraft: "test", sha1: result.fabricProfileSHA1).mainClass.contains("KnotClient"))
         let mods = root.appendingPathComponent("minecraft/mods")
         #expect(try await content.apiWasProvisioned(in: mods))
         try FileManager.default.removeItem(at: mods.appendingPathComponent("api.jar"))
         _ = try await installer.install(version, at: root, fabric: .init(loaderVersion: "0.19.5", api: api)) { _ in }
         #expect(!FileManager.default.fileExists(atPath: mods.appendingPathComponent("api.jar").path))
         try Data("broken".utf8).write(to: root.appendingPathComponent("minecraft/.hako-fabric.json"))
-        #expect(throws: MojangError.self) { try FabricProfile.installed(root: root, minecraft: "test", sha1: result.fabricProfileSHA1) }
+        #expect(throws: MojangError.self) { try LoaderProfile.installed(root: root, minecraft: "test", sha1: result.fabricProfileSHA1) }
     }
 
     @Test func interruptionRecoversQueueButKeepsUserPause() async throws {
@@ -278,11 +278,11 @@ import Testing
         let base = try await client.prepare(version)
         let prepared = try await fabric.prepare(minecraft: version.id, java: base.manifest.java.majorVersion)
         let loader = try #require(prepared.loaders.first(where: \.stable) ?? prepared.loaders.first)
-        let configuration = FabricConfiguration(loaderVersion: loader.version, api: prepared.api)
+        let configuration = LoaderConfiguration(loaderVersion: loader.version, api: prepared.api)
         let result = try await MinecraftInstaller(client: client, fabricClient: fabric, content: content).install(version, at: root, fabric: configuration) { progress in
             try? Data("\(progress.stage): \(Int(progress.fraction * 100))%".utf8).write(to: URL(fileURLWithPath: "/tmp/hako-fabric-smoke-progress.txt"), options: .atomic)
         }
-        let profile = try FabricProfile.installed(root: root, minecraft: version.id, sha1: result.fabricProfileSHA1)
+        let profile = try LoaderProfile.installed(root: root, minecraft: version.id, sha1: result.fabricProfileSHA1)
         // A pinned, small client/server mod for 26.3; production still has no mod catalog.
         let modURL = URL(string: "https://cdn.modrinth.com/data/uXXizFIs/versions/d5ddUdiB/ferritecore-9.0.0-fabric.jar")!
         let modBytes = try await client.data(for: .init(url: modURL, sha1: "eac76ff0f3753422c61b2c44487d0d195d88d4bc", size: 72677))

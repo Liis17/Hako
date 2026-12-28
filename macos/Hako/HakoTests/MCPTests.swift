@@ -238,7 +238,7 @@ extension ModpackTests {
         #expect(try await send("tools/list", params: meta, headers: modern).0 == 400)
         let listed = try await send("tools/list")
         let schemas = try #require((listed.1["result"] as? MCPObject)?["tools"] as? [MCPObject])
-        #expect(schemas.count == 16)
+        #expect(schemas.count == 17)
         #expect(try await send("unknown").1["error"] != nil)
 
         func call(_ name: String, _ args: MCPObject, failure: Bool = false) async throws -> MCPObject {
@@ -321,6 +321,8 @@ extension ModpackTests {
         ModpackTestProtocol.prepare(routes)
         _ = try await call("list_minecraft_versions", [:])
         _ = try await call("list_fabric_loaders", ["minecraft_version": "test"])
+        _ = try await call("list_loaders", ["minecraft_version": "test", "loader": "fabric"])
+        _ = try await call("list_loaders", ["minecraft_version": "test", "loader": "rift"], failure: true)
         let page = try await call("search_modpacks", ["query": "Pack", "limit": 1])
         #expect((page["modpacks"] as? [MCPObject])?.first?["downloads"] as? Int == 42)
         let catalog = try await call("list_modpack_versions", ["project_id": "project"])

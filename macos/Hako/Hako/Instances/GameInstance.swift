@@ -69,14 +69,16 @@ nonisolated enum InstallationState: String, Codable, Sendable {
 
     var modLoader: ModLoader { ModLoader(rawValue: modLoaderRaw) ?? .vanilla }
     var loaderTitle: String {
-        guard modLoader == .fabric else { return modLoaderRaw == "vanilla" ? "Vanilla" : modLoaderRaw }
-        return "Fabric \((try? fabricConfiguration())?.loaderVersion ?? "")"
+        guard modLoader != .vanilla else { return modLoaderRaw == "vanilla" ? "Vanilla" : modLoaderRaw }
+        return "\(modLoader.title) \((try? fabricConfiguration())?.loaderVersion ?? "")"
     }
-    func fabricConfiguration() throws -> FabricConfiguration? {
+    func fabricConfiguration() throws -> LoaderConfiguration? {
         guard let loader = ModLoader(rawValue: modLoaderRaw) else { throw InstanceFileError.message(String(appLocalized: "Неизвестный загрузчик модов: \(modLoaderRaw).")) }
-        guard loader == .fabric else { return nil }
-        guard let fabricConfigurationData else { throw InstanceFileError.message(String(appLocalized: "Конфигурация Fabric отсутствует. Повторите установку сборки.")) }
-        return try JSONDecoder().decode(FabricConfiguration.self, from: fabricConfigurationData)
+        guard loader != .vanilla else { return nil }
+        guard let fabricConfigurationData else { throw InstanceFileError.message(String(appLocalized: "Конфигурация загрузчика отсутствует. Повторите установку сборки.")) }
+        let configuration = try JSONDecoder().decode(LoaderConfiguration.self, from: fabricConfigurationData)
+        try configuration.validate(for: loader, minecraft: versionID)
+        return configuration
     }
 
     init(name: String, folderName: String, versionID: String, metadataURL: String, metadataSHA1: String) {
@@ -137,7 +139,7 @@ nonisolated enum InstallationState: String, Codable, Sendable {
 
 struct InstanceDraft {
     var modLoader = ModLoader.vanilla
-    var fabricConfiguration: FabricConfiguration?
+    var fabricConfiguration: LoaderConfiguration?
     var name = ""
     var iconSymbol = "shippingbox.fill"
     var iconData: Data?

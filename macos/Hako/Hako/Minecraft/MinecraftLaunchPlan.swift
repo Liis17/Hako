@@ -22,7 +22,7 @@ nonisolated struct MinecraftLaunchPlan: Sendable {
     let arguments: [String]
     let workingDirectory: URL
 
-    static func build(manifest: MinecraftVersionManifest, root: URL, executable: URL, identity: MinecraftLaunchIdentity, source: LaunchArgumentSource, parameters: InstanceParameters, assetIndex: MinecraftAssetIndex? = nil, platform: MinecraftPlatform = .current, clientID: String = "", launcherVersion: String = "1.0", fabric: FabricProfile? = nil) throws -> Self {
+    static func build(manifest: MinecraftVersionManifest, root: URL, executable: URL, identity: MinecraftLaunchIdentity, source: LaunchArgumentSource, parameters: InstanceParameters, assetIndex: MinecraftAssetIndex? = nil, platform: MinecraftPlatform = .current, clientID: String = "", launcherVersion: String = "1.0", fabric: LoaderProfile? = nil) throws -> Self {
         try fabric?.validate(minecraft: manifest.id)
         guard let mainClass = fabric?.mainClass ?? manifest.mainClass, !mainClass.isEmpty else { throw MojangError.invalid(String(appLocalized: "В описании версии отсутствует главный класс Minecraft.")) }
         let game = try InstanceStorage.containedURL("minecraft", in: root)
@@ -55,7 +55,7 @@ nonisolated struct MinecraftLaunchPlan: Sendable {
         return Self(executable: executable, arguments: try (templates.java + [mainClass] + templates.minecraft).map { try substitute($0, values: substitutions) }, workingDirectory: game)
     }
 
-    static func argumentTemplates(manifest: MinecraftVersionManifest, source: LaunchArgumentSource, parameters: InstanceParameters, platform: MinecraftPlatform = .current, fabric: FabricProfile? = nil) throws -> (java: [String], minecraft: [String]) {
+    static func argumentTemplates(manifest: MinecraftVersionManifest, source: LaunchArgumentSource, parameters: InstanceParameters, platform: MinecraftPlatform = .current, fabric: LoaderProfile? = nil) throws -> (java: [String], minecraft: [String]) {
         let features = ["has_custom_resolution": !parameters.fullscreen, "is_demo_user": false]
         func group(_ name: String) -> [String] {
             (manifest.arguments?[name] ?? []).filter { $0.allowed(on: platform, features: features) }.flatMap(\.values)
@@ -63,7 +63,12 @@ nonisolated struct MinecraftLaunchPlan: Sendable {
         var jvm = source == .mojang ? group("default-user-jvm") : try LaunchArguments.parse(parameters.javaArguments)
         if manifest.arguments != nil { jvm += group("jvm") }
         else { jvm += ["-XstartOnFirstThread", "-Djava.library.path=${natives_directory}", "-cp", "${classpath}"] }
-        jvm += (fabric?.arguments?["jvm"] ?? []).filter { $0.allowed(on: platform, features: features) }.flatMap(\.values)
+        jvm += (fabric?.arguments?["jvm"] ?? []).filter { $0.allowed(on: platform, features: features) }.flatMap(\.values).map { argument in
+            // Forge 1.20.1 and NeoForge 1.21.1 exclude the vanilla JAR by filename to avoid two modules exporting Minecraft.
+            // Hako keeps that JAR under the base version even though --version uses the child profile ID.
+            guard argument.hasPrefix("-DignoreList=") else { return argument }
+            return argument.replacingOccurrences(of: "${version_name}.jar", with: "\(manifest.id).jar")
+        }
         if let argument = manifest.logging?["client"]?.argument {
             jvm.append(argument.replacingOccurrences(of: "${path}", with: "${logging_configuration}"))
         }
