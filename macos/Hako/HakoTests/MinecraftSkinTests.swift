@@ -1,4 +1,6 @@
 import Foundation
+import Metal
+import RealityKit
 import SwiftData
 import Testing
 
@@ -58,6 +60,24 @@ struct MinecraftSkinTests {
         #expect(skin.variant == .slim)
         #expect(SkinTestFixtures.pixel(skin.image, x: 40, y: 8)[3] == 0)
         #expect(SkinTestFixtures.pixel(skin.image, x: 8, y: 8)[3] == 255)
+    }
+
+    @Test(.enabled(if: MTLCreateSystemDefaultDevice() != nil))
+    func capeFrontFacesOutwardAtRestAndWhileWalking() async throws {
+        let skin = try MinecraftSkin(data: SkinTestFixtures.png(), variant: .classic,
+                                     capeData: SkinTestFixtures.png(height: 32))
+        let scene = MinecraftSkinScene()
+        try await scene.display(skin)
+        let pivot = try #require(scene.root.children.first { $0.position.z < 0 })
+        let cape = try #require(pivot.children.first)
+        for walking in [false, true] {
+            scene.isWalking = walking
+            scene.update(deltaTime: 0.375)
+            // Лицевая грань кубоида (+Z) должна смотреть от спины, верх — к плечам.
+            let rotation = pivot.orientation * cape.orientation
+            #expect(rotation.act([0, 0, 1]).z < 0)
+            #expect(rotation.act([0, 1, 0]).y > 0)
+        }
     }
 
     @Test func capeThumbnailCropsUprightFrontFace() throws {
