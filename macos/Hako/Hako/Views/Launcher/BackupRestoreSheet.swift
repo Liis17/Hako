@@ -197,7 +197,7 @@ struct BackupRestoreSheet: View {
                 }
                 .pickerStyle(.segmented)
             }
-            Text("Мир и его датапаки будут восстановлены в выбранную сборку. Версии Minecraft и загрузчика могут отличаться; приложение запросит подтверждение перед записью.")
+            Text("Мир и его датапаки будут восстановлены в выбранную сборку. Если версии Minecraft или загрузчика отличаются, приложение запросит подтверждение перед записью.")
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

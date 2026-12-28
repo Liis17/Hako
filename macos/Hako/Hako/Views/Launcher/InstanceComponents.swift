@@ -144,7 +144,7 @@ struct InstanceParametersEditor: View {
                     warning("Эта сборка использует пользовательскую Java из глобальных настроек. Это может привести к проблемам в игре.")
                 }
             } else if draft.argumentSource == .mojang {
-                Text(fabric == nil ? "Используются обязательные и рекомендуемые аргументы из описания версии Mojang." : "Используются обязательные и рекомендуемые аргументы Mojang и Fabric.").font(.caption).foregroundStyle(.secondary)
+                Text(fabric == nil ? "Используются обязательные и рекомендуемые аргументы из описания версии Mojang." : "Используются обязательные и рекомендуемые аргументы Mojang и загрузчика.").font(.caption).foregroundStyle(.secondary)
                 Text("Пути и значения аккаунта в ${…} будут подставлены при запуске.").font(.caption).foregroundStyle(.secondary)
             }
             VStack(alignment: .leading, spacing: 16) {

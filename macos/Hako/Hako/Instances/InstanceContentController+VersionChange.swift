@@ -20,7 +20,7 @@ struct VersionChangeReplacement {
     let origin: ModOrigin
 }
 
-/// Результат проверки контента сборки перед сменой версии игры или Fabric Loader.
+/// Результат проверки контента сборки перед сменой версии игры или загрузчика.
 /// Загрузки лежат во временной папке `staging`: после применения или отмены вызывайте `discard()`.
 struct VersionChangePlan {
     let instanceID: UUID
@@ -41,12 +41,12 @@ struct VersionChangePlan {
 struct VersionChangeResult { let updated: Int; let removed: Int; let disabled: Int }
 
 extension InstanceContentController {
-    /// Версии Fabric Loader для новой версии игры; сборка со своим Fabric API получает только совместимые с ним.
+    /// Версии выбранного загрузчика для новой версии игры; сборка со своим Fabric API получает только совместимые с ним.
     func versionChangeLoaders(_ instance: GameInstance, minecraft: String, java: Int) async throws -> [LoaderVersion] {
         if try instance.fabricConfiguration()?.api != nil {
             return try await installations.fabricClient.prepare(minecraft: minecraft, java: java).loaders
         }
-        return try await installations.fabricClient.loaderVersions(minecraft: minecraft)
+        return try await installations.fabricClient.loaderVersions(minecraft: minecraft, kind: instance.modLoader)
     }
 
     /// Проверяет моды, ресурспаки и датапаки миров на совместимость с новой версией, ничего не меняя в сборке.
@@ -61,21 +61,21 @@ extension InstanceContentController {
         let java = manifest.java.majorVersion
         var fabric: LoaderConfiguration?
         if let current {
-            guard let loader, !loader.isEmpty else { throw InstanceFileError.message(String(appLocalized: "Выберите версию Fabric Loader.")) }
+            guard let loader, !loader.isEmpty else { throw InstanceFileError.message(String(appLocalized: "Выберите версию загрузчика.")) }
             guard version.id != instance.versionID || loader != current.loaderVersion else {
-                throw InstanceFileError.message(String(appLocalized: "Выбраны текущие версии игры и Fabric Loader."))
+                throw InstanceFileError.message(String(appLocalized: "Выбраны текущие версии игры и загрузчика."))
             }
             var api: FabricAPIDescriptor?
             let loaders: [LoaderVersion]
             if current.api != nil {
                 let prepared = try await installations.fabricClient.prepare(minecraft: version.id, java: java)
                 api = prepared.api; loaders = prepared.loaders
-            } else { loaders = try await installations.fabricClient.loaderVersions(minecraft: version.id) }
+            } else { loaders = try await installations.fabricClient.loaderVersions(minecraft: version.id, kind: instance.modLoader) }
             guard loaders.contains(where: { $0.version == loader }) else {
-                throw InstanceFileError.message(String(appLocalized: "Fabric Loader \(loader) недоступен для Minecraft \(version.id)."))
+                throw InstanceFileError.message(String(appLocalized: "Загрузчик \(loader) недоступен для Minecraft \(version.id)."))
             }
-            _ = try await installations.fabricClient.profile(minecraft: version.id, loader: loader)
-            fabric = .init(loaderVersion: loader, api: api)
+            if !instance.modLoader.isForge { _ = try await installations.fabricClient.profile(minecraft: version.id, loader: loader, kind: instance.modLoader) }
+            fabric = .init(loaderVersion: loader, api: api, kind: instance.modLoader)
         } else {
             guard version.id != instance.versionID else { throw InstanceFileError.message(String(appLocalized: "Выбрана текущая версия игры.")) }
         }
@@ -105,7 +105,7 @@ extension InstanceContentController {
         }
         func compatibility(_ file: URL) async -> Bool? {
             guard mods else { return nil }
-            return await Self.modCompatibility(file, minecraft: minecraft, loader: fabric?.loaderVersion, java: java)
+            return await ModMetadata.read(file, kind: instance.modLoader, minecraft: minecraft, loader: fabric?.loaderVersion ?? "", java: java)?.compatible
         }
         func stage(_ source: URL, filename: String) throws -> URL {
             let folder = staging.appendingPathComponent(UUID().uuidString)
@@ -117,7 +117,7 @@ extension InstanceContentController {
         var files: [InstanceContentItem] = []
         for item in listed {
             if item.isDirectory { add(item, .unknown); continue }
-            guard let current = item.origin?.api else { files.append(item); continue }
+            guard instance.modLoader == .fabric, let current = item.origin?.api else { files.append(item); continue }
             // Fabric API переводится на версию для новой игры, когда её метаданные подходят Loader и Java.
             let next: FabricAPIDescriptor?
             if let api = fabric?.api { next = api } else { next = try? await installations.fabricClient.latestAPI(minecraft: minecraft) }
@@ -143,12 +143,12 @@ extension InstanceContentController {
         for item in files {
             guard let match = matches[item.url] else { continue }
             let old = versionsByID[match.versionID]
-            if let old, old.gameVersions.contains(minecraft), !mods || old.loaders.contains("fabric"), await compatibility(item.url) != false { continue }
+            if let old, old.gameVersions.contains(minecraft), !mods || old.loaders.contains(instance.modLoader.modrinthID), await compatibility(item.url) != false { continue }
             if target == .packs, let type = fileType(item, match), type == "required-resource-pack" || type == "optional-resource-pack" { attached.insert(match.sha512) }
             else { ordinary.insert(match.sha512) }
         }
         var latest: [String: ModrinthVersion] = [:]
-        if !ordinary.isEmpty { latest.merge(try await modrinth.latestVersions(for: Array(ordinary), kind: target.kind, minecraft: minecraft), uniquingKeysWith: { _, next in next }) }
+        if !ordinary.isEmpty { latest.merge(try await modrinth.latestVersions(for: Array(ordinary), kind: target.kind, minecraft: minecraft, modLoader: instance.modLoader), uniquingKeysWith: { _, next in next }) }
         if !attached.isEmpty { latest.merge(try await modrinth.latestVersions(for: Array(attached), kind: .datapack, minecraft: minecraft), uniquingKeysWith: { _, next in next }) }
         for item in files {
             guard let match = matches[item.url] else {
@@ -160,7 +160,7 @@ extension InstanceContentController {
                 }
                 continue
             }
-            if let old = versionsByID[match.versionID], old.gameVersions.contains(minecraft), !mods || old.loaders.contains("fabric"),
+            if let old = versionsByID[match.versionID], old.gameVersions.contains(minecraft), !mods || old.loaders.contains(instance.modLoader.modrinthID),
                await compatibility(item.url) != false {
                 add(item, .compatible); continue
             }
@@ -188,19 +188,6 @@ extension InstanceContentController {
             let compatible = await compatibility(item.url) == true
             add(item, compatible ? .compatible : .incompatible)
         }
-    }
-
-    /// Требования `fabric.mod.json`: несовпадение Loader или Java делает мод несовместимым, иначе решает требование Minecraft.
-    /// Без метаданных или с нечитаемым требованием результат неизвестен.
-    nonisolated static func modCompatibility(_ file: URL, minecraft: String, loader: String?, java: Int) async -> Bool? {
-        guard let data = try? await FabricClient.archiveEntry("fabric.mod.json", in: file, limit: 1_048_576),
-              let metadata = try? JSONDecoder().decode(FabricModMetadata.self, from: data) else { return nil }
-        func check(_ key: String, _ value: String?) -> Bool? {
-            guard let value, let predicate = metadata.depends?[key] else { return nil }
-            return try? predicate.matches(value)
-        }
-        if check("fabricloader", loader) == false || check("java", String(java)) == false { return false }
-        return check("minecraft", minecraft)
     }
 
     /// Заменяет обновляемый контент, удаляет или отключает несовместимый и ставит сборку в очередь установки новой версии.

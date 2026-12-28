@@ -25,6 +25,7 @@
 		A6D6534AF7444C3E9AF69C5A /* Hako/Minecraft/JavaLaunchValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = F33A143645BB4C788CA6EE7C /* Hako/Minecraft/JavaLaunchValidation.swift */; };
 		AC77148AC01F44EABDE88576 /* Hako/Auth/MicrosoftAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7807B1C2156845C09A8285F3 /* Hako/Auth/MicrosoftAuth.swift */; };
 		B4588F83C3B9F0485A2B8929 /* Hako/Minecraft/FabricModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D451EB603BA15CEF3FDC6D8E /* Hako/Minecraft/FabricModels.swift */; };
+		1180887D4B50A48F845353A2 /* Hako/Minecraft/ModMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82028B718FD542AF91283212 /* Hako/Minecraft/ModMetadata.swift */; };
 		1180887D4B50A48F845353A1 /* Hako/Minecraft/ForgeInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82028B718FD542AF91283211 /* Hako/Minecraft/ForgeInstaller.swift */; };
 		1180887D4B50A48F845353A0 /* Hako/Minecraft/LoaderCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82028B718FD542AF91283210 /* Hako/Minecraft/LoaderCatalog.swift */; };
 		BF1DC6780ACF4C9CBBF60617 /* Hako/Minecraft/GameProcessRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AA721C749B34EAFB630C89E /* Hako/Minecraft/GameProcessRunner.swift */; };
@@ -137,6 +138,7 @@
 		C07ABF19DDF64E2FA24BB069 /* Hako/Instances/GameLaunchCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hako/Instances/GameLaunchCoordinator.swift; sourceTree = SOURCE_ROOT; };
 		CF560E1908E666AD15802B46 /* Hako/AppDataLocation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hako/AppDataLocation.swift; sourceTree = SOURCE_ROOT; };
 		D451EB603BA15CEF3FDC6D8E /* Hako/Minecraft/FabricModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hako/Minecraft/FabricModels.swift; sourceTree = SOURCE_ROOT; };
+		82028B718FD542AF91283212 /* Hako/Minecraft/ModMetadata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hako/Minecraft/ModMetadata.swift; sourceTree = SOURCE_ROOT; };
 		82028B718FD542AF91283211 /* Hako/Minecraft/ForgeInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hako/Minecraft/ForgeInstaller.swift; sourceTree = SOURCE_ROOT; };
 		82028B718FD542AF91283210 /* Hako/Minecraft/LoaderCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hako/Minecraft/LoaderCatalog.swift; sourceTree = SOURCE_ROOT; };
 		D82AE02E86C9459FBBAA6866 /* Hako/Minecraft/MinecraftLaunchPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hako/Minecraft/MinecraftLaunchPlan.swift; sourceTree = SOURCE_ROOT; };
@@ -278,6 +280,7 @@
 				F7F3000000000000000000B1 /* Hako/Instances/InstanceContentController+VersionChange.swift */,
 				1144EB16EEA816036B6A215B /* Hako/Minecraft/FabricClient.swift */,
 				D451EB603BA15CEF3FDC6D8E /* Hako/Minecraft/FabricModels.swift */,
+				82028B718FD542AF91283212 /* Hako/Minecraft/ModMetadata.swift */,
 				82028B718FD542AF91283211 /* Hako/Minecraft/ForgeInstaller.swift */,
 				82028B718FD542AF91283210 /* Hako/Minecraft/LoaderCatalog.swift */,
 				F7B0000000000000000000A2 /* Hako/Minecraft/ModrinthClient.swift */,
@@ -481,6 +484,7 @@
 				F7F3000000000000000000A1 /* Hako/Instances/InstanceContentController+VersionChange.swift in Sources */,
 				E38E63D0F70D7344DFBE6E28 /* Hako/Minecraft/FabricClient.swift in Sources */,
 				B4588F83C3B9F0485A2B8929 /* Hako/Minecraft/FabricModels.swift in Sources */,
+				1180887D4B50A48F845353A2 /* Hako/Minecraft/ModMetadata.swift in Sources */,
 				1180887D4B50A48F845353A1 /* Hako/Minecraft/ForgeInstaller.swift in Sources */,
 				1180887D4B50A48F845353A0 /* Hako/Minecraft/LoaderCatalog.swift in Sources */,
 				F7B0000000000000000000A1 /* Hako/Minecraft/ModrinthClient.swift in Sources */,

@@ -91,6 +91,29 @@ import SwiftData
         }
     }
 
+    @Test func loaderCatalogRespectsForgePromotionsAndQuiltReleases() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [FabricTestProtocol.self]
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        let forge = URL(string: "https://files.minecraftforge.net/net/minecraftforge/forge/")!
+        let quilt = URL(string: "https://meta.quiltmc.org/v3/versions/loader/1.21.1")!
+        FabricTestProtocol.prepare([
+            forge.appendingPathComponent("promotions_slim.json"): .init(data: Data(#"{"promos":{"1.21.1-recommended":"52.1.2"}}"#.utf8)),
+            forge.appendingPathComponent("maven-metadata.json"): .init(data: Data(#"{"1.21.1":["1.21.1-52.1.2","1.21.1-52.1.10","1.21.1-invalid","1.21-51.0.1"]}"#.utf8)),
+            quilt: .init(data: Data(#"[{"loader":{"version":"0.30.1"}},{"loader":{"version":"0.31.0-beta.1"}}]"#.utf8))
+        ])
+        let client = FabricClient(session: session)
+        let builds = try await client.loaderVersions(minecraft: "1.21.1", kind: .forge)
+        #expect(builds.map(\.version) == ["52.1.10", "52.1.2"])
+        #expect(builds.allSatisfy { $0.stable })
+        #expect(builds.filter(\.recommended).map(\.version) == ["52.1.2"])
+        let quiltBuilds = try await client.loaderVersions(minecraft: "1.21.1", kind: .quilt)
+        #expect(quiltBuilds.filter(\.recommended).map(\.version) == ["0.30.1"])
+        #expect(try await client.loaderVersions(minecraft: "1.20.1", kind: .neoforge).isEmpty)
+        #expect(FabricTestProtocol.requests.count == 3)
+    }
+
     @Test func apiPreflightFiltersLoaderAndReusesOnlyVerifiedCache() async throws {
         let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [FabricTestProtocol.self]
         let session = URLSession(configuration: config); defer { session.invalidateAndCancel() }

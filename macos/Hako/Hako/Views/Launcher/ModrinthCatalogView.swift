@@ -170,7 +170,7 @@ struct ModrinthCatalogView: View {
         }
         loading = true; loadError = nil
         do {
-            let page = try await content.modrinth.search(query, kind: target.kind, minecraft: instance.versionID, sort: sort, offset: 0)
+            let page = try await content.modrinth.search(query, kind: target.kind, minecraft: instance.versionID, modLoader: instance.modLoader, sort: sort, offset: 0)
             guard !Task.isCancelled else { return }
             projects = page.hits; total = page.total; searchedQuery = query; moreError = nil
             position.scrollTo(edge: .top)
@@ -185,7 +185,7 @@ struct ModrinthCatalogView: View {
     private func loadMore() async {
         let key = SearchKey(query: searchedQuery, sort: sort)
         do {
-            let page = try await content.modrinth.search(key.query, kind: target.kind, minecraft: instance.versionID, sort: key.sort, offset: projects.count)
+            let page = try await content.modrinth.search(key.query, kind: target.kind, minecraft: instance.versionID, modLoader: instance.modLoader, sort: key.sort, offset: projects.count)
             guard !Task.isCancelled, key == SearchKey(query: searchedQuery, sort: sort) else { return }
             // Порядок выдачи может сместиться между страницами.
             let known = Set(projects.map(\.id))
@@ -198,7 +198,7 @@ struct ModrinthCatalogView: View {
 
     /// Ошибка не запоминается: при следующем появлении строки версии запросятся снова.
     private func loadChannels(_ project: ModrinthProject) async {
-        guard channels[project.id] == nil, let versions = try? await content.modrinth.compatibleVersions(project: project.id, kind: target.kind, minecraft: instance.versionID) else { return }
+        guard channels[project.id] == nil, let versions = try? await content.modrinth.compatibleVersions(project: project.id, kind: target.kind, minecraft: instance.versionID, modLoader: instance.modLoader) else { return }
         channels[project.id] = versions.reduce(into: [:]) { if $0[$1.channel] == nil { $0[$1.channel] = $1 } }
     }
 

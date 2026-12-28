@@ -64,22 +64,30 @@ nonisolated enum ForgeInstaller {
         }
 
         // Some processors produce extra JARs not listed in version.json (e.g. the NeoForge patched client).
-        let source = workspace.appendingPathComponent("libraries", isDirectory: true)
-        guard let files = manager.enumerator(at: source, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey],
-                                             errorHandler: { _, _ in false }) else { throw failure }
-        while let file = files.nextObject() as? URL {
+        try publishLibraries(from: workspace.appendingPathComponent("libraries"), root: root)
+        return bytes
+    }
+
+    // URL enumerators may expand /var to /private/var. Build paths from actual child names.
+    static func publishLibraries(from folder: URL, root: URL, prefix: String = "minecraft/libraries") throws {
+        let manager = FileManager.default
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey, .isDirectoryKey]
+        for file in try manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys)) {
             try Task.checkCancellation()
-            let values = try file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+            let values = try file.resourceValues(forKeys: keys)
             guard values.isSymbolicLink != true else { throw ModpackError.unsafePath }
-            guard values.isRegularFile == true else { continue }
-            let relative = file.pathComponents.dropFirst(source.pathComponents.count).joined(separator: "/")
-            let target = try InstanceStorage.containedURL("minecraft/libraries/" + relative, in: root)
+            let path = prefix + "/" + file.lastPathComponent
+            if values.isDirectory == true {
+                try publishLibraries(from: file, root: root, prefix: path)
+                continue
+            }
+            guard values.isRegularFile == true else { throw ModpackError.unsafePath }
+            let target = try InstanceStorage.containedURL(path, in: root)
             try manager.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
             if manager.fileExists(atPath: target.path) {
                 _ = try manager.replaceItemAt(target, withItemAt: file)
             } else { try manager.moveItem(at: file, to: target) }
         }
-        return bytes
     }
 
     private static func check(_ response: URLResponse) throws {
@@ -106,9 +114,15 @@ nonisolated enum ForgeInstaller {
         while process.isRunning {
             if Task.isCancelled || ContinuousClock.now >= deadline {
                 process.terminate()
-                for _ in 0..<20 where process.isRunning { usleep(50_000) }
-                if process.isRunning { kill(process.processIdentifier, SIGKILL) }
-                while process.isRunning { usleep(10_000) }
+                // Cleanup must still wait asynchronously if the installation task was cancelled.
+                await Task.detached {
+                    let grace = ContinuousClock.now + .seconds(1)
+                    while process.isRunning && ContinuousClock.now < grace {
+                        try? await Task.sleep(for: .milliseconds(50))
+                    }
+                    if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+                    while process.isRunning { try? await Task.sleep(for: .milliseconds(50)) }
+                }.value
                 try Task.checkCancellation()
                 throw URLError(.timedOut)
             }

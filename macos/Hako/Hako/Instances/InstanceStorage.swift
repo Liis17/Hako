@@ -125,7 +125,7 @@ nonisolated struct InstanceStorage: Sendable {
             if let modpack {
                 guard !modpack.completed, modpack.manifest.minecraft == versionID,
                       modpack.manifest.loaderVersion == draft.fabricConfiguration?.loaderVersion,
-                      (modpack.manifest.loaderVersion == nil) == (draft.modLoader == .vanilla),
+                      modpack.manifest.loader == draft.modLoader,
                       draft.fabricConfiguration?.api == nil else { throw ModpackError.invalidManifest }
                 try modpack.write(in: url)
             }

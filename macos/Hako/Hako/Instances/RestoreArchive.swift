@@ -484,7 +484,7 @@ nonisolated enum RestoreArchive {
             guard FileManager.default.fileExists(atPath: file.path) else { throw ModpackError.damagedFile(file.lastPathComponent) }
             guard let sha1 = library.sha1 else { continue }
             guard try MojangIntegrity.validFile(file, download: .init(url: file, sha1: sha1, size: library.size)) else {
-                throw error("Библиотека Fabric в резервной копии отсутствует или повреждена.")
+                throw error("Библиотека загрузчика в резервной копии отсутствует или повреждена.")
             }
         }
         if let api = manifest.profile.fabricConfiguration?.api {

@@ -59,7 +59,7 @@ struct ModpackCreationView: View {
                         } else {
                             Picker("Версия модпака", selection: $selectedID) {
                                 ForEach(versions, id: \.id) { version in
-                                    Text(verbatim: "\(version.number) · Minecraft \(version.gameVersions.joined(separator: ", ")) · \(version.loaders.contains("fabric") ? "Fabric" : "Vanilla") · \(version.channel)")
+                                    Text(verbatim: "\(version.number) · Minecraft \(version.gameVersions.joined(separator: ", ")) · \(version.loaderTitles) · \(version.channel)")
                                         .tag(version.id)
                                 }
                             }.labelsHidden().pickerStyle(.menu)
@@ -67,7 +67,7 @@ struct ModpackCreationView: View {
                         if checking { ProgressView("Проверяем модпак и совместимость с вашим Mac…").font(.callout) }
                         if let prepared {
                             let manifest = prepared.plan.manifest
-                            let loader = manifest.loaderVersion.map { "Fabric \($0)" } ?? "Vanilla"
+                            let loader = ModLoader.label(manifest.loader.rawValue, version: manifest.loaderVersion)
                             Label("Minecraft \(manifest.minecraft) · \(loader) · Java \(prepared.minecraft.manifest.java.majorVersion)", systemImage: "checkmark.circle.fill")
                                 .font(.callout).foregroundStyle(.secondary)
                         }
@@ -132,8 +132,8 @@ struct ModpackCreationView: View {
         saving = true
         do {
             if let loader = prepared.plan.manifest.loaderVersion {
-                draft.modLoader = .fabric
-                draft.fabricConfiguration = .init(loaderVersion: loader, api: nil)
+                draft.modLoader = prepared.plan.manifest.loader
+                draft.fabricConfiguration = .init(loaderVersion: loader, api: nil, kind: draft.modLoader)
             }
             let game = prepared.minecraft
             _ = try installations.store.create(draft, versionID: game.version.id, metadataURL: game.version.url.absoluteString, metadataSHA1: game.version.sha1, javaMajorVersion: game.manifest.java.majorVersion, legacyTexturepacks: game.manifest.legacyTexturepacks, modpack: prepared.plan)

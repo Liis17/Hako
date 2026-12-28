@@ -55,6 +55,6 @@ extension FabricClient {
             $0.compare($1, options: .numeric) == .orderedDescending
         }
         let preferred = recommended.flatMap { sorted.contains($0) ? $0 : nil } ?? sorted.first { !$0.contains("-") }
-        return sorted.map { LoaderVersion(version: $0, stable: $0 == preferred) }
+        return sorted.map { LoaderVersion(version: $0, stable: !$0.contains("-"), recommendation: $0 == preferred) }
     }
 }

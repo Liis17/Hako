@@ -46,6 +46,9 @@ nonisolated enum ModSource: String, Codable, Sendable {
 nonisolated struct LoaderVersion: Decodable, Identifiable, Sendable {
     let version: String
     let stable: Bool
+    // Fabric Meta marks its preferred build as stable. Forge publishes a separate recommendation.
+    var recommendation: Bool? = nil
+    var recommended: Bool { recommendation ?? stable }
     var id: String { version }
 }
 
@@ -123,7 +126,7 @@ nonisolated struct LoaderProfile: Decodable, Sendable {
                 if let artifactPath { return artifactPath }
                 let parts = name.components(separatedBy: ":")
                 guard (3...4).contains(parts.count), parts.allSatisfy({ !$0.isEmpty && $0.range(of: #"^[A-Za-z0-9_.+\-]+$"#, options: .regularExpression) != nil }) else {
-                    throw MojangError.invalid(String(appLocalized: "Некорректная Maven-библиотека Fabric."))
+                    throw MojangError.invalid(String(appLocalized: "Некорректная Maven-библиотека загрузчика."))
                 }
                 let suffix = parts.count == 4 ? "-\(parts[3])" : ""
                 return "\(parts[0].replacingOccurrences(of: ".", with: "/"))/\(parts[1])/\(parts[2])/\(parts[1])-\(parts[2])\(suffix).jar"
@@ -142,12 +145,12 @@ nonisolated struct LoaderProfile: Decodable, Sendable {
     let libraries: [Library]
 
     func validate(minecraft: String) throws {
-        guard inheritsFrom == minecraft, !mainClass.isEmpty else { throw MojangError.invalid(String(appLocalized: "Профиль Fabric не соответствует версии Minecraft.")) }
+        guard inheritsFrom == minecraft, !mainClass.isEmpty else { throw MojangError.invalid(String(appLocalized: "Профиль загрузчика не соответствует версии Minecraft.")) }
         _ = try InstanceStorage.containedURL(id, in: FileManager.default.temporaryDirectory)
     }
 
     static func installed(root: URL, minecraft: String, sha1: String?, kind: ModLoader = .fabric) throws -> Self {
-        guard let sha1 else { throw InstanceFileError.message(String(appLocalized: "Профиль Fabric отсутствует. Повторите установку сборки.")) }
+        guard let sha1 else { throw InstanceFileError.message(String(appLocalized: "Профиль загрузчика отсутствует. Повторите установку сборки.")) }
         let url = try InstanceStorage.containedURL(kind.profilePath, in: root)
         guard try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? Int.max <= 16 * 1024 * 1024 else { throw ModpackError.invalidManifest }
         let bytes = try Data(contentsOf: url)

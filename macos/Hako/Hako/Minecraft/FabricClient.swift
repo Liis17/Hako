@@ -23,7 +23,7 @@ actor FabricClient {
         var request = URLRequest(url: url)
         request.setValue("Hako/\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0") (https://github.com/Liis17/Hako)", forHTTPHeaderField: "User-Agent")
         let (bytes, response) = try await session.data(for: request)
-        guard let response = response as? HTTPURLResponse else { throw MojangError.invalid(String(appLocalized: "Некорректный ответ сервера Fabric.")) }
+        guard let response = response as? HTTPURLResponse else { throw MojangError.invalid(String(appLocalized: "Некорректный ответ сервера загрузчика.")) }
         if unsupportedIsEmpty && response.statusCode == 400 && (try? JSONSerialization.jsonObject(with: bytes) as? [Any])?.isEmpty == true { return bytes }
         guard (200..<300).contains(response.statusCode) else { throw MojangError.http(response.statusCode) }
         try Task.checkCancellation()
@@ -148,7 +148,7 @@ actor FabricClient {
             let checksum: String
             if let sha1 = library.sha1 { checksum = sha1 }
             else { checksum = String(decoding: try await data(URL(string: url.absoluteString + ".sha1")!), as: UTF8.self).split(whereSeparator: \.isWhitespace).first.map(String.init) ?? "" }
-            guard checksum.count == 40, checksum.allSatisfy(\.isHexDigit) else { throw MojangError.invalid(String(appLocalized: "Отсутствует контрольная сумма библиотеки Fabric.")) }
+            guard checksum.count == 40, checksum.allSatisfy(\.isHexDigit) else { throw MojangError.invalid(String(appLocalized: "Отсутствует контрольная сумма библиотеки загрузчика.")) }
             files.append(.init(download: .init(url: url, sha1: checksum, size: library.size, path: path), path: path, extractionExcludes: nil))
         }
         return files

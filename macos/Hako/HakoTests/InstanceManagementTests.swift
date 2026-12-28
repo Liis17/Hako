@@ -555,6 +555,33 @@ import zlib
         #expect(try FileManager.default.contentsOfDirectory(at: root.appendingPathComponent("backups"), includingPropertiesForKeys: nil).filter { $0.pathExtension == "hakobackup" }.count == 1)
     }
 
+    @Test(arguments: [ModLoader.forge, .neoforge, .quilt])
+    func loaderBackupPreservesFamilyAndPinnedVersion(_ kind: ModLoader) async throws {
+        let (container, root, store, instance, _, _) = try await validBackupFixture()
+        defer { withExtendedLifetime(container) { try? FileManager.default.removeItem(at: root) } }
+        let configuration = LoaderConfiguration(loaderVersion: "21.1.2", api: nil, kind: kind)
+        instance.modLoaderRaw = kind.rawValue
+        instance.fabricConfigurationData = try JSONEncoder().encode(configuration)
+        let profile = try JSONSerialization.data(withJSONObject: [
+            "id": kind.profileID(minecraft: instance.versionID, version: configuration.loaderVersion),
+            "inheritsFrom": instance.versionID, "mainClass": "example.Client", "libraries": []
+        ])
+        let folder = try store.storage.directory(instance.folderName)
+        try profile.write(to: folder.appendingPathComponent("minecraft/.hako-loader.json"))
+        instance.fabricProfileSHA1 = sha1(profile)
+        let archive = try await store.backup(instance, content: InstanceContent())
+        let data = try await FabricClient.archiveEntry("data.json", in: archive, limit: 1_048_576)
+        let manifest = try InstanceBackupManifest.decoder().decode(InstanceBackupManifest.self, from: data)
+        #expect(manifest.profile.fabricConfiguration == nil && manifest.profile.fabricProfileSHA1 == nil)
+        #expect(manifest.profile.loaderProfileSHA1 == sha1(profile))
+        let stage = try await RestoreArchive.prepare(archive, under: root)
+        let copy = try await store.restoreInstance(manifest, stagedDirectory: stage.directory, name: "Restored", replacing: nil).instance
+        #expect(copy.modLoader == kind)
+        let restored = try #require(try copy.fabricConfiguration())
+        #expect(restored.kind == kind && restored.loaderVersion == configuration.loaderVersion && restored.api == nil)
+        #expect(copy.fabricProfileSHA1 == instance.fabricProfileSHA1)
+    }
+
     @Test func restoreMatchingUsesUUIDThenOnlyAnUnambiguousLegacySignature() async throws {
         let (container, root, store, instance, _, manifest) = try await validBackupFixture()
         defer { withExtendedLifetime(container) { try? FileManager.default.removeItem(at: root) } }

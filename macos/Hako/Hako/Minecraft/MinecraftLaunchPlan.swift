@@ -63,7 +63,12 @@ nonisolated struct MinecraftLaunchPlan: Sendable {
         var jvm = source == .mojang ? group("default-user-jvm") : try LaunchArguments.parse(parameters.javaArguments)
         if manifest.arguments != nil { jvm += group("jvm") }
         else { jvm += ["-XstartOnFirstThread", "-Djava.library.path=${natives_directory}", "-cp", "${classpath}"] }
-        jvm += (fabric?.arguments?["jvm"] ?? []).filter { $0.allowed(on: platform, features: features) }.flatMap(\.values)
+        jvm += (fabric?.arguments?["jvm"] ?? []).filter { $0.allowed(on: platform, features: features) }.flatMap(\.values).map { argument in
+            // Forge 1.20.1 and NeoForge 1.21.1 exclude the vanilla JAR by filename to avoid two modules exporting Minecraft.
+            // Hako keeps that JAR under the base version even though --version uses the child profile ID.
+            guard argument.hasPrefix("-DignoreList=") else { return argument }
+            return argument.replacingOccurrences(of: "${version_name}.jar", with: "\(manifest.id).jar")
+        }
         if let argument = manifest.logging?["client"]?.argument {
             jvm.append(argument.replacingOccurrences(of: "${path}", with: "${logging_configuration}"))
         }

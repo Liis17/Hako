@@ -15,13 +15,13 @@ actor ModpackInstaller {
         let archive = try await cachedArchive(file)
         let contents = try await ModpackArchive.inspect(archive)
         let manifest = contents.manifest
-        guard version.gameVersions.contains(manifest.minecraft), version.loaders.contains(manifest.loaderVersion == nil ? "minecraft" : "fabric") else { throw ModpackError.invalidManifest }
+        guard version.gameVersions.contains(manifest.minecraft), version.loaders.contains(manifest.loader.modrinthID) else { throw ModpackError.invalidManifest }
         let catalog = try await minecraft.catalog()
         guard let game = catalog.versions.first(where: { $0.id == manifest.minecraft }) else { throw ModpackError.invalidManifest }
         let prepared = try await minecraft.prepare(game)
         if let loader = manifest.loaderVersion {
-            guard try await fabric.loaderVersions(minecraft: game.id).contains(where: { $0.version == loader }) else { throw ModpackError.invalidManifest }
-            _ = try await fabric.profile(minecraft: game.id, loader: loader)
+            guard try await fabric.loaderVersions(minecraft: game.id, kind: manifest.loader).contains(where: { $0.version == loader }) else { throw ModpackError.invalidManifest }
+            if !manifest.loader.isForge { _ = try await fabric.profile(minecraft: game.id, loader: loader, kind: manifest.loader) }
         }
         try Task.checkCancellation()
         let plan = ModpackPlan(projectID: project.id, versionID: version.id, versionNumber: version.number, pageURL: project.pageURL, archive: file, manifest: manifest)
@@ -43,7 +43,7 @@ actor ModpackInstaller {
     func validate(in root: URL, minecraft: String, fabric: LoaderConfiguration?) throws {
         guard let plan = try ModpackPlan.read(in: root) else { return }
         _ = try Self.gameDirectory(in: root)
-        guard plan.manifest.minecraft == minecraft, plan.manifest.loaderVersion == fabric?.loaderVersion,
+        guard plan.manifest.loader == (fabric?.kind ?? .vanilla), plan.manifest.minecraft == minecraft, plan.manifest.loaderVersion == fabric?.loaderVersion,
               fabric?.api == nil else { throw ModpackError.invalidManifest }
     }
 

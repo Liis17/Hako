@@ -130,18 +130,10 @@ actor InstanceContent {
         return try Data(contentsOf: InstanceStorage.containedURL("pack.png", in: item.url))
     }
 
-    func modIconData(_ item: InstanceContentItem) async throws -> Data? {
+    func modIconData(_ item: InstanceContentItem, kind: ModLoader = .fabric) async throws -> Data? {
         let values = try item.url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
         guard values.isRegularFile == true, values.isSymbolicLink != true else { return nil }
-        let metadata = try await FabricClient.archiveEntry("fabric.mod.json", in: item.url, limit: 1_048_576)
-        let json = try JSONSerialization.jsonObject(with: metadata) as? [String: Any]
-        let path: String?
-        if let single = json?["icon"] as? String { path = single }
-        else if let sizes = json?["icon"] as? [String: String] {
-            let candidates = sizes.compactMap { key, value in Int(key).map { (size: $0, path: value) } }.filter { $0.size > 0 }.sorted { $0.size < $1.size }
-            path = (candidates.first { $0.size >= 80 } ?? candidates.last)?.path
-        } else { path = nil }
-        guard let path else { return nil }
+        guard let path = await ModMetadata.read(item.url, kind: kind)?.icon else { return nil }
         return try await FabricClient.archiveEntry(path, in: item.url, limit: 4_194_304)
     }
 

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Выбор новой версии игры и Fabric Loader, проверка контента и подтверждение смены версии сборки.
+/// Выбор новой версии игры и загрузчика, проверка контента и подтверждение смены версии сборки.
 struct InstanceVersionChangeView: View {
     let instance: GameInstance
     @Environment(InstallationCoordinator.self) private var installations
@@ -18,19 +18,19 @@ struct InstanceVersionChangeView: View {
     @State private var plan: VersionChangePlan?
     @State private var result: VersionChangeResult?
 
-    private var fabric: Bool { instance.modLoader == .fabric }
+    private var hasLoader: Bool { instance.modLoader != .vanilla }
     private var currentLoader: String? { try? instance.fabricConfiguration()?.loaderVersion }
     private var versions: [MinecraftVersion] {
         (catalog?.versions ?? []).filter { $0.type == "release" || (snapshots && $0.type == "snapshot") || $0.id == instance.versionID }
     }
-    private var unchanged: Bool { selectedID == instance.versionID && (!fabric || selectedLoader == currentLoader) }
+    private var unchanged: Bool { selectedID == instance.versionID && (!hasLoader || selectedLoader == currentLoader) }
     private var downgrade: Bool {
         guard let all = catalog?.versions, let old = all.firstIndex(where: { $0.id == instance.versionID }),
               let new = all.firstIndex(where: { $0.id == selectedID }) else { return false }
         return new > old
     }
     private var canCheck: Bool {
-        prepared?.version.id == selectedID && (!fabric || !selectedLoader.isEmpty) && !unchanged && !loading && working == nil
+        prepared?.version.id == selectedID && (!hasLoader || !selectedLoader.isEmpty) && !unchanged && !loading && working == nil
     }
 
     var body: some View {
@@ -64,9 +64,9 @@ struct InstanceVersionChangeView: View {
                     ForEach(versions) { Text($0.id).tag($0.id) }
                 }
                 Toggle("Показывать снапшоты", isOn: $snapshots)
-                if fabric {
-                    Picker("Fabric Loader", selection: $selectedLoader) {
-                        ForEach(loaders) { Text(verbatim: $0.stable ? $0.version : "\($0.version) (beta)").tag($0.version) }
+                if hasLoader {
+                    Picker("Версия загрузчика", selection: $selectedLoader) {
+                        ForEach(loaders) { Text(verbatim: $0.version).tag($0.version) }
                     }.disabled(loading || loaders.isEmpty)
                 }
             }.disabled(working != nil)
@@ -82,7 +82,7 @@ struct InstanceVersionChangeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Новая версия: Minecraft \(plan.version.id)").font(.headline)
-                if let loader = plan.fabric?.loaderVersion { Text("Fabric Loader \(loader)").foregroundStyle(.secondary) }
+                if let loader = plan.fabric?.loaderVersion { Text(verbatim: "\(instance.modLoader.title) \(loader)").foregroundStyle(.secondary) }
                 if incompatible.isEmpty && unknown.isEmpty { Label("Проблем с совместимостью не найдено.", systemImage: "checkmark.circle").foregroundStyle(.secondary) }
                 section("Несовместимы с новой версией", incompatible)
                 section("Будут обновлены до совместимых версий", updates)
@@ -159,11 +159,12 @@ struct InstanceVersionChangeView: View {
         do {
             let result = try await installations.client.prepare(version)
             guard !Task.isCancelled, selectedID == version.id else { return }
-            if fabric {
+            if hasLoader {
                 let available = try await content.versionChangeLoaders(instance, minecraft: version.id, java: result.manifest.java.majorVersion)
                 guard !Task.isCancelled, selectedID == version.id else { return }
+                guard !available.isEmpty else { throw MojangError.unsupported(String(appLocalized: "Для этой версии Minecraft нет совместимого загрузчика.")) }
                 loaders = available
-                selectedLoader = available.first(where: { $0.version == currentLoader })?.version ?? available.first(where: \.stable)?.version ?? available.first?.version ?? ""
+                selectedLoader = available.first(where: { $0.version == currentLoader })?.version ?? available.first(where: \.recommended)?.version ?? available.first?.version ?? ""
             }
             prepared = result
         } catch { if !Task.isCancelled, selectedID == version.id { self.error = error.localizedDescription } }
@@ -174,7 +175,7 @@ struct InstanceVersionChangeView: View {
         working = "Проверяем моды, ресурспаки и датапаки…"; error = nil
         Task {
             defer { working = nil }
-            do { plan = try await content.planVersionChange(instance, version: prepared.version, manifest: prepared.manifest, loader: fabric ? selectedLoader : nil) }
+            do { plan = try await content.planVersionChange(instance, version: prepared.version, manifest: prepared.manifest, loader: hasLoader ? selectedLoader : nil) }
             catch { self.error = error.localizedDescription }
         }
     }
