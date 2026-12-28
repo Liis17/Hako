@@ -495,12 +495,10 @@ public sealed class InstanceStore : INotifyPropertyChanged, IAsyncDisposable
         if (modpackPlan is not null)
         {
             modpackPlan.Validate();
-            var loader = modpackPlan.Manifest.LoaderVersion;
-            var matchesLoader = loader is null
-                ? draft.ModLoader == InstanceModLoader.Vanilla && draft.FabricConfiguration is null
-                : draft.ModLoader == InstanceModLoader.Fabric
-                    && draft.FabricConfiguration is { Api: null } fabric
-                    && string.Equals(fabric.LoaderVersion, loader, StringComparison.Ordinal);
+            var matchesLoader = draft.ModLoader == modpackPlan.Manifest.ModLoader
+                && draft.EffectiveLoaderVersion == modpackPlan.Manifest.LoaderVersion
+                && draft.FabricConfiguration?.Api is null
+                && (draft.ModLoader == InstanceModLoader.Fabric) == (draft.FabricConfiguration is not null);
             if (!string.Equals(versionID, modpackPlan.Manifest.Minecraft, StringComparison.Ordinal) || !matchesLoader)
             {
                 throw new InstanceStorageException(InstanceStorageError.OperationFailed,
@@ -718,7 +716,8 @@ public sealed class InstanceStore : INotifyPropertyChanged, IAsyncDisposable
     /// the build's content lease, so only installation and a running game block the change. The build stops being a
     /// Modrinth modpack: its plan describes the previous version and would fail validation on the next install.
     /// </summary>
-    internal void ChangeVersionUnderContentLease(Guid id, PreparedInstallation prepared, FabricConfiguration? fabric)
+    internal void ChangeVersionUnderContentLease(Guid id, PreparedInstallation prepared, FabricConfiguration? fabric,
+        string? loaderVersion = null)
     {
         ArgumentNullException.ThrowIfNull(prepared);
         _gate.Wait();
@@ -730,7 +729,8 @@ public sealed class InstanceStore : INotifyPropertyChanged, IAsyncDisposable
                 throw new InstanceStorageException(InstanceStorageError.BuildInstalling, ManagementMessage(InstanceStorageError.BuildInstalling));
             if (Volatile.Read(ref _launchBusy).Contains(id))
                 throw new InstanceStorageException(InstanceStorageError.BuildRunning, ManagementMessage(InstanceStorageError.BuildRunning));
-            if ((current.ModLoader == InstanceModLoader.Fabric) != (fabric is not null)
+            if (!LoaderCatalog.IsValid(current.ModLoader, prepared.Version.Id, loaderVersion)
+                || (current.ModLoader == InstanceModLoader.Fabric) != (fabric is not null)
                 || !string.Equals(prepared.Version.Id, prepared.Manifest.Id, StringComparison.Ordinal)
                 || string.IsNullOrWhiteSpace(prepared.Version.Url) || string.IsNullOrWhiteSpace(prepared.Version.Sha1)
                 || current.Architecture is { } pinned && !string.Equals(pinned, prepared.Architecture.ToString(), StringComparison.Ordinal))
@@ -742,6 +742,9 @@ public sealed class InstanceStore : INotifyPropertyChanged, IAsyncDisposable
                 MetadataURL = prepared.Version.Url,
                 MetadataSHA1 = prepared.Version.Sha1,
                 JavaMajorVersion = prepared.Manifest.Java.MajorVersion,
+                LoaderVersion = loaderVersion,
+                LoaderFileHashes = null,
+                LoaderProfileSHA1 = null,
                 FabricConfiguration = fabric,
                 FabricProfileSHA1 = null,
                 ModpackVersionID = null,

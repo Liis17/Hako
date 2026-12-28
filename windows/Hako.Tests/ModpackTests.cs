@@ -43,6 +43,28 @@ public sealed class ModpackTests
     }
 
     [TestMethod]
+    public void ManifestPinsOneLoaderAndRejectsAmbiguousOrIncompatibleDependencies()
+    {
+        foreach (var (key, version, loader) in new[]
+        {
+            ("forge", "54.1.0", InstanceModLoader.Forge),
+            ("neoforge", "21.4.1-beta", InstanceModLoader.NeoForge),
+            ("quilt-loader", "0.27.1", InstanceModLoader.Quilt)
+        })
+        {
+            var manifest = Manifest([], new() { ["minecraft"] = Minecraft, [key] = version });
+            manifest.Validate();
+            Assert.AreEqual(loader, manifest.ModLoader);
+            Assert.AreEqual(version, manifest.LoaderVersion);
+            manifest.Dependencies.Add("fabric-loader", Loader);
+            Assert.ThrowsExactly<ModpackException>(() => manifest.Validate());
+        }
+        Assert.ThrowsExactly<ModpackException>(() => Manifest([], new()
+            { ["minecraft"] = Minecraft, ["neoforge"] = "21.1.1" }).Validate());
+        Assert.ThrowsExactly<ModpackException>(() => ModpackPaths.Validate(".hako-loader.json"));
+    }
+
+    [TestMethod]
     public void ManifestRequiresSupportedDependenciesSafePathsAndExactDownloadHosts()
     {
         var manifest = Manifest([ManifestFile("mods/optional.jar", Bytes("optional"), client: "optional"),
@@ -186,7 +208,7 @@ public sealed class ModpackTests
         StringAssert.Contains(requests[0].Query, "offset=20");
         StringAssert.Contains(requests[0].Query, "index=downloads");
         StringAssert.Contains(requests[1].Query, "index=updated");
-        CollectionAssert.AreEqual(new[] { "release", "beta" }, versions.Select(item => item.Id).ToArray());
+        CollectionAssert.AreEqual(new[] { "forge", "release", "beta" }, versions.Select(item => item.Id).ToArray());
     }
 
     [TestMethod]

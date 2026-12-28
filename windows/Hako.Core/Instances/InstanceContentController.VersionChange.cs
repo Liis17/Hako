@@ -37,12 +37,13 @@ public sealed record VersionChangeResult(bool Succeeded, ContentFailure? Failure
 public sealed class InstanceVersionChangePlan : IDisposable
 {
     internal InstanceVersionChangePlan(GameInstance instance, PreparedInstallation minecraft, FabricConfiguration? fabric,
-        IReadOnlyList<InstanceContentTarget> targets, IReadOnlyList<VersionChangeItem> items,
+        string? loaderVersion, IReadOnlyList<InstanceContentTarget> targets, IReadOnlyList<VersionChangeItem> items,
         IReadOnlyDictionary<string, VersionChangeReplacement> replacements, string staging)
     {
         Instance = instance;
         Minecraft = minecraft;
         FabricConfiguration = fabric;
+        LoaderVersion = loaderVersion;
         Targets = targets;
         Items = items;
         Replacements = replacements;
@@ -51,6 +52,8 @@ public sealed class InstanceVersionChangePlan : IDisposable
 
     public Guid InstanceId => Instance.Id;
     public PreparedInstallation Minecraft { get; }
+    public InstanceModLoader ModLoader => Instance.ModLoader;
+    public string? LoaderVersion { get; }
     public FabricConfiguration? FabricConfiguration { get; }
     public IReadOnlyList<VersionChangeItem> Items { get; }
     public bool HasIncompatible => Items.Any(item => item.Status == VersionChangeItemStatus.Incompatible);
@@ -100,12 +103,15 @@ public sealed partial class InstanceContentController
             ? await PrepareFabricAsync(instance, minecraftVersion, java,
                 loaderVersion ?? throw new ArgumentNullException(nameof(loaderVersion)), cancellationToken).ConfigureAwait(false)
             : null;
-        if (minecraftVersion == instance.VersionID && fabric?.LoaderVersion == instance.FabricConfiguration?.LoaderVersion)
+        if (instance.ModLoader.UsesLoaderProfile())
+            await LoaderCatalog.RequireAsync(_mojang ?? throw new InvalidOperationException(), instance.ModLoader,
+                minecraftVersion, loaderVersion, cancellationToken).ConfigureAwait(false);
+        if (minecraftVersion == instance.VersionID && loaderVersion == instance.EffectiveLoaderVersion)
             throw ControllerException.With(ContentFailureCode.VersionUnchanged);
 
         var root = _store.GetInstanceDirectory(instanceId);
         var targets = new List<(InstanceContentTarget Target, string? WorldName)>();
-        if (fabric is not null) targets.Add((InstanceContentTarget.Mods, null));
+        if (instance.ModLoader != InstanceModLoader.Vanilla) targets.Add((InstanceContentTarget.Mods, null));
         targets.Add((InstanceContentTarget.Packs, null));
         foreach (var world in await new InstanceWorlds(_store).ListAsync(instanceId, cancellationToken).ConfigureAwait(false))
             targets.Add((InstanceContentTarget.WorldDatapacks(world.Id), world.Name));
@@ -120,11 +126,11 @@ public sealed partial class InstanceContentController
             {
                 ValidateTargetSnapshot(instance, root, target);
                 var (listed, _) = await ListWithRegistryFallbackAsync(instance, target, cancellationToken).ConfigureAwait(false);
-                items.AddRange(await PlanTargetAsync(target, worldName, listed, minecraftVersion, fabric, java, staging,
+                items.AddRange(await PlanTargetAsync(target, worldName, listed, minecraftVersion, instance.ModLoader, fabric, java, staging,
                     replacements, cancellationToken).ConfigureAwait(false));
             }
 
-            return new InstanceVersionChangePlan(instance, minecraft, fabric, targets.Select(entry => entry.Target).ToArray(),
+            return new InstanceVersionChangePlan(instance, minecraft, fabric, loaderVersion, targets.Select(entry => entry.Target).ToArray(),
                 items, replacements, staging);
         }
         catch
@@ -150,6 +156,7 @@ public sealed partial class InstanceContentController
                 operation.ClearsUpdates = true;
                 foreach (var target in plan.Targets) operation.Touch(target);
                 if (instance.VersionID != plan.Instance.VersionID || instance.FabricConfiguration != plan.Instance.FabricConfiguration
+                    || instance.LoaderVersion != plan.Instance.LoaderVersion || instance.ModLoader != plan.ModLoader
                     || instance.FolderName != plan.Instance.FolderName)
                     throw ControllerException.With(ContentFailureCode.StaleContent);
 
@@ -203,7 +210,8 @@ public sealed partial class InstanceContentController
 
                 // The build is queued before its old files go, so a failed cleanup still leaves it reinstalling the new version.
                 var javaChanged = plan.Minecraft.Manifest.Java.MajorVersion != instance.JavaMajorVersion;
-                _store.ChangeVersionUnderContentLease(instance.Id, plan.Minecraft, plan.FabricConfiguration);
+                _store.ChangeVersionUnderContentLease(instance.Id, plan.Minecraft, plan.FabricConfiguration,
+                    plan.ModLoader.UsesLoaderProfile() ? plan.LoaderVersion : null);
                 // Mojang ships each Java major as a separate runtime; installing over another one would mix their files.
                 if (javaChanged) DeleteDirectoryIfExists(InstanceStorage.ContainedPath("java", root));
                 var modpackPlan = InstanceStorage.ContainedPath(ModpackPlan.Filename, root);
@@ -241,7 +249,7 @@ public sealed partial class InstanceContentController
     }
 
     private async Task<IReadOnlyList<VersionChangeItem>> PlanTargetAsync(InstanceContentTarget target, string? worldName,
-        IReadOnlyList<InstanceContentItem> items, string minecraft, FabricConfiguration? fabric, int java, string staging,
+        IReadOnlyList<InstanceContentItem> items, string minecraft, InstanceModLoader family, FabricConfiguration? fabric, int java, string staging,
         Dictionary<string, VersionChangeReplacement> replacements, CancellationToken cancellationToken)
     {
         var kind = target.Kind;
@@ -286,8 +294,8 @@ public sealed partial class InstanceContentController
         foreach (var item in ordinary)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (kind == ModrinthContentKind.Mod)
-                metadata[item.Path] = await ModCompatibilityAsync(item.Path, minecraft, fabric!.LoaderVersion, java, cancellationToken)
+            if (kind == ModrinthContentKind.Mod && fabric is not null)
+                metadata[item.Path] = await ModCompatibilityAsync(item.Path, minecraft, fabric.LoaderVersion, java, cancellationToken)
                     .ConfigureAwait(false);
             if (!matches.TryGetValue(item.Path, out var match))
             {
@@ -302,7 +310,7 @@ public sealed partial class InstanceContentController
 
             var current = versionsById.GetValueOrDefault(match.VersionId);
             if (current is not null && current.GameVersions.Contains(minecraft, StringComparer.Ordinal)
-                && current.Loaders.Contains(Loader(LookupKind(item)), StringComparer.Ordinal)
+                && current.Loaders.Contains(ModrinthClient.Loader(LookupKind(item), family), StringComparer.Ordinal)
                 && metadata.GetValueOrDefault(item.Path) != false)
                 planned.Add(Planned(item, VersionChangeItemStatus.Compatible));
             else
@@ -313,7 +321,7 @@ public sealed partial class InstanceContentController
         foreach (var group in pending.GroupBy(LookupKind))
         {
             var hashes = group.Select(item => matches[item.Path].Sha512).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-            foreach (var pair in await _modrinth.LatestVersionsAsync(hashes, group.Key, minecraft, cancellationToken).ConfigureAwait(false))
+            foreach (var pair in await _modrinth.LatestVersionsAsync(hashes, group.Key, minecraft, cancellationToken, family).ConfigureAwait(false))
                 latest[pair.Key] = pair.Value;
         }
 
@@ -329,8 +337,8 @@ public sealed partial class InstanceContentController
             {
                 var path = Path.Combine(staging, Guid.NewGuid().ToString("N"), file.Filename);
                 await _modrinth.DownloadFileAsync(file, path, cancellationToken).ConfigureAwait(false);
-                if (DatapackValid(path, kind, cancellationToken) && (kind != ModrinthContentKind.Mod
-                    || await ModCompatibilityAsync(path, minecraft, fabric!.LoaderVersion, java, cancellationToken).ConfigureAwait(false) != false))
+                if (DatapackValid(path, kind, cancellationToken) && (kind != ModrinthContentKind.Mod || fabric is null
+                    || await ModCompatibilityAsync(path, minecraft, fabric.LoaderVersion, java, cancellationToken).ConfigureAwait(false) != false))
                 {
                     var project = projectsById.GetValueOrDefault(match.ProjectId) ?? ProjectFallback(match.ProjectId, LookupKind(item));
                     replacements[item.Path] = new VersionChangeReplacement(path, file.Filename, match.Sha512, new ModOrigin

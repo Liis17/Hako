@@ -139,7 +139,7 @@ public sealed partial class ModpackCreationPage : Page, INavigationGuard
         if (_prepared is { } prepared)
         {
             var loader = prepared.Plan.Manifest.LoaderVersion is { } version
-                ? string.Format(HakoStrings.Get("ModpackPinnedFabric"), version)
+                ? $"{prepared.Plan.Manifest.ModLoader} {version}"
                 : HakoStrings.Get("ModpackPinnedVanilla");
             LoaderText.Text = string.Format(HakoStrings.Get("ModpackPinnedLoaderValue"), prepared.Plan.Manifest.Minecraft, loader);
         }
@@ -166,8 +166,10 @@ public sealed partial class ModpackCreationPage : Page, INavigationGuard
             _prepared = prepared;
             var draft = ParametersEditor.Draft with
             {
-                ModLoader = prepared.Plan.Manifest.LoaderVersion is null ? InstanceModLoader.Vanilla : InstanceModLoader.Fabric,
-                FabricConfiguration = prepared.Plan.Manifest.LoaderVersion is { } loader ? new FabricConfiguration(loader) : null,
+                ModLoader = prepared.Plan.Manifest.ModLoader,
+                LoaderVersion = prepared.Plan.Manifest.ModLoader.UsesLoaderProfile() ? prepared.Plan.Manifest.LoaderVersion : null,
+                FabricConfiguration = prepared.Plan.Manifest.ModLoader == InstanceModLoader.Fabric
+                    ? new FabricConfiguration(prepared.Plan.Manifest.LoaderVersion!) : null,
                 JavaMajorVersion = prepared.Minecraft.Manifest.Java.MajorVersion,
                 LegacyTexturepacks = prepared.Minecraft.Manifest.LegacyTexturepacks
             };

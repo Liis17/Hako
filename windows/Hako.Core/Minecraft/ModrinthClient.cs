@@ -154,7 +154,8 @@ public sealed class ModrinthClient : IDisposable
 
     public async Task<ModrinthSearchPage> SearchAsync(string query, ModrinthContentKind kind, string minecraft,
         ModrinthSort sort = ModrinthSort.Relevance, int offset = 0, int limit = SearchPageSize,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        InstanceModLoader family = InstanceModLoader.Fabric)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(minecraft);
         if (offset < 0 || limit is < 1 or > 100)
@@ -162,7 +163,7 @@ public sealed class ModrinthClient : IDisposable
 
         string[][] facets = kind switch
         {
-            ModrinthContentKind.Mod => [["project_type:mod"], ["categories:fabric"], [$"versions:{minecraft}"], ["environment!=dedicated_server_only"]],
+            ModrinthContentKind.Mod => [["project_type:mod"], [$"categories:{family.Id()}"], [$"versions:{minecraft}"], ["environment!=dedicated_server_only"]],
             ModrinthContentKind.ResourcePack => [["project_type:resourcepack"], [$"versions:{minecraft}"]],
             ModrinthContentKind.Datapack => [["all_project_types:datapack"], ["categories:datapack"], [$"versions:{minecraft}"]],
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
@@ -193,7 +194,7 @@ public sealed class ModrinthClient : IDisposable
         string[][] facets =
         [
             ["project_type:modpack"],
-            ["categories:fabric", "categories:minecraft"],
+            ["categories:fabric", "categories:minecraft", "categories:forge", "categories:neoforge", "categories:quilt"],
             ["environment!=dedicated_server_only"]
         ];
         if (minecraft is not null) facets = [.. facets, [$"versions:{minecraft}"]];
@@ -236,10 +237,11 @@ public sealed class ModrinthClient : IDisposable
     }
 
     public async Task<IReadOnlyList<ModrinthVersion>> GetCompatibleVersionsAsync(string projectId,
-        ModrinthContentKind kind, string minecraft, CancellationToken cancellationToken = default)
+        ModrinthContentKind kind, string minecraft, CancellationToken cancellationToken = default,
+        InstanceModLoader family = InstanceModLoader.Fabric)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(minecraft);
-        var loader = Loader(kind);
+        var loader = Loader(kind, family);
         var versions = await GetProjectVersionsAsync(projectId, [minecraft], [loader], cancellationToken).ConfigureAwait(false);
         return versions
             .Where(version => version.ProjectId == projectId
@@ -261,7 +263,7 @@ public sealed class ModrinthClient : IDisposable
             throw new ArgumentException("Minecraft filter must be null or an exact version.", nameof(minecraft));
         var parameters = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["loaders"] = JsonSerializer.Serialize(new[] { "fabric", "minecraft" }, HakoJsonContext.Default.StringArray),
+            ["loaders"] = JsonSerializer.Serialize(new[] { "fabric", "minecraft", "forge", "neoforge", "quilt" }, HakoJsonContext.Default.StringArray),
             ["include_changelog"] = "false"
         };
         if (minecraft is not null)
@@ -276,7 +278,7 @@ public sealed class ModrinthClient : IDisposable
             .Where(version => version.ProjectId == projectId
                 && version.Files.Any(file => file.IsInstallable(".mrpack"))
                 && version.Loaders.Count > 0
-                && version.Loaders.All(loader => loader is "fabric" or "minecraft")
+                && version.Loaders.All(ModpackManifest.SupportsLoader)
                 && (minecraft is null || version.GameVersions.Contains(minecraft, StringComparer.Ordinal))
                 && ChannelPriority(version.VersionType) >= 0)
             .OrderBy(version => ChannelPriority(version.VersionType))
@@ -286,11 +288,12 @@ public sealed class ModrinthClient : IDisposable
     }
 
     public async Task<ModrinthVersion?> GetLatestVersionAsync(string projectId, ModrinthContentKind kind,
-        string minecraft, string? channel = null, CancellationToken cancellationToken = default)
+        string minecraft, string? channel = null, CancellationToken cancellationToken = default,
+        InstanceModLoader family = InstanceModLoader.Fabric)
     {
         if (channel is not null && ChannelPriority(channel) < 0)
             throw new ArgumentException("Unknown Modrinth release channel.", nameof(channel));
-        var versions = await GetCompatibleVersionsAsync(projectId, kind, minecraft, cancellationToken).ConfigureAwait(false);
+        var versions = await GetCompatibleVersionsAsync(projectId, kind, minecraft, cancellationToken, family).ConfigureAwait(false);
         return versions.FirstOrDefault(version => channel is null || version.VersionType == channel);
     }
 
@@ -415,20 +418,23 @@ public sealed class ModrinthClient : IDisposable
     /// <summary>Looks up the latest compatible release, beta, then alpha version for each SHA-512.</summary>
     public async Task<IReadOnlyDictionary<string, ModrinthVersion>> LatestVersionsAsync(
         IReadOnlyList<string> hashes, ModrinthContentKind kind, string minecraft,
-        CancellationToken cancellationToken = default) =>
-        await LatestVersionsCoreAsync(hashes, kind, minecraft, publishedAfter: null, cancellationToken).ConfigureAwait(false);
+        CancellationToken cancellationToken = default,
+        InstanceModLoader family = InstanceModLoader.Fabric) =>
+        await LatestVersionsCoreAsync(hashes, kind, minecraft, publishedAfter: null, cancellationToken, family).ConfigureAwait(false);
 
     internal Task<IReadOnlyDictionary<string, ModrinthVersion>> LatestVersionsAfterAsync(
         IReadOnlyList<string> hashes, ModrinthContentKind kind, string minecraft,
-        IReadOnlyDictionary<string, DateTimeOffset> publishedAfter, CancellationToken cancellationToken = default) =>
-        LatestVersionsCoreAsync(hashes, kind, minecraft, publishedAfter, cancellationToken);
+        IReadOnlyDictionary<string, DateTimeOffset> publishedAfter, CancellationToken cancellationToken = default,
+        InstanceModLoader family = InstanceModLoader.Fabric) =>
+        LatestVersionsCoreAsync(hashes, kind, minecraft, publishedAfter, cancellationToken, family);
 
     private async Task<IReadOnlyDictionary<string, ModrinthVersion>> LatestVersionsCoreAsync(
         IReadOnlyList<string> hashes, ModrinthContentKind kind, string minecraft,
-        IReadOnlyDictionary<string, DateTimeOffset>? publishedAfter, CancellationToken cancellationToken)
+        IReadOnlyDictionary<string, DateTimeOffset>? publishedAfter, CancellationToken cancellationToken,
+        InstanceModLoader family)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(minecraft);
-        var loader = Loader(kind);
+        var loader = Loader(kind, family);
         var remaining = hashes.Where(hash => IsHash(hash, 128)).Select(hash => hash.ToLowerInvariant())
             .Distinct(StringComparer.OrdinalIgnoreCase).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var result = new Dictionary<string, ModrinthVersion>(StringComparer.OrdinalIgnoreCase);
@@ -796,9 +802,9 @@ public sealed class ModrinthClient : IDisposable
 
     private static bool IsProjectId(string? id) => !string.IsNullOrEmpty(id) && id.All(char.IsAsciiLetterOrDigit);
 
-    private static string Loader(ModrinthContentKind kind) => kind switch
+    internal static string Loader(ModrinthContentKind kind, InstanceModLoader family) => kind switch
     {
-        ModrinthContentKind.Mod => "fabric",
+        ModrinthContentKind.Mod => family.Id(),
         ModrinthContentKind.ResourcePack => "minecraft",
         ModrinthContentKind.Datapack => "datapack",
         _ => throw new ArgumentOutOfRangeException(nameof(kind))

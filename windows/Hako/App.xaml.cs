@@ -144,7 +144,7 @@ public partial class App : Application
             new GameProcessRunner(), playtime: _playtime);
         var content = new InstanceContent(InstanceStore);
         var contentController = new InstanceContentController(InstanceStore, content, modrinth, fabric,
-            confirmSelection: HakoDialogs.ConfirmContentAsync);
+            confirmSelection: HakoDialogs.ConfirmContentAsync, mojang: mojang);
         var worlds = new InstanceWorlds(InstanceStore);
         var screenshots = new InstanceScreenshots(InstanceStore);
         var backups = new InstanceBackup(InstanceStore, content);
