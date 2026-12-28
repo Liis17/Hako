@@ -433,11 +433,12 @@ Hako</value></data>
   <data name="ContentCatalogLoading" xml:space="preserve"><value>Searching projects…</value></data>
   <data name="ContentCatalogNoResults" xml:space="preserve"><value>No projects found.</value></data>
   <data name="ContentCatalogRetry" xml:space="preserve"><value>Retry</value></data>
+  <data name="ContentCatalogAddBeta" xml:space="preserve"><value>Add beta</value></data>
   <data name="ContentCatalogAdd" xml:space="preserve"><value>Add</value></data>
   <data name="ContentCatalogInstalled" xml:space="preserve"><value>Installed</value></data>
   <data name="ContentCatalogAdding" xml:space="preserve"><value>Adding…</value></data>
   <data name="ContentCatalogBusy" xml:space="preserve"><value>Wait for the current content operation to finish.</value></data>
-  <data name="ContentCatalogNoRelease" xml:space="preserve"><value>No compatible stable version. Check beta and alpha versions in the menu.</value></data>
+  <data name="ContentCatalogNoRelease" xml:space="preserve"><value>No compatible release or beta. Check the menu for alpha versions.</value></data>
   <data name="ContentCatalogVersionsLoading" xml:space="preserve"><value>Checking versions…</value></data>
   <data name="ContentCatalogInstallBeta" xml:space="preserve"><value>Install beta {0}</value></data>
   <data name="ContentCatalogInstallAlpha" xml:space="preserve"><value>Install alpha {0}</value></data>

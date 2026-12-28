@@ -14,6 +14,8 @@ namespace Hako;
 public sealed partial class ModrinthCatalogView : UserControl
 {
     private readonly ObservableCollection<ModrinthCatalogRow> _rows = [];
+    private readonly SemaphoreSlim _versionSlots = new(3);
+    private readonly Dictionary<string, string?> _channels = new(StringComparer.Ordinal);
     private LauncherServices? _services;
     private GameInstance? _instance;
     private InstanceContentTarget _target = InstanceContentTarget.Mods;
@@ -48,6 +50,11 @@ public sealed partial class ModrinthCatalogView : UserControl
         InitializeComponent();
         SearchBox.TextChanged += SearchBox_TextChanged;
         ProjectsRepeater.ItemsSource = _rows;
+        ProjectsRepeater.ElementPrepared += (sender, args) =>
+        {
+            var index = args.Index;
+            DispatcherQueue.TryEnqueue(() => _ = CheckChannelAsync(index));
+        };
         CatalogPagination.Watch(CatalogScroll, ProjectsRepeater, LoadNextPage);
         SortBox.SelectedIndex = 0;
         _searchTimer = DispatcherQueue.CreateTimer();
@@ -129,6 +136,7 @@ public sealed partial class ModrinthCatalogView : UserControl
         }
         if (active)
         {
+            _channels.Clear();
             _activeCancellation = new CancellationTokenSource();
             _contentState = _services?.ContentController.GetState(_instance?.Id ?? Guid.Empty, _target) ?? new InstanceContentState();
             RefreshRows();
@@ -378,18 +386,59 @@ public sealed partial class ModrinthCatalogView : UserControl
     private ModrinthSort SelectedSort() => SortBox.SelectedItem is ComboBoxItem { Tag: string value }
         && Enum.TryParse<ModrinthSort>(value, out var sort) ? sort : ModrinthSort.Relevance;
 
+    private async Task CheckChannelAsync(int index)
+    {
+        if (!_active || _activeCancellation is not { } lifetime || _services is not { } services
+            || _instance is not { } instance || index >= _rows.Count || _rows[index].Installed) return;
+        var id = _rows[index].Project.Id;
+        if (!_channels.TryAdd(id, null)) return;
+        var token = lifetime.Token;
+        try
+        {
+            await _versionSlots.WaitAsync(token);
+            try
+            {
+                token.ThrowIfCancellationRequested();
+                var current = _rows.FirstOrDefault(item => item.Project.Id == id);
+                if (current is null || current.Installed || ProjectsRepeater.TryGetElement(_rows.IndexOf(current)) is null)
+                {
+                    _channels.Remove(id);
+                    return;
+                }
+                // The client prioritizes compatible releases over betas regardless of publication date.
+                var version = await services.Modrinth.GetLatestVersionAsync(id, _kind, instance.VersionID,
+                    cancellationToken: token, family: instance.ModLoader);
+                if (token.IsCancellationRequested) return;
+                _channels[id] = version?.VersionType ?? "";
+            }
+            finally { _versionSlots.Release(); }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
+        catch (Exception)
+        {
+            if (token.IsCancellationRequested) return;
+            // A failed lookup must never opt the user into a pre-release.
+            _channels[id] = "release";
+        }
+
+        var row = _rows.FirstOrDefault(item => item.Project.Id == id);
+        if (row is not null) RefreshRow(_rows.IndexOf(row));
+    }
+
     private void RefreshRows(int start = 0)
     {
-        if (_rows.Count == 0) return;
-        var canInstall = BlockReason() is null && !_contentState.IsBusy && !_contentState.IsCheckingUpdates;
-        for (var index = start; index < _rows.Count; index++)
-        {
-            var project = _rows[index].Project;
-            _rows[index] = new ModrinthCatalogRow(project,
-                installed: _installed.Contains(project.Id),
-                isBusy: _contentState.IsBusy && (_addingProjectId ?? _contentState.CurrentProjectId) == project.Id,
-                canInstall: canInstall, blockReason: BlockReason());
-        }
+        for (var index = start; index < _rows.Count; index++) RefreshRow(index);
+    }
+
+    private void RefreshRow(int index)
+    {
+        var project = _rows[index].Project;
+        var blocked = BlockReason();
+        _rows[index] = new ModrinthCatalogRow(project,
+            installed: _installed.Contains(project.Id),
+            isBusy: _contentState.IsBusy && (_addingProjectId ?? _contentState.CurrentProjectId) == project.Id,
+            canInstall: blocked is null && !_contentState.IsBusy && !_contentState.IsCheckingUpdates,
+            channel: _channels.GetValueOrDefault(project.Id), blockReason: blocked);
     }
 
     private async void ProjectLink_Click(object sender, RoutedEventArgs e)
@@ -405,8 +454,8 @@ public sealed partial class ModrinthCatalogView : UserControl
 
     private async void AddButton_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.Tag is not ModrinthProject project) return;
-        await InstallProjectAsync(project, "release", _searchGeneration);
+        if ((sender as FrameworkElement)?.Tag is not ModrinthCatalogRow { AddEnabled: true } row) return;
+        await InstallProjectAsync(row.Project, row.AddChannel, _searchGeneration);
     }
 
     private async void ChannelMenuButton_Click(object sender, RoutedEventArgs e)
@@ -441,13 +490,6 @@ public sealed partial class ModrinthCatalogView : UserControl
             alpha.IsEnabled = canInstall && alphaVersion is not null;
             beta.Click += async (_, _) => await InstallProjectAsync(project, "beta", generation);
             alpha.Click += async (_, _) => await InstallProjectAsync(project, "alpha", generation);
-            var row = _rows.FirstOrDefault(item => item.Project.Id == project.Id);
-            if (row is not null && versions.All(version => version.VersionType != "release"))
-            {
-                var index = _rows.IndexOf(row);
-                _rows[index] = new ModrinthCatalogRow(project, row.Installed, row.IsBusy, row.AddEnabled,
-                    HakoStrings.Get("ContentCatalogNoRelease"));
-            }
         }
         catch (OperationCanceledException) { }
         catch (Exception)
@@ -524,7 +566,7 @@ public sealed partial class ModrinthCatalogView : UserControl
 public sealed class ModrinthCatalogRow
 {
     public ModrinthCatalogRow(ModrinthProject project, bool installed = false, bool isBusy = false,
-        bool canInstall = true, string? releaseHint = null, string? blockReason = null)
+        bool canInstall = true, string? channel = null, string? blockReason = null)
     {
         Project = project;
         Title = project.Title;
@@ -535,12 +577,15 @@ public sealed class ModrinthCatalogRow
         PlaceholderGlyph = project.ProjectType == "mod" ? "\uE8A5" : "\uE8B7";
         Installed = installed;
         IsBusy = isBusy;
-        AddText = HakoStrings.Get(installed ? "ContentCatalogInstalled" : "ContentCatalogAdd");
-        AddEnabled = !installed && !isBusy && canInstall;
-        AddHint = blockReason ?? (canInstall ? "" : HakoStrings.Get("ContentCatalogBusy"));
+        AddChannel = channel == "beta" ? "beta" : "release";
+        AddText = HakoStrings.Get(installed ? "ContentCatalogInstalled"
+            : AddChannel == "beta" ? "ContentCatalogAddBeta" : "ContentCatalogAdd");
+        AddEnabled = !installed && !isBusy && canInstall && (channel is "release" or "beta");
+        AddHint = blockReason ?? (!canInstall ? HakoStrings.Get("ContentCatalogBusy")
+            : channel is null && !installed ? HakoStrings.Get("ContentCatalogVersionsLoading") : "");
         MenuEnabled = !installed && !isBusy && canInstall;
         ChannelMenuHint = blockReason ?? HakoStrings.Get("ContentCatalogVersionsLoading");
-        ReleaseHint = releaseHint ?? "";
+        ReleaseHint = !installed && (channel is "alpha" or "") ? HakoStrings.Get("ContentCatalogNoRelease") : "";
         ReleaseHintVisibility = ReleaseHint.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
@@ -556,6 +601,7 @@ public sealed class ModrinthCatalogRow
     public bool IsBusy { get; }
     public Visibility AddingVisibility => IsBusy ? Visibility.Visible : Visibility.Collapsed;
     public string AddingText => IsBusy ? HakoStrings.Get("ContentCatalogAdding") : "";
+    public string AddChannel { get; }
     public string AddText { get; }
     public bool AddEnabled { get; }
     public string AddHint { get; }

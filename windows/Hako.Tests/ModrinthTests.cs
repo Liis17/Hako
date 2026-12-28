@@ -166,6 +166,26 @@ public sealed class ModrinthTests
     }
 
     [TestMethod]
+    [DataRow("fabric", "1.20.4", "release")]
+    [DataRow("forge", "1.20.4", "beta")]
+    [DataRow("fabric", "1.20.5", "beta")]
+    public async Task CatalogPrefersCompatibleReleaseOverNewerBeta(string loader, string game, string expected)
+    {
+        using var temporary = new TemporaryDirectory();
+        var file = FileJson("mod.jar", Encoding.UTF8.GetBytes("mod"));
+        var json = "[" + string.Join(',',
+            VersionJson("stable", "release", "2025-01-01T00:00:00Z", [game], [loader], [file]),
+            VersionJson("preview", "beta", "2025-02-01T00:00:00Z", ["1.20.4"], ["fabric"], [file]),
+            VersionJson("early", "alpha", "2025-03-01T00:00:00Z", ["1.20.4"], ["fabric"], [file])) + "]";
+        using var client = new ModrinthClient(new HttpClient(new CallbackHttpHandler((_, _) =>
+            Task.FromResult(TestData.Json(HttpStatusCode.OK, json)))), ApiBase, cacheRoot: temporary.Root);
+
+        var version = await client.GetLatestVersionAsync("project123", ModrinthContentKind.Mod, "1.20.4");
+
+        Assert.AreEqual(expected, version?.VersionType);
+    }
+
+    [TestMethod]
     public async Task CompatibleVersionsUseActualVersionsFilesAndReleaseDateOrder()
     {
         using var temporary = new TemporaryDirectory();

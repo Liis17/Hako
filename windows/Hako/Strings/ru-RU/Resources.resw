@@ -433,11 +433,12 @@
   <data name="ContentCatalogLoading" xml:space="preserve"><value>Ищем проекты…</value></data>
   <data name="ContentCatalogNoResults" xml:space="preserve"><value>Ничего не найдено.</value></data>
   <data name="ContentCatalogRetry" xml:space="preserve"><value>Повторить</value></data>
+  <data name="ContentCatalogAddBeta" xml:space="preserve"><value>Добавить бету</value></data>
   <data name="ContentCatalogAdd" xml:space="preserve"><value>Добавить</value></data>
   <data name="ContentCatalogInstalled" xml:space="preserve"><value>Установлен</value></data>
   <data name="ContentCatalogAdding" xml:space="preserve"><value>Добавление</value></data>
   <data name="ContentCatalogBusy" xml:space="preserve"><value>Дождитесь завершения текущей операции с контентом.</value></data>
-  <data name="ContentCatalogNoRelease" xml:space="preserve"><value>Нет совместимой стабильной версии. Проверьте бета- и альфа-версии в меню.</value></data>
+  <data name="ContentCatalogNoRelease" xml:space="preserve"><value>Нет совместимого релиза или беты. Альфа-версии можно проверить в меню.</value></data>
   <data name="ContentCatalogVersionsLoading" xml:space="preserve"><value>Проверяем версии…</value></data>
   <data name="ContentCatalogInstallBeta" xml:space="preserve"><value>Установить бету {0}</value></data>
   <data name="ContentCatalogInstallAlpha" xml:space="preserve"><value>Установить альфу {0}</value></data>
