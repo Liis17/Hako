@@ -64,30 +64,34 @@ final class MinecraftSkinScene {
             entities.append(entity)
         }
 
-        var cape: Entity?
         if let capeImage = skin.capeImage {
             let capeTexture = try await TextureResource(
                 image: capeImage, options: .init(semantic: .color, mipmapsMode: .none)
             )
             try Task.checkCancellation()
             guard requestedRevision == revision else { throw CancellationError() }
-            cape = try Self.cuboid(
+            // После разворота сохраняем яркость граней относительно тела.
+            var capeMaterials = Self.materials(for: capeTexture)
+            capeMaterials.swapAt(0, 1)
+            capeMaterials.swapAt(2, 3)
+            let cape = try Self.cuboid(
                 size: .init(10, 16, 1), uv: .zero, inflation: 0,
-                materials: Self.materials(for: capeTexture), textureSize: .init(64, 32)
+                materials: capeMaterials, textureSize: .init(64, 32)
             )
             let pivot = Entity()
             pivot.position = .init(0, 8 / 16, -2.75 / 16)
-            cape?.position = .init(0, -8 / 16, 0)
-            if let cape { pivot.addChild(cape) }
-            self.capePivot = pivot
-            cape = pivot
+            // Область (1, 1) смотрит наружу. Наклон при ходьбе меняется только у pivot.
+            cape.orientation = simd_quatf(angle: .pi, axis: .init(0, 1, 0))
+            cape.position = .init(0, -8 / 16, 0)
+            pivot.addChild(cape)
+            capePivot = pivot
         } else {
             capePivot = nil
         }
 
         root.children.removeAll()
         for entity in entities { root.addChild(entity) }
-        if let cape { root.addChild(cape) }
+        if let capePivot { root.addChild(capePivot) }
         limbs = Array(entities.dropFirst(2))
         pose()
     }
