@@ -118,7 +118,7 @@ internal static class BackupRestoreDialog
         {
             layout.Children.Add(new TextBlock
             {
-                Text = HakoStrings.Get("RestoreJavaRequired"),
+                Text = HakoStrings.Get(manifest.Profile.LoaderProfileSHA1 is null ? "RestoreJavaRequired" : "RestoreLoaderRequired"),
                 TextWrapping = TextWrapping.Wrap
             });
         }
@@ -166,7 +166,8 @@ internal static class BackupRestoreDialog
         if (staged.NeedsJavaInstallation)
         {
             var confirmation = await HakoDialogs.ConfirmAsync(
-                HakoStrings.Get("RestoreJavaTitle"), HakoStrings.Get("RestoreJavaConfirmation"),
+                HakoStrings.Get("RestoreJavaTitle"), HakoStrings.Get(manifest.Profile.LoaderProfileSHA1 is null
+                    ? "RestoreJavaConfirmation" : "RestoreLoaderRequired"),
                 HakoStrings.Get("RestoreContinue"), HakoStrings.Get("RestoreCancel"));
             if (confirmation != ContentDialogResult.Primary) return null;
         }
@@ -320,10 +321,10 @@ internal static class BackupRestoreDialog
             || target.SelectedItem is not ComboBoxItem { Tag: GameInstance selectedTarget }) return null;
 
         var source = manifest.SourceInstance;
-        var targetLoader = selectedTarget.ModLoader == InstanceModLoader.Fabric ? "fabric" : "vanilla";
+        var targetLoader = selectedTarget.ModLoader.Id();
         var sourceDiffers = !string.Equals(selectedTarget.VersionID, source.MinecraftVersion, StringComparison.Ordinal)
             || !string.Equals(targetLoader, source.ModLoader, StringComparison.Ordinal)
-            || targetLoader == "fabric" && !string.Equals(selectedTarget.FabricConfiguration?.LoaderVersion,
+            || !string.Equals(selectedTarget.EffectiveLoaderVersion,
                 source.LoaderVersion, StringComparison.Ordinal);
         if (sourceDiffers)
         {
@@ -358,10 +359,10 @@ internal static class BackupRestoreDialog
     }
 
     private static string BuildTargetName(GameInstance instance) =>
-        $"{instance.Name} · Minecraft {instance.VersionID} · {LoaderName(instance.ModLoader == InstanceModLoader.Fabric ? "fabric" : "vanilla", instance.FabricConfiguration?.LoaderVersion)}";
+        $"{instance.Name} · Minecraft {instance.VersionID} · {LoaderName(instance.ModLoader.Id(), instance.EffectiveLoaderVersion)}";
 
-    private static string LoaderName(string loader, string? version) => loader == "fabric"
-        ? $"{HakoStrings.Get("RestoreFabric")} {version}"
+    private static string LoaderName(string loader, string? version) => loader != "vanilla"
+        ? $"{ModLoaders.Parse(loader)} {version}"
         : HakoStrings.Get("RestoreVanilla");
 
     private static Task ShowFailureAsync(RestoreArchiveFailure failure)

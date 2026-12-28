@@ -19,7 +19,7 @@ public sealed class McpTests
     private static readonly string[] ToolNames =
     [
         "list_instances", "get_instance", "list_mods", "list_resource_packs", "list_worlds", "launch_instance", "read_game_console",
-        "list_minecraft_versions", "list_fabric_loaders", "create_instance", "search_modpacks", "list_modpack_versions",
+        "list_minecraft_versions", "list_fabric_loaders", "list_loaders", "create_instance", "search_modpacks", "list_modpack_versions",
         "install_modpack", "backup_instance", "backup_world", "get_operation"
     ];
 
@@ -182,7 +182,7 @@ public sealed class McpTests
         Assert.AreEqual("InstallationErrorStorageInvalidBuildName", await server.CallErrorAsync("create_instance",
             new { name = "../x", minecraft_version = "1.21.4", loader = "vanilla" }));
         StringAssert.Contains(await server.CallErrorAsync("create_instance",
-            new { name = "Build", minecraft_version = "1.21.4", loader = "forge" }), "loader");
+            new { name = "Build", minecraft_version = "1.21.4", loader = "unknown" }), "loader");
     }
 
     [TestMethod]
@@ -424,6 +424,20 @@ public sealed class McpTests
         Assert.AreEqual("failed", operation.GetProperty("status").GetString());
         Assert.AreEqual(nameof(BackupFailureReason.BuildNotReady), operation.GetProperty("error").GetString());
         Assert.AreEqual(JsonValueKind.Null, operation.GetProperty("path").ValueKind);
+    }
+
+    [TestMethod]
+    public async Task LoaderToolsPinForgeWithoutFabricApi()
+    {
+        await using var server = await McpTestContext.StartAsync();
+        var loaders = await server.CallAsync("list_loaders", new { minecraft_version = "1.21.4", loader = "forge" });
+        Assert.AreEqual("54.1.0", loaders.GetProperty("loaders")[0].GetProperty("version").GetString());
+        var created = await server.CallAsync("create_instance",
+            new { name = "Forge", minecraft_version = "1.21.4", loader = "forge" });
+        var instance = server.Store.List().Single(item => item.Id == created.GetProperty("instance_id").GetGuid());
+        Assert.AreEqual(InstanceModLoader.Forge, instance.ModLoader);
+        Assert.AreEqual("54.1.0", instance.LoaderVersion);
+        Assert.IsNull(instance.FabricConfiguration);
     }
 
     [TestMethod]

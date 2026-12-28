@@ -122,8 +122,8 @@ public sealed class WorldBackup
                         instance.Name,
                         instance.FolderName,
                         instance.VersionID,
-                        instance.ModLoader == InstanceModLoader.Fabric ? "fabric" : "vanilla",
-                        instance.FabricConfiguration?.LoaderVersion),
+                        instance.ModLoader.Id(),
+                        instance.EffectiveLoaderVersion),
                     Datapacks = packs
                 };
 

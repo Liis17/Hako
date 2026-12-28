@@ -19,14 +19,14 @@ internal enum VersionChangeDecision
 }
 
 /// <summary>
-/// Picks another Minecraft version and Fabric Loader for a build, then shows the compatibility plan and lets the user
+/// Picks another Minecraft and loader version for a build, then shows the compatibility plan and lets the user
 /// cancel, remove incompatible content or keep it disabled.
 /// </summary>
 internal static class InstanceVersionChangeDialog
 {
     public static async Task<VersionChangeSelection?> PickAsync(LauncherServices services, GameInstance instance)
     {
-        var fabric = instance.ModLoader == InstanceModLoader.Fabric;
+        var hasLoader = instance.ModLoader != InstanceModLoader.Vanilla;
         var pinned = Enum.TryParse<GameArchitecture>(instance.Architecture, out var architecture) ? architecture : (GameArchitecture?)null;
         var lifetime = new CancellationTokenSource();
         CancellationTokenSource? check = null;
@@ -51,7 +51,7 @@ internal static class InstanceVersionChangeDialog
         content.Children.Add(new TextBlock { Text = HakoStrings.Get("VersionChangeGameVersion"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         content.Children.Add(versionBox);
         content.Children.Add(snapshots);
-        if (fabric)
+        if (hasLoader)
         {
             content.Children.Add(new TextBlock { Text = HakoStrings.Get("VersionChangeLoaderVersion"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
             content.Children.Add(loaderBox);
@@ -82,8 +82,8 @@ internal static class InstanceVersionChangeDialog
         {
             var loader = SelectedLoader();
             dialog.IsPrimaryButtonEnabled = prepared is not null
-                && (!fabric || loader is not null)
-                && (prepared.Version.Id != instance.VersionID || fabric && loader != instance.FabricConfiguration?.LoaderVersion);
+                && (!hasLoader || loader is not null)
+                && (prepared.Version.Id != instance.VersionID || hasLoader && loader != instance.EffectiveLoaderVersion);
         }
 
         void FillVersions()
@@ -117,14 +117,16 @@ internal static class InstanceVersionChangeDialog
                 var candidate = pinned is { } value
                     ? await services.Mojang.PrepareAsync(entry, value, token)
                     : await services.Mojang.PrepareAsync(entry, token);
-                if (fabric)
+                if (hasLoader)
                 {
                     var java = candidate.Manifest.Java.MajorVersion;
-                    var loaders = instance.FabricConfiguration?.Api is not null
+                    var loaders = instance.ModLoader.UsesLoaderProfile()
+                        ? await LoaderCatalog.VersionsAsync(services.Mojang, instance.ModLoader, entry.Id, token)
+                        : instance.FabricConfiguration?.Api is not null
                         ? (await services.Fabric.PrepareAsync(entry.Id, java, token)).Loaders
                         : await services.Fabric.GetLoaderVersionsAsync(entry.Id, token);
                     if (token.IsCancellationRequested) return;
-                    var current = instance.FabricConfiguration?.LoaderVersion;
+                    var current = instance.EffectiveLoaderVersion;
                     var items = loaders.Select(loader => new ComboBoxItem
                     {
                         Content = loader.Version + (loader.Stable ? HakoStrings.Get("CreationFabricLoaderStable") : ""),
@@ -135,7 +137,7 @@ internal static class InstanceVersionChangeDialog
                         ?? items.FirstOrDefault(item => loaders.First(loader => loader.Version == (string)item.Tag).Stable)
                         ?? items.FirstOrDefault();
                     loaderBox.IsEnabled = items.Count > 0;
-                    if (items.Count == 0) throw new MojangException(MojangError.Unsupported, "No Fabric Loader supports this version.");
+                    if (items.Count == 0) throw new MojangException(MojangError.LoaderUnavailable, "No compatible loader for this version.");
                 }
 
                 if (token.IsCancellationRequested) return;
@@ -161,7 +163,7 @@ internal static class InstanceVersionChangeDialog
             var current = catalog.Versions.FirstOrDefault(version => version.Id == instance.VersionID);
             var target = catalog.Versions.FirstOrDefault(version => version.Id == prepared.Version.Id);
             var downgrade = string.CompareOrdinal(target?.ReleaseTime, current?.ReleaseTime) < 0 && current?.ReleaseTime is not null;
-            selection = new VersionChangeSelection(prepared, fabric ? SelectedLoader() : null, downgrade);
+            selection = new VersionChangeSelection(prepared, hasLoader ? SelectedLoader() : null, downgrade);
         };
         dialog.Opened += async (_, _) =>
         {
@@ -218,7 +220,7 @@ internal static class InstanceVersionChangeDialog
             Foreground = Secondary()
         });
 
-        var target = plan.Minecraft.Version.Id + (plan.FabricConfiguration is { } fabric ? " · Fabric " + fabric.LoaderVersion : "");
+        var target = plan.Minecraft.Version.Id + (plan.LoaderVersion is { } loader ? $" · {plan.ModLoader} {loader}" : "");
         var dialog = new ContentDialog
         {
             Title = string.Format(HakoStrings.Get("VersionChangeResultTitle"), target),

@@ -159,6 +159,7 @@ public sealed partial class InstanceContentController
     private readonly InstanceContent _content;
     private readonly ModrinthClient _modrinth;
     private readonly FabricClient _fabric;
+    private readonly MojangClient? _mojang;
     private readonly ContentConfirmationCallback? _confirm;
     private readonly ContentConfirmationSelectionCallback? _confirmSelection;
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _operationGates = new();
@@ -169,12 +170,13 @@ public sealed partial class InstanceContentController
 
     public InstanceContentController(InstanceStore store, InstanceContent content, ModrinthClient modrinth,
         FabricClient fabric, ContentConfirmationCallback? confirm = null,
-        ContentConfirmationSelectionCallback? confirmSelection = null)
+        ContentConfirmationSelectionCallback? confirmSelection = null, MojangClient? mojang = null)
     {
         _store = store;
         _content = content;
         _modrinth = modrinth;
         _fabric = fabric;
+        _mojang = mojang;
         _confirm = confirm;
         _confirmSelection = confirmSelection;
     }
@@ -448,7 +450,7 @@ public sealed partial class InstanceContentController
         {
             operation.Touch(target);
             var instance = FindInstance(instanceId);
-            if (target.Kind == ModrinthContentKind.Mod && instance.ModLoader != InstanceModLoader.Fabric)
+            if (target.Kind == ModrinthContentKind.Mod && instance.ModLoader == InstanceModLoader.Vanilla)
                 throw ControllerException.With(ContentFailureCode.ModRequiresFabric);
             if (target.Kind == ModrinthContentKind.Mod
                 && instance.State is InstanceInstallationState.Queued or InstanceInstallationState.Installing)
@@ -521,19 +523,19 @@ public sealed partial class InstanceContentController
         ModrinthContentKind? requestedVersionKind = null)
     {
         var targetKind = target.Kind;
-        if (targetKind == ModrinthContentKind.Mod && instance.ModLoader != InstanceModLoader.Fabric)
+        if (targetKind == ModrinthContentKind.Mod && instance.ModLoader == InstanceModLoader.Vanilla)
             throw ControllerException.With(ContentFailureCode.ModRequiresFabric);
         if (channel is not null && channel is not ("release" or "beta" or "alpha"))
             throw ControllerException.With(ContentFailureCode.InvalidChannel);
 
         operation.SetCurrentProject(project.Id);
         var version = requestedVersion ?? await _modrinth.GetLatestVersionAsync(project.Id, targetKind,
-            instance.VersionID, channel, cancellationToken).ConfigureAwait(false);
+            instance.VersionID, channel, cancellationToken, instance.ModLoader).ConfigureAwait(false);
         var file = requestedFile ?? version?.InstallableFile(targetKind);
         var versionKind = requestedVersionKind ?? targetKind;
         if (version is null || file is null || !file.IsInstallable(targetKind)
             || !version.GameVersions.Contains(instance.VersionID, StringComparer.Ordinal)
-            || !version.Loaders.Contains(Loader(versionKind), StringComparer.Ordinal))
+            || !version.Loaders.Contains(ModrinthClient.Loader(versionKind, instance.ModLoader), StringComparer.Ordinal))
             throw ControllerException.With(ContentFailureCode.NoCompatibleVersion,
                 ("projectId", project.Id), ("channel", channel ?? "latest"));
 
@@ -687,7 +689,7 @@ public sealed partial class InstanceContentController
                 ValidateStagedFile(staging, path);
                 ValidateTargetSnapshot(instance, root, download.Target);
                 operation.Touch(download.Target);
-                var origin = OriginFor(download);
+                var origin = OriginFor(download, instance.ModLoader);
                 if (download.IsRoot && replacing is { } replacement)
                 {
                     await _content.ReplaceUnderLeaseAsync(root, instance, replacement.Item, download.Target, path,
@@ -775,7 +777,7 @@ public sealed partial class InstanceContentController
 
                 var dependencyTarget = dependencyResolution.Target;
                 if (dependencyTarget.Kind == ModrinthContentKind.Mod
-                    && (instance.ModLoader != InstanceModLoader.Fabric
+                    && (instance.ModLoader == InstanceModLoader.Vanilla
                         || instance.State is InstanceInstallationState.Queued or InstanceInstallationState.Installing))
                 {
                     plan.Listed.Add(ProjectNote(dependency, ContentConfirmationNoteCode.RequiresFabric));
@@ -844,7 +846,7 @@ public sealed partial class InstanceContentController
         if (kind == ModrinthContentKind.Datapack && rootTarget.WorldId is null)
             return new DependencyTargetResolution(null, null, null, ContentConfirmationNoteCode.Unsupported);
         if (kind == ModrinthContentKind.Mod
-            && (instance.ModLoader != InstanceModLoader.Fabric
+            && (instance.ModLoader == InstanceModLoader.Vanilla
                 || instance.State is InstanceInstallationState.Queued or InstanceInstallationState.Installing))
             return new DependencyTargetResolution(null, null, null, ContentConfirmationNoteCode.RequiresFabric);
 
@@ -857,7 +859,7 @@ public sealed partial class InstanceContentController
         };
         if (target is null) return new DependencyTargetResolution(null, null, null, ContentConfirmationNoteCode.Unsupported);
         var version = await _modrinth.GetLatestVersionAsync(project.Id, kind.Value, instance.VersionID,
-            cancellationToken: cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken, family: instance.ModLoader).ConfigureAwait(false);
         var file = version?.InstallableFile(kind.Value);
         return version is null || file is null
             ? new DependencyTargetResolution(target, null, null, ContentConfirmationNoteCode.NoCompatibleVersion)
@@ -954,7 +956,7 @@ public sealed partial class InstanceContentController
             return;
         }
 
-        if (kind == ModrinthContentKind.Mod && instance.ModLoader != InstanceModLoader.Fabric)
+        if (kind == ModrinthContentKind.Mod && instance.ModLoader == InstanceModLoader.Vanilla)
         {
             ChangeState(key, revision, state => state with
             {
@@ -1052,7 +1054,7 @@ public sealed partial class InstanceContentController
                         .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
                     if (regularHashes.Length > 0)
                         foreach (var pair in await _modrinth.LatestVersionsAfterAsync(regularHashes, kind, instance.VersionID,
-                                     publishedAfter, cancellationToken)
+                                     publishedAfter, cancellationToken, instance.ModLoader)
                                      .ConfigureAwait(false)) latest[pair.Key] = pair.Value;
                     if (attached.Count > 0)
                         foreach (var pair in await _modrinth.LatestVersionsAfterAsync(attached.ToArray(), ModrinthContentKind.Datapack,
@@ -1588,20 +1590,12 @@ public sealed partial class InstanceContentController
         GameInstance instance)
     {
         var targets = new List<InstanceContentTarget>();
-        if (instance.ModLoader == InstanceModLoader.Fabric) targets.Add(InstanceContentTarget.Mods);
+        if (instance.ModLoader != InstanceModLoader.Vanilla) targets.Add(InstanceContentTarget.Mods);
         targets.Add(InstanceContentTarget.Packs);
         if (rootTarget.WorldId is not null)
             targets.Add(InstanceContentTarget.WorldDatapacks(rootTarget.WorldId));
         return targets;
     }
-
-    private static string Loader(ModrinthContentKind kind) => kind switch
-    {
-        ModrinthContentKind.Mod => "fabric",
-        ModrinthContentKind.ResourcePack => "minecraft",
-        ModrinthContentKind.Datapack => "datapack",
-        _ => throw new ArgumentOutOfRangeException(nameof(kind))
-    };
 
     private static string LogicalName(ModrinthContentKind kind, InstanceContentItem item) => kind == ModrinthContentKind.Mod
         ? item.LogicalName
@@ -1617,9 +1611,9 @@ public sealed partial class InstanceContentController
     private static ContentConfirmationProject ProjectNote(ModrinthProject project, ContentConfirmationNoteCode? code) =>
         new(project.Id, project.Title, project.IconUrl, code);
 
-    private static ModOrigin OriginFor(PlannedDownload download)
+    private static ModOrigin OriginFor(PlannedDownload download, InstanceModLoader family)
     {
-        if (download.Project.Id == FabricClient.FabricApiProjectId)
+        if (family == InstanceModLoader.Fabric && download.Project.Id == FabricClient.FabricApiProjectId)
         {
             var api = new FabricApiDescriptor(download.Project.Id, download.Version.Id, download.Version.VersionNumber,
                 download.Version.VersionType, download.File.Filename, download.File.Url.AbsoluteUri,

@@ -43,9 +43,11 @@ Parent: [[Index]]
 ## Инструменты
 
 - Чтение: `list_instances`, `get_instance`, `list_mods`, `list_resource_packs`, `list_worlds`, `read_game_console`,
-  `list_minecraft_versions`, `list_fabric_loaders`, `search_modpacks`, `list_modpack_versions`, `get_operation`.
+  `list_minecraft_versions`, `list_fabric_loaders`, `list_loaders`, `search_modpacks`, `list_modpack_versions`, `get_operation`.
 - Действия: `launch_instance`, `create_instance`, `install_modpack`, `backup_instance`, `backup_world`.
-- Имена инструментов и общие поля совпадают с macOS-клиентом ([[App/MCP-macOS]]); `architecture` есть только в Windows.
+- `list_loaders` принимает `minecraft_version` и `loader` (fabric, forge, neoforge, quilt). `create_instance`
+  также принимает vanilla. Пропущенная версия выбирается с приоритетом стабильных. У Forge в `loader_version` нет префикса игры.
+  Сохраняется совместимость с `list_fabric_loaders`. Поле `architecture` есть только в Windows ([[App/MCP-macOS]]).
 - Правила доступности запуска общие с кнопкой «Играть» (`PlayAvailability`). Удаления, остановки игры, восстановления и установки
   отдельных модов нет.
 - Ошибка операции — результат с `isError: true` на языке лаунчера; ошибки аргументов — на английском.

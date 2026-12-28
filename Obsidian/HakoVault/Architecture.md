@@ -272,7 +272,7 @@ Windows собирается на `windows-2025` с .NET 8/MSBuild для x64 и
 ## Windows-клиент
 
 Клиент для Windows в каталоге `windows/` реализует приветствие, независимый вход Hako через Telegram и вход в Microsoft по коду, главную с рейлом
-сборок и «Настройками», русский/английский язык, профиль с 3D-превью скина и выход. Vanilla- и Fabric-сборки
+сборок и «Настройками», русский/английский язык, профиль с 3D-превью скина и выход. Сборки Vanilla, Fabric, Forge, NeoForge и Quilt
 создаются и устанавливаются фоновой очередью (пауза, продолжение, повтор), настраиваются, удаляются и запускаются
 онлайн или в offline-mode. Есть локальные моды и ресурспаки, миры и датапаки, каталог Modrinth и импорт готовых
 модпаков Modrinth `.mrpack`, скриншоты, дублирование сборок и резервные копии `.hakobackup`/`.hakoworld`
@@ -317,7 +317,7 @@ Windows — 10 1809 (`TargetPlatformMinVersion` 10.0.17763.0); `app.manifest` о
   `AuthContracts`, `AccountSessionStore`, `HakoSessionStore`, `UserSettingsService`, `HakoPaths`, `HakoRootLock`, `Instances/`
   (`GameInstance`, `InstanceStorage`, `InstanceStore`, `InstanceScreenshots`, `InstanceFileTree`, `InstanceBackup`,
   `WorldBackup`, `InstallationCoordinator`, `ModpackCatalog`), `Minecraft/`
-  (`ModrinthClient`, `ModpackManifest`, `ModpackArchive`, `ModpackInstaller`, Mojang/Fabric install and launch logic), `Mcp/` ([[App/MCP-Windows|локальный MCP-сервер]]),
+  (`ModrinthClient`, `ModpackManifest`, `ModpackArchive`, `ModpackInstaller`, Mojang, Fabric, LoaderCatalog, ForgeProcessors, установка и запуск), `Mcp/` ([[App/MCP-Windows|локальный MCP-сервер]]),
   source-generated COM-корзина `RecycleBin`, `JsonContexts`.
 - `windows/Hako.Tests/` — `AppCoordinatorTests`, `PlaytimeTests`, `MicrosoftDeviceAuthTests`, `StorageTests`,
   `LocalizationResourcesTests`, `RedactionTests`, `MinecraftSkinTests`, `MinecraftSkinImageDecoderTests`,

@@ -1789,6 +1789,44 @@ public sealed class InstanceContentControllerTests
     }
 
     [TestMethod]
+    public async Task ForgeVersionChangeLeavesTheDuplicateAndLocalModsIntact()
+    {
+        await using var temporary = new TemporaryDirectory();
+        var (store, instance, root, content) = await CreateReadyInstanceAsync(temporary,
+            loader: "49.0.1", modLoader: InstanceModLoader.Forge);
+        await ImportAsync(temporary, content, instance, ModrinthContentKind.Mod, "local.jar", FabricJar("local", "{}"));
+        var copy = await store.DuplicateAsync(instance.Id);
+        using var server = new ModrinthServer();
+        using var modrinth = server.CreateModrinth(temporary.Paths);
+        using var fabric = server.CreateFabric(temporary.Paths);
+        using var http = new HttpClient(new CallbackHttpHandler((request, _) =>
+        {
+            Assert.AreEqual("maven.minecraftforge.net", request.RequestUri!.Host);
+            return Task.FromResult(new HttpResponseMessage
+            {
+                Content = new StringContent("<versions><version>1.21.1-52.1.0</version></versions>")
+            });
+        }));
+        using var mojang = new MojangClient(http);
+        var controller = new InstanceContentController(store, content, modrinth, fabric, mojang: mojang);
+        var target = Prepared("1.21.1", java: 21);
+        await Assert.ThrowsExactlyAsync<MojangException>(() =>
+            controller.PlanVersionChangeAsync(instance.Id, target, "21.1.200"));
+        using var plan = await controller.PlanVersionChangeAsync(instance.Id, target, "52.1.0");
+        Assert.AreEqual(VersionChangeItemStatus.Unknown, plan.Items.Single().Status);
+        var result = await controller.ApplyVersionChangeAsync(plan, VersionChangeIncompatibleAction.Disable);
+        Assert.IsTrue(result.Succeeded);
+        var changed = store.List().Single(item => item.Id == instance.Id);
+        Assert.AreEqual(InstanceModLoader.Forge, changed.ModLoader);
+        Assert.AreEqual("52.1.0", changed.LoaderVersion);
+        Assert.IsNull(changed.FabricConfiguration);
+        Assert.AreEqual(InstanceInstallationState.Queued, changed.State);
+        Assert.IsTrue(File.Exists(Path.Combine(root, "minecraft/mods/local.jar")));
+        Assert.AreEqual("49.0.1", store.List().Single(item => item.Id == copy.Id).LoaderVersion);
+        Assert.IsTrue(File.Exists(Path.Combine(store.GetInstanceDirectory(copy.Id), "minecraft/mods/local.jar")));
+    }
+
+    [TestMethod]
     public async Task VersionChangeRejectsUnsupportedTargets()
     {
         await using var temporary = new TemporaryDirectory();
@@ -1856,6 +1894,7 @@ public sealed class InstanceContentControllerTests
         {
             Name = name,
             ModLoader = modLoader,
+            LoaderVersion = modLoader.UsesLoaderProfile() ? loader : null,
             JavaMajorVersion = java,
             FabricConfiguration = modLoader == InstanceModLoader.Fabric ? new FabricConfiguration(loader) : null
         };

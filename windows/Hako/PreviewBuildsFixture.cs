@@ -686,6 +686,10 @@ internal static class PreviewBuildsFixture
             }
             if (uri.Host == "cdn.modrinth.com")
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(ModpackArchiveBytes) };
+            if (uri.Host == "maven.minecraftforge.net")
+                return Json("<versions><version>1.21.4-54.1.0</version><version>1.20.1-47.4.0</version></versions>");
+            if (uri.Host == "maven.neoforged.net") return Json("<versions><version>21.4.100</version></versions>");
+            if (uri.Host == "meta.quiltmc.org") return Json("""[{"loader":{"version":"0.27.1"}}]""");
             if (uri.Host == "fabric.fixture") return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
 
             var path = uri.AbsolutePath;

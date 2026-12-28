@@ -42,7 +42,8 @@ public sealed record MinecraftLaunchProfile(
     string? Id = null,
     IReadOnlyList<LibraryInstallation>? Libraries = null,
     IReadOnlyList<MojangArgument>? JvmArguments = null,
-    IReadOnlyList<MojangArgument>? GameArguments = null);
+    IReadOnlyList<MojangArgument>? GameArguments = null,
+    bool UsesPatchedClient = false);
 
 public sealed class MinecraftLaunchPlan
 {
@@ -182,8 +183,11 @@ public sealed class MinecraftLaunchPlan
             classpath.Add(InstanceStorage.ContainedPath("minecraft/libraries/" + library.Path, instanceRoot, allowBaseReparsePoint: true));
         }
 
-        classpath.Add(InstanceStorage.ContainedPath(
-            $"minecraft/versions/{manifest.Id}/{manifest.Id}.jar", instanceRoot, allowBaseReparsePoint: true));
+        // Forge and NeoForge load their patched game from libraries. Adding the original JAR
+        // exposes a second module exporting the same Minecraft packages.
+        if (profile?.UsesPatchedClient != true)
+            classpath.Add(InstanceStorage.ContainedPath(
+                $"minecraft/versions/{manifest.Id}/{manifest.Id}.jar", instanceRoot, allowBaseReparsePoint: true));
         var substitutions = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["auth_player_name"] = identity.Name,

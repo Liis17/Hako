@@ -70,7 +70,7 @@ public sealed partial class ModrinthCatalogView : UserControl
         var changed = previous?.Id != instance.Id || _target != target;
         var contextChanged = previous is null || _target != target || _targetName != targetName || previous.VersionID != instance.VersionID
             || previous.ModLoader != instance.ModLoader
-            || previous.FabricConfiguration?.LoaderVersion != instance.FabricConfiguration?.LoaderVersion;
+            || previous.EffectiveLoaderVersion != instance.EffectiveLoaderVersion;
         var queryChanged = changed || contextChanged;
         var wasActive = _active;
         var contentLocationChanged = previous is not null
@@ -160,7 +160,7 @@ public sealed partial class ModrinthCatalogView : UserControl
                 ? string.Format(HakoStrings.Get("ContentCatalogDatapackContext"), instance.Name,
                     _targetName ?? worldId, instance.VersionID)
                 : string.Format(HakoStrings.Get("ContentCatalogContext"),
-                    instance.ModLoader == InstanceModLoader.Fabric ? $"Fabric {instance.FabricConfiguration?.LoaderVersion}" : HakoStrings.Get("CreationLoaderVanilla"),
+                    InstanceText.LoaderTitle(instance),
                     instance.VersionID)
             : "";
         RefreshRows();
@@ -229,7 +229,7 @@ public sealed partial class ModrinthCatalogView : UserControl
         try
         {
             var page = await services.Modrinth.SearchAsync(SearchBox.Text, _kind, instance.VersionID,
-                SelectedSort(), offset, 20, cancellationToken);
+                SelectedSort(), offset, 20, cancellationToken, instance.ModLoader);
             if (!IsCurrentSearch(generation, cancellationToken)) return;
             if (reset || offset == 0) _rows.Clear();
             foreach (var project in page.Hits)
@@ -340,7 +340,7 @@ public sealed partial class ModrinthCatalogView : UserControl
     private string? BlockReason()
     {
         if (_services is not { } services || _instance is not { } instance) return null;
-        if (_kind == ModrinthContentKind.Mod && instance.ModLoader != InstanceModLoader.Fabric)
+        if (_kind == ModrinthContentKind.Mod && instance.ModLoader == InstanceModLoader.Vanilla)
             return HakoStrings.Get("ContentBlockedFabric");
         if (instance.State is InstanceInstallationState.Queued or InstanceInstallationState.Installing)
             return HakoStrings.Get("ContentBlockedInstall");
@@ -406,7 +406,7 @@ public sealed partial class ModrinthCatalogView : UserControl
         menu.ShowAt(button);
         try
         {
-            var versions = await services.Modrinth.GetCompatibleVersionsAsync(project.Id, _kind, instance.VersionID, token);
+            var versions = await services.Modrinth.GetCompatibleVersionsAsync(project.Id, _kind, instance.VersionID, token, instance.ModLoader);
             if (!_active || generation != _searchGeneration || menuGeneration != _menuGeneration || token.IsCancellationRequested) return;
             var betaVersion = versions.FirstOrDefault(version => version.VersionType == "beta");
             var alphaVersion = versions.FirstOrDefault(version => version.VersionType == "alpha");

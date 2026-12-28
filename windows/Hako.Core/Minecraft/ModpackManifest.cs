@@ -30,14 +30,27 @@ public sealed record ModpackManifest
     public string Minecraft => Dependencies.GetValueOrDefault("minecraft", "");
 
     [JsonIgnore]
-    public string? LoaderVersion => Dependencies.GetValueOrDefault("fabric-loader");
+    public InstanceModLoader ModLoader => Dependencies.Keys.FirstOrDefault(key => key != "minecraft") switch
+    {
+        "fabric-loader" => InstanceModLoader.Fabric,
+        "forge" => InstanceModLoader.Forge,
+        "neoforge" => InstanceModLoader.NeoForge,
+        "quilt-loader" => InstanceModLoader.Quilt,
+        _ => InstanceModLoader.Vanilla
+    };
+
+    [JsonIgnore]
+    public string? LoaderVersion => Dependencies.FirstOrDefault(pair => pair.Key != "minecraft").Value;
+
+    internal static bool SupportsLoader(string id) => id is "minecraft" or "fabric" or "forge" or "neoforge" or "quilt";
 
     public void Validate(ModpackArchiveLimits? limits = null)
     {
         limits ??= ModpackArchiveLimits.Default;
         if (FormatVersion != 1 || Game != "minecraft" || string.IsNullOrWhiteSpace(Minecraft)
             || Dependencies.Count is < 1 or > 2
-            || Dependencies.Keys.Any(key => key is not ("minecraft" or "fabric-loader"))
+            || Dependencies.Keys.Any(key => key is not ("minecraft" or "fabric-loader" or "forge" or "neoforge" or "quilt-loader"))
+            || ModLoader.UsesLoaderProfile() && !LoaderCatalog.IsValid(ModLoader, Minecraft, LoaderVersion)
             || Dependencies.Values.Any(string.IsNullOrWhiteSpace)
             || Files.Count > limits.MaximumEntries)
         {

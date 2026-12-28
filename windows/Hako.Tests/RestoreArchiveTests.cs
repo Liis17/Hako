@@ -19,6 +19,59 @@ public sealed class RestoreArchiveTests
     private static readonly byte[] TestIconPNG = [137, 80, 78, 71, 13, 10, 26, 10];
 
     [TestMethod]
+    public async Task NewLoaderArchivesVerifyProfileAndDiscardExecutableInputsEvenWithMatchingChecksums()
+    {
+        await using var temporary = new TemporaryDirectory();
+        var store = temporary.CreateStore();
+        await store.LoadAsync();
+        var fixture = CreateFixture(javaExecutable: "bin/javaw.exe");
+        var bytes = """
+            {"id":"neoforge-20.4.100","inheritsFrom":"1.20.4","mainClass":"Untrusted",
+             "libraries":[{"name":"example:untrusted:1"}]}
+            """u8.ToArray();
+        fixture = fixture with
+        {
+            Manifest = fixture.Manifest with
+            {
+                ModLoader = "neoforge",
+                LoaderVersion = "20.4.100",
+                Profile = fixture.Manifest.Profile with
+                {
+                    ArgumentSource = LaunchArgumentSource.Custom,
+                    Parameters = new InstanceParameters { JavaArguments = "-javaagent:untrusted.jar" },
+                    LoaderProfileSHA1 = Convert.ToHexString(SHA1.HashData(bytes))
+                }
+            }
+        };
+        var archive = Path.Combine(temporary.Root, "loader.hakobackup");
+        await WriteInstanceArchiveAsync(archive, fixture, additionalEntries: zip =>
+        {
+            AddEntry(zip, "minecraft/.hako-loader.json", bytes);
+            AddEntry(zip, "java/bin/java.exe", [1]);
+            AddEntry(zip, "minecraft/libraries/untrusted.jar", [2]);
+        });
+        var restore = CreateRestore(store);
+        var result = await restore.PrepareAsync(archive);
+        Assert.IsTrue(result.Succeeded, result.Failure?.Diagnostic);
+        Assert.IsTrue(result.Staged!.NeedsJavaInstallation);
+        var restored = await restore.CommitInstanceAsync(result.Staged, "Restored");
+        Assert.IsTrue(restored.Succeeded, restored.Failure?.Diagnostic);
+        Assert.AreEqual(InstanceInstallationState.Queued, restored.Instance!.State);
+        Assert.AreEqual(InstanceModLoader.NeoForge, restored.Instance.ModLoader);
+        Assert.AreEqual("20.4.100", restored.Instance.LoaderVersion);
+        Assert.AreEqual("", restored.Instance.Parameters.JavaArguments);
+        var root = store.GetInstanceDirectory(restored.Instance.Id);
+        Assert.IsFalse(File.Exists(Path.Combine(root, "minecraft/.hako-loader.json")));
+        Assert.IsFalse(Directory.Exists(Path.Combine(root, "java")));
+        Assert.IsFalse(Directory.Exists(Path.Combine(root, "minecraft/libraries")));
+        Assert.IsFalse(Directory.Exists(Path.Combine(root, "minecraft/versions")));
+
+        var bad = Path.Combine(temporary.Root, "bad.hakobackup");
+        await WriteInstanceArchiveAsync(bad, fixture, additionalEntries: zip => AddEntry(zip, "minecraft/.hako-loader.json", [1]));
+        Assert.IsFalse((await restore.PrepareAsync(bad)).Succeeded);
+    }
+
+    [TestMethod]
     public async Task SwiftManifestAndMacJavaLinksPrepareWithoutCreatingJavaLinks()
     {
         await using var temporary = new TemporaryDirectory();

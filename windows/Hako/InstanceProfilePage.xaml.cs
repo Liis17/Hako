@@ -82,7 +82,7 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
         _instance = Current();
         if (_instance is { } instance)
         {
-            _selectedSection = context.InitialSection ?? (instance.ModLoader == InstanceModLoader.Fabric
+            _selectedSection = context.InitialSection ?? (instance.ModLoader != InstanceModLoader.Vanilla
                 ? InstanceProfileSection.Mods : InstanceProfileSection.ResourcePacks);
             if (context.InitialSection is null && _services.PreviewOptions is { Mode: ProfilePreviewMode.Builds } preview)
             {
@@ -196,6 +196,7 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
         OfflineUsername = instance.OfflineUsername,
         Parameters = instance.Parameters,
         ModLoader = instance.ModLoader,
+        LoaderVersion = instance.LoaderVersion,
         FabricConfiguration = instance.FabricConfiguration,
         JavaMajorVersion = instance.JavaMajorVersion,
         LegacyTexturepacks = instance.LegacyTexturepacks,
@@ -280,7 +281,7 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
 
     private void RefreshSections(LauncherServices services, GameInstance instance)
     {
-        var hasMods = instance.ModLoader == InstanceModLoader.Fabric;
+        var hasMods = instance.ModLoader != InstanceModLoader.Vanilla;
         ModsSectionButton.Visibility = hasMods ? Visibility.Visible : Visibility.Collapsed;
         if (!hasMods && _selectedSection == InstanceProfileSection.Mods)
             _selectedSection = InstanceProfileSection.ResourcePacks;
@@ -315,7 +316,7 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
     internal void SelectSection(InstanceProfileSection section)
     {
         if (_instance is not { } instance || _services is not { } services) return;
-        if (section == InstanceProfileSection.Mods && instance.ModLoader != InstanceModLoader.Fabric) return;
+        if (section == InstanceProfileSection.Mods && instance.ModLoader == InstanceModLoader.Vanilla) return;
         _selectedSection = section;
         RefreshSections(services, instance);
     }
@@ -561,6 +562,17 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
                 && instance.FabricConfiguration is { LoaderVersion: { Length: > 0 } loaderVersion })
             {
                 _ = LoadFabricProfileAsync(instance, loaderVersion);
+            }
+            else if (manifest is not null && instance.ModLoader.UsesLoaderProfile())
+            {
+                try
+                {
+                    var root = services.Store.GetInstanceDirectory(instance.Id);
+                    var profile = await MinecraftInstaller.LoadLoaderProfileAsync(root, instance);
+                    if (_instance?.Id == instance.Id && Current()?.LoaderProfileSHA1 == instance.LoaderProfileSHA1)
+                        ParametersEditor.SetLoaderProfile(profile);
+                }
+                catch (Exception) { /* Launch reports a damaged profile. */ }
             }
         }
     }

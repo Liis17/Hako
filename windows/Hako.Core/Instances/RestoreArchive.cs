@@ -221,7 +221,8 @@ public sealed class RestoreArchive
                 instanceManifest = Deserialize(manifestBytes, HakoJsonContext.Default.InstanceBackupManifest,
                     RestoreArchiveFailureReason.InvalidManifest);
                 ValidateInstanceManifest(instanceManifest);
-                needsJavaInstallation = !IsWindowsExecutable(instanceManifest.Profile.JavaExecutable);
+                needsJavaInstallation = instanceManifest.Profile.LoaderProfileSHA1 is not null
+                    || !IsWindowsExecutable(instanceManifest.Profile.JavaExecutable);
                 matchingInstance = FindMatchingInstance(instanceManifest);
             }
             else
@@ -465,6 +466,8 @@ public sealed class RestoreArchive
             }
 
             var manifest = staged.InstanceManifest;
+            var family = ModLoaders.Parse(manifest.ModLoader)!.Value;
+            var reinstall = family.UsesLoaderProfile();
             var instance = new GameInstance
             {
                 Id = replaceInstanceID ?? Guid.NewGuid(),
@@ -473,15 +476,18 @@ public sealed class RestoreArchive
                 MetadataURL = manifest.Profile.MetadataURL,
                 MetadataSHA1 = manifest.Profile.MetadataSHA1,
                 IconSymbol = manifest.IconSymbol,
-                ArgumentSource = manifest.Profile.ArgumentSource,
+                ArgumentSource = reinstall ? LaunchArgumentSource.Mojang : manifest.Profile.ArgumentSource,
                 OfflineMode = manifest.Profile.OfflineMode,
                 OfflineUsername = manifest.Profile.OfflineUsername,
-                Parameters = manifest.Profile.Parameters,
+                Parameters = reinstall
+                    ? manifest.Profile.Parameters with { JavaArguments = "", MinecraftArguments = "" }
+                    : manifest.Profile.Parameters,
                 State = staged.NeedsJavaInstallation ? InstanceInstallationState.Queued : InstanceInstallationState.Ready,
                 JavaExecutable = staged.NeedsJavaInstallation ? "bin/javaw.exe" : manifest.Profile.JavaExecutable,
                 JavaMajorVersion = staged.JavaMajorVersion ?? manifest.JavaMajorVersion,
                 LegacyTexturepacks = manifest.Profile.LegacyTexturepacks,
-                ModLoader = manifest.ModLoader == "fabric" ? InstanceModLoader.Fabric : InstanceModLoader.Vanilla,
+                ModLoader = family,
+                LoaderVersion = reinstall ? manifest.LoaderVersion : null,
                 FabricConfiguration = manifest.Profile.FabricConfiguration is { } fabric
                     ? new FabricConfiguration(fabric.LoaderVersion, staged.ModpackVersionID is null ? fabric.Api : null)
                     : null,
@@ -924,6 +930,14 @@ public sealed class RestoreArchive
         return entries;
     }
 
+    private static bool ValidLoader(string id, string game, string? version) => ModLoaders.Parse(id) switch
+    {
+        null => false,
+        InstanceModLoader.Vanilla => version is null,
+        InstanceModLoader.Fabric => !string.IsNullOrWhiteSpace(version),
+        { } family => LoaderCatalog.IsValid(family, game, version)
+    };
+
     private static void ValidateInstanceManifest(InstanceBackupManifest manifest)
     {
         if (manifest.Profile is null || manifest.Mods is null
@@ -932,9 +946,9 @@ public sealed class RestoreArchive
             || string.IsNullOrWhiteSpace(manifest.FolderName)
             || string.IsNullOrWhiteSpace(manifest.MinecraftVersion)
             || !VersionIdPattern.IsMatch(manifest.MinecraftVersion)
-            || manifest.ModLoader is not ("vanilla" or "fabric")
-            || (manifest.ModLoader == "fabric") != (manifest.LoaderVersion is not null)
-            || manifest.ModLoader == "fabric" && string.IsNullOrWhiteSpace(manifest.LoaderVersion)
+            || !ValidLoader(manifest.ModLoader, manifest.MinecraftVersion, manifest.LoaderVersion)
+            || ModLoaders.Parse(manifest.ModLoader)!.Value.UsesLoaderProfile() != (manifest.Profile.LoaderProfileSHA1 is not null)
+            || manifest.Profile.LoaderProfileSHA1 is { } hash && !Sha1Pattern.IsMatch(hash)
             || manifest.JavaMajorVersion is < 1 or > 99
             || string.IsNullOrWhiteSpace(manifest.Profile.MetadataSHA1)
             || !Sha1Pattern.IsMatch(manifest.Profile.MetadataSHA1)
@@ -1023,8 +1037,7 @@ public sealed class RestoreArchive
             || string.IsNullOrWhiteSpace(manifest.SourceInstance.Name)
             || !IsValidWorldFolder(manifest.SourceInstance.FolderName)
             || !VersionIdPattern.IsMatch(manifest.SourceInstance.MinecraftVersion)
-            || manifest.SourceInstance.ModLoader is not ("vanilla" or "fabric")
-            || (manifest.SourceInstance.ModLoader == "fabric") != !string.IsNullOrWhiteSpace(manifest.SourceInstance.LoaderVersion))
+            || !ValidLoader(manifest.SourceInstance.ModLoader, manifest.SourceInstance.MinecraftVersion, manifest.SourceInstance.LoaderVersion))
         {
             throw Failure(RestoreArchiveFailureReason.InvalidManifest, "The world backup manifest is invalid.");
         }
@@ -1185,6 +1198,32 @@ public sealed class RestoreArchive
         if (architecture is not null && javaMajorVersion < Math.Max(manifest.JavaMajorVersion, minecraft.Java.MajorVersion))
         {
             throw Failure(RestoreArchiveFailureReason.InvalidInstance, "The Windows Java runtime is older than the required version.");
+        }
+
+        if (manifest.Profile.LoaderProfileSHA1 is { } expected)
+        {
+            // A self-consistent archive is still untrusted. Check the declared identity, then discard all
+            // launch and processor inputs. Only a fresh official installation can make this build ready.
+            var path = InstanceStorage.ContainedPath("minecraft/.hako-loader.json", root);
+            if (!IsOrdinaryFile(path) || new FileInfo(path).Length is <= 0 or > 4194304
+                || !await MinecraftInstaller.IsValidFileAsync(path, new MojangDownload { Sha1 = expected }, cancellationToken)
+                    .ConfigureAwait(false))
+                throw Failure(RestoreArchiveFailureReason.InvalidInstance, "Invalid loader profile checksum.");
+            try
+            {
+                MinecraftInstaller.ParseLoaderProfile(await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false),
+                    ModLoaders.Parse(manifest.ModLoader)!.Value, manifest.MinecraftVersion, manifest.LoaderVersion!);
+            }
+            catch (Exception ex) when (ex is JsonException or MojangException)
+            {
+                throw Failure(RestoreArchiveFailureReason.InvalidInstance, "Invalid loader profile.", ex);
+            }
+            File.Delete(path);
+            foreach (var name in new[] { "libraries", "natives", "versions", ".quilt", ".fabric" })
+            {
+                var directory = InstanceStorage.ContainedPath("minecraft/" + name, root);
+                if (Directory.Exists(directory)) InstanceStorage.DeleteCreatedDirectory(directory);
+            }
         }
 
         if (architecture is null) return modpackVersionID;
@@ -1367,7 +1406,7 @@ public sealed class RestoreArchive
 
         if (!plan.Completed || plan.Manifest.Minecraft != manifest.MinecraftVersion
             || !string.Equals(plan.Manifest.LoaderVersion, manifest.LoaderVersion, StringComparison.Ordinal)
-            || (plan.Manifest.LoaderVersion is null) != (manifest.ModLoader == "vanilla"))
+            || plan.Manifest.ModLoader.Id() != manifest.ModLoader)
         {
             throw Failure(RestoreArchiveFailureReason.InvalidInstance, "The completed modpack plan does not match the build profile.");
         }
@@ -1556,15 +1595,15 @@ public sealed class RestoreArchive
     {
         if (manifest.InstanceID is { } id)
         {
-            return _store.Instances.FirstOrDefault(instance => instance.Id == id);
+            return _store.Instances.FirstOrDefault(instance => instance.Id == id && instance.ModLoader.Id() == manifest.ModLoader);
         }
 
         var matches = _store.Instances.Where(instance =>
             string.Equals(instance.FolderName, manifest.FolderName, StringComparison.OrdinalIgnoreCase)
             && string.Equals(instance.VersionID, manifest.MinecraftVersion, StringComparison.Ordinal)
-            && string.Equals(instance.ModLoader == InstanceModLoader.Fabric ? "fabric" : "vanilla",
+            && string.Equals(instance.ModLoader.Id(),
                 manifest.ModLoader, StringComparison.Ordinal)
-            && string.Equals(instance.FabricConfiguration?.LoaderVersion, manifest.LoaderVersion, StringComparison.Ordinal))
+            && string.Equals(instance.EffectiveLoaderVersion, manifest.LoaderVersion, StringComparison.Ordinal))
             .Take(2).ToArray();
         return matches.Length == 1 ? matches[0] : null;
     }
@@ -1578,9 +1617,9 @@ public sealed class RestoreArchive
         var matches = ready.Where(instance =>
             string.Equals(instance.FolderName, manifest.SourceInstance.FolderName, StringComparison.OrdinalIgnoreCase)
             && string.Equals(instance.VersionID, manifest.SourceInstance.MinecraftVersion, StringComparison.Ordinal)
-            && string.Equals(instance.ModLoader == InstanceModLoader.Fabric ? "fabric" : "vanilla",
+            && string.Equals(instance.ModLoader.Id(),
                 manifest.SourceInstance.ModLoader, StringComparison.Ordinal)
-            && string.Equals(instance.FabricConfiguration?.LoaderVersion, manifest.SourceInstance.LoaderVersion,
+            && string.Equals(instance.EffectiveLoaderVersion, manifest.SourceInstance.LoaderVersion,
                 StringComparison.Ordinal)).Take(2).ToArray();
         return matches.Length == 1 ? matches[0] : null;
     }

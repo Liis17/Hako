@@ -46,7 +46,7 @@ public sealed class ModpackInstaller
         if (project.ProjectType != "modpack"
             || version.ProjectId != project.Id
             || version.Loaders.Count == 0
-            || version.Loaders.Any(loader => loader is not ("fabric" or "minecraft")))
+            || !version.Loaders.All(ModpackManifest.SupportsLoader))
         {
             throw new ModpackException(ModpackError.InvalidManifest);
         }
@@ -54,7 +54,7 @@ public sealed class ModpackInstaller
         var archivePath = await GetCachedArchiveAsync(pinnedArchive, cancellationToken).ConfigureAwait(false);
         var contents = await Task.Run(() => ModpackArchive.Inspect(archivePath), cancellationToken).ConfigureAwait(false);
         var manifest = contents.Manifest;
-        var expectedLoader = manifest.LoaderVersion is null ? "minecraft" : "fabric";
+        var expectedLoader = manifest.ModLoader == InstanceModLoader.Vanilla ? "minecraft" : manifest.ModLoader.Id();
         if (!version.GameVersions.Contains(manifest.Minecraft, StringComparer.Ordinal)
             || !version.Loaders.Contains(expectedLoader, StringComparer.Ordinal)
             || minecraftFilter is not null && manifest.Minecraft != minecraftFilter)
@@ -68,7 +68,12 @@ public sealed class ModpackInstaller
             ?? throw new ModpackException(ModpackError.InvalidManifest);
         var preparedMinecraft = await _minecraft.PrepareAsync(gameVersion, cancellationToken).ConfigureAwait(false);
         FabricProfile? fabricProfile = null;
-        if (manifest.LoaderVersion is { } loader)
+        if (manifest.ModLoader.UsesLoaderProfile())
+        {
+            await LoaderCatalog.RequireAsync(_minecraft, manifest.ModLoader, manifest.Minecraft, manifest.LoaderVersion,
+                cancellationToken).ConfigureAwait(false);
+        }
+        else if (manifest.LoaderVersion is { } loader)
         {
             var loaders = await _fabric.GetLoaderVersionsAsync(manifest.Minecraft, cancellationToken).ConfigureAwait(false);
             if (!loaders.Any(item => string.Equals(item.Version, loader, StringComparison.Ordinal)))
@@ -106,12 +111,9 @@ public sealed class ModpackInstaller
         if (plan is null
             || !string.Equals(plan.VersionId, instance.ModpackVersionID, StringComparison.Ordinal)
             || !string.Equals(plan.Manifest.Minecraft, instance.VersionID, StringComparison.Ordinal)
-            || plan.Manifest.LoaderVersion is null
-                && (instance.ModLoader != InstanceModLoader.Vanilla || instance.FabricConfiguration is not null)
-            || plan.Manifest.LoaderVersion is { } expectedLoader
-                && (instance.ModLoader != InstanceModLoader.Fabric
-                    || instance.FabricConfiguration is not { Api: null } configuration
-                    || !string.Equals(configuration.LoaderVersion, expectedLoader, StringComparison.Ordinal)))
+            || plan.Manifest.ModLoader != instance.ModLoader
+            || plan.Manifest.LoaderVersion != instance.EffectiveLoaderVersion
+            || instance.FabricConfiguration?.Api is not null)
         {
             throw new ModpackException(ModpackError.InvalidManifest);
         }

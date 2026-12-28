@@ -21,7 +21,8 @@ public sealed record InstanceBackupManifest
         string JavaExecutable,
         bool LegacyTexturepacks,
         FabricConfiguration? FabricConfiguration,
-        string? FabricProfileSHA1);
+        string? FabricProfileSHA1,
+        string? LoaderProfileSHA1 = null);
 
     public int FormatVersion { get; init; } = CurrentFormat;
     public Guid? InstanceID { get; init; }
@@ -119,7 +120,7 @@ public sealed class InstanceBackup
                     item.Origin?.ProjectID,
                     item.Origin?.VersionID)).ToArray();
                 var icon = ReadBuildIcon(root, instance);
-                var loader = instance.ModLoader == InstanceModLoader.Fabric ? "fabric" : "vanilla";
+                var loader = instance.ModLoader.Id();
                 var manifest = new InstanceBackupManifest
                 {
                     InstanceID = instance.Id,
@@ -129,7 +130,7 @@ public sealed class InstanceBackup
                     InstanceCreatedAt = instance.CreatedAt,
                     MinecraftVersion = instance.VersionID,
                     ModLoader = loader,
-                    LoaderVersion = instance.FabricConfiguration?.LoaderVersion,
+                    LoaderVersion = instance.EffectiveLoaderVersion,
                     JavaMajorVersion = instance.JavaMajorVersion,
                     IconSymbol = instance.IconSymbol,
                     IconPNG = icon,
@@ -145,7 +146,8 @@ public sealed class InstanceBackup
                         instance.JavaExecutable,
                         instance.LegacyTexturepacks,
                         instance.FabricConfiguration,
-                        instance.FabricProfileSHA1)
+                        instance.FabricProfileSHA1,
+                        instance.LoaderProfileSHA1)
                 };
 
                 bool Excluded(string path) => IsExcludedPath(path)

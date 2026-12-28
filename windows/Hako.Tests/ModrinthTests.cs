@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Hako.Core.Minecraft;
+using Hako.Core.Instances;
 
 namespace Hako.Tests;
 
@@ -37,6 +38,27 @@ public sealed class ModrinthTests
     }
 
     private static readonly Uri ApiBase = new("https://api.test/v2/");
+
+    [TestMethod]
+    public async Task ModsUseSelectedFamilyForSearchVersionsAndUpdates()
+    {
+        using var temporary = new TemporaryDirectory();
+        foreach (var family in new[] { InstanceModLoader.Forge, InstanceModLoader.NeoForge, InstanceModLoader.Quilt })
+        {
+            var requests = new List<string>();
+            using var client = new ModrinthClient(new HttpClient(new CallbackHttpHandler(async (request, token) =>
+            {
+                requests.Add(request.Content is null ? Uri.UnescapeDataString(request.RequestUri!.Query)
+                    : await request.Content.ReadAsStringAsync(token));
+                return TestData.Json(HttpStatusCode.OK, request.RequestUri!.AbsolutePath.EndsWith("/version") ? "[]" : "{}");
+            })), ApiBase, cacheRoot: temporary.Root);
+            await client.SearchAsync("", ModrinthContentKind.Mod, "1.21.1", family: family);
+            await client.GetLatestVersionAsync("project123", ModrinthContentKind.Mod, "1.21.1", family: family);
+            await client.LatestVersionsAsync([new string('a', 128)], ModrinthContentKind.Mod, "1.21.1", family: family);
+            Assert.IsTrue(requests.Count >= 3);
+            Assert.IsTrue(requests.All(request => request.Contains(family.Id()) && !request.Contains("fabric")));
+        }
+    }
 
     [TestMethod]
     public async Task SearchUsesExactFacetsEscapesPlusAndSupportsPaginationAndSort()

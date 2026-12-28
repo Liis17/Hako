@@ -495,12 +495,10 @@ public sealed class InstanceStore : INotifyPropertyChanged, IAsyncDisposable
         if (modpackPlan is not null)
         {
             modpackPlan.Validate();
-            var loader = modpackPlan.Manifest.LoaderVersion;
-            var matchesLoader = loader is null
-                ? draft.ModLoader == InstanceModLoader.Vanilla && draft.FabricConfiguration is null
-                : draft.ModLoader == InstanceModLoader.Fabric
-                    && draft.FabricConfiguration is { Api: null } fabric
-                    && string.Equals(fabric.LoaderVersion, loader, StringComparison.Ordinal);
+            var matchesLoader = draft.ModLoader == modpackPlan.Manifest.ModLoader
+                && draft.EffectiveLoaderVersion == modpackPlan.Manifest.LoaderVersion
+                && draft.FabricConfiguration?.Api is null
+                && (draft.ModLoader == InstanceModLoader.Fabric) == (draft.FabricConfiguration is not null);
             if (!string.Equals(versionID, modpackPlan.Manifest.Minecraft, StringComparison.Ordinal) || !matchesLoader)
             {
                 throw new InstanceStorageException(InstanceStorageError.OperationFailed,
@@ -545,10 +543,12 @@ public sealed class InstanceStore : INotifyPropertyChanged, IAsyncDisposable
                     JavaMajorVersion = javaMajorVersion > 0 ? javaMajorVersion : draft.JavaMajorVersion,
                     LegacyTexturepacks = legacyTexturepacks || draft.LegacyTexturepacks,
                     ModLoader = draft.ModLoader,
+                    LoaderVersion = draft.LoaderVersion,
                     FabricConfiguration = draft.ModLoader == InstanceModLoader.Fabric ? draft.FabricConfiguration : null,
                     ModpackVersionID = modpackPlan?.VersionId,
                     Architecture = draft.Architecture
                 };
+                LoaderCatalog.Validate(instance.ModLoader, instance.VersionID, instance.LoaderVersion);
                 if (instance.ModLoader == InstanceModLoader.Fabric && string.IsNullOrWhiteSpace(instance.FabricConfiguration?.LoaderVersion))
                 {
                     throw new InstanceStorageException(InstanceStorageError.MissingFabricLoaderVersion,
@@ -695,6 +695,8 @@ public sealed class InstanceStore : INotifyPropertyChanged, IAsyncDisposable
                 JavaExecutable = result.JavaExecutable,
                 JavaMajorVersion = result.JavaMajorVersion,
                 LegacyTexturepacks = result.LegacyTexturepacks,
+                LoaderProfileSHA1 = result.LoaderProfileSHA1,
+                LoaderFileHashes = result.LoaderFileHashes,
                 FabricProfileSHA1 = result.FabricProfileSHA1
             };
             WriteRegistry(registry with
@@ -714,7 +716,8 @@ public sealed class InstanceStore : INotifyPropertyChanged, IAsyncDisposable
     /// the build's content lease, so only installation and a running game block the change. The build stops being a
     /// Modrinth modpack: its plan describes the previous version and would fail validation on the next install.
     /// </summary>
-    internal void ChangeVersionUnderContentLease(Guid id, PreparedInstallation prepared, FabricConfiguration? fabric)
+    internal void ChangeVersionUnderContentLease(Guid id, PreparedInstallation prepared, FabricConfiguration? fabric,
+        string? loaderVersion = null)
     {
         ArgumentNullException.ThrowIfNull(prepared);
         _gate.Wait();
@@ -726,7 +729,8 @@ public sealed class InstanceStore : INotifyPropertyChanged, IAsyncDisposable
                 throw new InstanceStorageException(InstanceStorageError.BuildInstalling, ManagementMessage(InstanceStorageError.BuildInstalling));
             if (Volatile.Read(ref _launchBusy).Contains(id))
                 throw new InstanceStorageException(InstanceStorageError.BuildRunning, ManagementMessage(InstanceStorageError.BuildRunning));
-            if ((current.ModLoader == InstanceModLoader.Fabric) != (fabric is not null)
+            if (!LoaderCatalog.IsValid(current.ModLoader, prepared.Version.Id, loaderVersion)
+                || (current.ModLoader == InstanceModLoader.Fabric) != (fabric is not null)
                 || !string.Equals(prepared.Version.Id, prepared.Manifest.Id, StringComparison.Ordinal)
                 || string.IsNullOrWhiteSpace(prepared.Version.Url) || string.IsNullOrWhiteSpace(prepared.Version.Sha1)
                 || current.Architecture is { } pinned && !string.Equals(pinned, prepared.Architecture.ToString(), StringComparison.Ordinal))
@@ -738,6 +742,9 @@ public sealed class InstanceStore : INotifyPropertyChanged, IAsyncDisposable
                 MetadataURL = prepared.Version.Url,
                 MetadataSHA1 = prepared.Version.Sha1,
                 JavaMajorVersion = prepared.Manifest.Java.MajorVersion,
+                LoaderVersion = loaderVersion,
+                LoaderFileHashes = null,
+                LoaderProfileSHA1 = null,
                 FabricConfiguration = fabric,
                 FabricProfileSHA1 = null,
                 ModpackVersionID = null,
@@ -1278,12 +1285,12 @@ public sealed class InstanceStore : INotifyPropertyChanged, IAsyncDisposable
 
     private static bool MatchesBackup(GameInstance instance, InstanceBackupManifest manifest) =>
         manifest.InstanceID is { } id
-            ? instance.Id == id
+            ? instance.Id == id && instance.ModLoader.Id() == manifest.ModLoader
             : string.Equals(instance.FolderName, manifest.FolderName, StringComparison.OrdinalIgnoreCase)
               && string.Equals(instance.VersionID, manifest.MinecraftVersion, StringComparison.Ordinal)
-              && string.Equals(instance.ModLoader == InstanceModLoader.Fabric ? "fabric" : "vanilla",
+              && string.Equals(instance.ModLoader.Id(),
                   manifest.ModLoader, StringComparison.Ordinal)
-              && string.Equals(instance.FabricConfiguration?.LoaderVersion, manifest.LoaderVersion,
+              && string.Equals(instance.EffectiveLoaderVersion, manifest.LoaderVersion,
                   StringComparison.Ordinal);
 
     private static bool IsTransientCopyPath(string path) =>
@@ -1534,6 +1541,9 @@ public sealed class InstanceStore : INotifyPropertyChanged, IAsyncDisposable
                     throw new JsonException("The registry contains an invalid instance.");
                 }
 
+                if (!LoaderCatalog.IsValid(instance.ModLoader, instance.VersionID, instance.LoaderVersion)
+                    || instance.ModLoader.UsesLoaderProfile() && instance.FabricConfiguration is not null)
+                    throw new JsonException("Invalid loader configuration.");
                 if (instance.ModLoader == InstanceModLoader.Fabric
                     && string.IsNullOrWhiteSpace(instance.FabricConfiguration?.LoaderVersion))
                 {

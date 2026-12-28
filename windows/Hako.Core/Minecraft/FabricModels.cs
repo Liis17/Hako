@@ -17,6 +17,7 @@ public sealed record FabricProfileLibrary
     public string? Sha1 { get; init; }
     public long? Size { get; init; }
 
+    public MojangLibraryDownloads? Downloads { get; init; }
     public string MavenPath => FabricMavenLibrary.Parse(Name).Path;
 }
 

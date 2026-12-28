@@ -12,6 +12,8 @@ namespace Hako.Core.Instances;
 public sealed class InstallationCoordinator : INotifyPropertyChanged, IAsyncDisposable
 {
     private readonly InstanceStore _store;
+    private readonly MinecraftInstaller? _installer;
+    private readonly MojangClient? _mojang;
     private readonly Func<MojangVersionEntry, GameArchitecture?, CancellationToken, Task<PreparedInstallation>> _prepare;
     private readonly Func<PreparedInstallation, string, FabricConfiguration?, IProgress<InstallationProgress>?, CancellationToken, Task<InstallationResult>> _installFabric;
     private readonly Func<string, GameInstance, ModpackPlan?>? _validateModpack;
@@ -49,6 +51,8 @@ public sealed class InstallationCoordinator : INotifyPropertyChanged, IAsyncDisp
             validateModpack: modpackInstaller is null ? null : modpackInstaller.Validate,
             installModpack: modpackInstaller is null ? null : modpackInstaller.InstallAsync)
     {
+        _installer = installer;
+        _mojang = client;
     }
 
     /// <summary>Uses custom preparation and installation steps (tests and the offline UI preview).</summary>
@@ -482,6 +486,14 @@ public sealed class InstallationCoordinator : INotifyPropertyChanged, IAsyncDisp
             if (prepared is null)
             {
                 SetProgress(id, new InstallationProgress(InstallationProgressStage.PreparingMetadata));
+                if (instance.ModLoader.UsesLoaderProfile() && _mojang is not null)
+                {
+                    // Never use the archive-supplied URL to obtain processor inputs.
+                    var catalog = await _mojang.CatalogAsync(cancellation.Token).ConfigureAwait(false);
+                    version = catalog.Versions.FirstOrDefault(entry => entry.Id == instance.VersionID
+                        && entry.Sha1.Equals(instance.MetadataSHA1, StringComparison.OrdinalIgnoreCase))
+                        ?? throw new MojangException(MojangError.Integrity, "The build does not match Mojang metadata.");
+                }
                 var pinned = ParsePinnedArchitecture(instance.Architecture);
                 prepared = await _prepare(version, pinned, cancellation.Token).ConfigureAwait(false);
             }
@@ -491,8 +503,11 @@ public sealed class InstallationCoordinator : INotifyPropertyChanged, IAsyncDisp
             _store.PinArchitecture(id, prepared.Architecture);
 
             var progress = new InlineProgress<InstallationProgress>(value => SetProgress(id, value));
-            result = await _installFabric(prepared, instanceRoot, instance.FabricConfiguration, progress,
-                cancellation.Token).ConfigureAwait(false);
+            result = instance.ModLoader.UsesLoaderProfile() && _installer is not null
+                ? await _installer.InstallLoaderAsync(prepared, instanceRoot,
+                    instance.ModLoader, instance.LoaderVersion!, progress, cancellation.Token).ConfigureAwait(false)
+                : await _installFabric(prepared, instanceRoot, instance.FabricConfiguration, progress, cancellation.Token)
+                    .ConfigureAwait(false);
             if (modpackPlan is not null)
             {
                 if (_installModpack is null) throw new ModpackException(ModpackError.InvalidManifest);
@@ -745,6 +760,7 @@ public static class InstallationResourceKeys
     public static string ErrorResourceKey(string errorCode) => errorCode switch
     {
         "mojang.http" => "InstallationErrorMojangHttp",
+        "mojang.loaderunavailable" => "InstallationErrorLoaderUnavailable",
         "mojang.unsupported" => "InstallationErrorMojangUnsupported",
         "mojang.integrity" => "InstallationErrorMojangIntegrity",
         "mojang.invalid" => "InstallationErrorMojangInvalid",
@@ -802,6 +818,7 @@ public static class InstallationResourceKeys
 
     public static string ResourceKey(this InstallationProgressStage stage) => stage switch
     {
+        InstallationProgressStage.InstallingLoader => "InstallationStageInstallingLoader",
         InstallationProgressStage.PreparingMetadata => "InstallationStagePreparingMetadata",
         InstallationProgressStage.PreparingFiles => "InstallationStagePreparingFiles",
         InstallationProgressStage.Downloading => "InstallationStageDownloading",

@@ -165,12 +165,17 @@ Swift Testing проверяет официальный JSON для соврем
 
 | Файл | Символ | Роль |
 |------|--------|------|
-| `Minecraft/MinecraftLaunchPlan.cs` | `MinecraftLaunchPlan.Build`, `ArgumentTemplates`, `MinecraftLaunchIdentity`, `MinecraftLaunchProfile` | Аргументы, classpath, offline-идентичность; `MinecraftLaunchProfile` — точка расширения для Fabric-профиля |
+| `Minecraft/MinecraftLaunchPlan.cs` | `MinecraftLaunchPlan.Build`, `ArgumentTemplates`, `MinecraftLaunchIdentity`, `MinecraftLaunchProfile` | Аргументы, classpath, offline-идентичность; `MinecraftLaunchProfile` — дочерний профиль загрузчика |
 | `Minecraft/LaunchArguments.cs` | `LaunchArguments`, `JavaMemoryPolicy` | Разбор аргументов без shell, единый `-Xmx`, политика памяти |
 | `Minecraft/JavaLaunchValidation.cs` | `JavaLaunchValidation` | Проба `-XshowSettings:properties -version` |
 | `Minecraft/Win32Process.cs`, `GameProcessRunner.cs`, `JavaAnsiEncoding.cs` | `GameProcessRunner`, `GameProcessRecord`, `JavaAnsiEncoding` | Запуск, `@argfile`, `.hako-running.json`, восстановление |
 | `Instances/GameLaunchCoordinator.cs` | `GameLaunchCoordinator` | Порядок запуска, `GameRunState`, события сессий |
 | `Playtime/PlaytimeCoordinator.cs`, `PlaytimeClock.cs`, `PlaytimeHelperHost` | `PlaytimeCoordinator`, `WindowsPlaytimeClock`, `PlaytimeHelperHost` | Сессии и их восстановление; процессный помощник после закрытия приложения |
+
+Для Forge, NeoForge и Quilt `MinecraftInstaller.LoadLoaderProfileAsync` проверяет SHA-1 локального
+`minecraft/.hako-loader.json`, ID, родительскую версию и хеши библиотек. Профиль задаёт точку входа,
+аргументы JVM и игры. Для Forge и NeoForge `MinecraftLaunchPlan.Build` исключает исходный JAR из classpath,
+чтобы он не создавал второй модуль Minecraft рядом с пропатченным. `--version` получает ID профиля.
 
 Для Fabric `GameLaunchCoordinator` читает исходный профиль из `minecraft/.hako-fabric.json`, проверяет SHA-1 из
 `GameInstance.FabricProfileSHA1`, родительскую версию и `fabric-loader-{loader}-{minecraft}` ID. Отсутствующий,

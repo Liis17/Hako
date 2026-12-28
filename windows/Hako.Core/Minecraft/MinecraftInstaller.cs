@@ -16,7 +16,8 @@ public enum InstallationProgressStage
     DownloadingModpack,
     InstallingModpackContents,
     Complete,
-    Pausing
+    Pausing,
+    InstallingLoader
 }
 
 public sealed record InstallationProgress(
@@ -31,9 +32,11 @@ public sealed record InstallationResult(
     string JavaExecutable,
     int JavaMajorVersion,
     bool LegacyTexturepacks,
-    string? FabricProfileSHA1 = null);
+    string? FabricProfileSHA1 = null,
+    string? LoaderProfileSHA1 = null,
+    Dictionary<string, string>? LoaderFileHashes = null);
 
-public sealed class MinecraftInstaller(MojangClient client, FabricClient? fabricClient = null)
+public sealed partial class MinecraftInstaller(MojangClient client, FabricClient? fabricClient = null)
 {
     private const int MaximumConcurrentDownloads = 4;
     private const int MaximumNativeArchiveEntries = 100_000;
@@ -76,7 +79,8 @@ public sealed class MinecraftInstaller(MojangClient client, FabricClient? fabric
         IReadOnlyCollection<LibraryInstallation> additionalLibraries,
         FabricConfiguration? fabric,
         IProgress<InstallationProgress>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool reportComplete = true)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!string.Equals(prepared.Version.Id, prepared.Manifest.Id, StringComparison.Ordinal))
@@ -366,7 +370,7 @@ public sealed class MinecraftInstaller(MojangClient client, FabricClient? fabric
             }
         }
 
-        progress?.Report(new InstallationProgress(InstallationProgressStage.Complete, totalBytes, totalBytes, jobs.Length, jobs.Length));
+        if (reportComplete) progress?.Report(new InstallationProgress(InstallationProgressStage.Complete, totalBytes, totalBytes, jobs.Length, jobs.Length));
         return new InstallationResult(
             prepared.Architecture,
             "bin/javaw.exe",

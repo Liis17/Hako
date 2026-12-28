@@ -24,7 +24,28 @@ public enum InstanceInstallationState
 public enum InstanceModLoader
 {
     Vanilla,
-    Fabric
+    Fabric,
+    Forge,
+    NeoForge,
+    Quilt
+}
+
+public static class ModLoaders
+{
+    public static string Id(this InstanceModLoader loader) => loader.ToString().ToLowerInvariant();
+
+    public static bool UsesLoaderProfile(this InstanceModLoader loader) =>
+        loader is InstanceModLoader.Forge or InstanceModLoader.NeoForge or InstanceModLoader.Quilt;
+
+    public static InstanceModLoader? Parse(string id) => id switch
+    {
+        "vanilla" => InstanceModLoader.Vanilla,
+        "fabric" => InstanceModLoader.Fabric,
+        "forge" => InstanceModLoader.Forge,
+        "neoforge" => InstanceModLoader.NeoForge,
+        "quilt" => InstanceModLoader.Quilt,
+        _ => null
+    };
 }
 
 public sealed record InstanceParameters
@@ -97,7 +118,12 @@ public sealed record GameInstance
     public bool LegacyTexturepacks { get; init; }
     [JsonRequired]
     public InstanceModLoader ModLoader { get; init; } = InstanceModLoader.Vanilla;
+    public string? LoaderVersion { get; init; }
+    [JsonIgnore]
+    public string? EffectiveLoaderVersion => FabricConfiguration?.LoaderVersion ?? LoaderVersion;
     public FabricConfiguration? FabricConfiguration { get; init; }
+    public string? LoaderProfileSHA1 { get; init; }
+    public Dictionary<string, string>? LoaderFileHashes { get; init; }
     public string? FabricProfileSHA1 { get; init; }
     public string? ModpackVersionID { get; init; }
     public string? Architecture { get; init; }
@@ -114,6 +140,9 @@ public sealed record InstanceDraft
     public string OfflineUsername { get; init; } = "Player";
     public InstanceParameters Parameters { get; init; } = new();
     public InstanceModLoader ModLoader { get; init; } = InstanceModLoader.Vanilla;
+    public string? LoaderVersion { get; init; }
+    [JsonIgnore]
+    public string? EffectiveLoaderVersion => FabricConfiguration?.LoaderVersion ?? LoaderVersion;
     public FabricConfiguration? FabricConfiguration { get; init; }
     public int JavaMajorVersion { get; init; }
     public bool LegacyTexturepacks { get; init; }
