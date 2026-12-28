@@ -36,6 +36,7 @@ public sealed partial class ModrinthCatalogView : UserControl
     private bool _loadingInstalled;
     private string _searchError = "";
     private string _actionFeedback = "";
+    private string? _addingProjectId;
     private string? _availabilityBlockReason;
     private MenuFlyout? _channelMenu;
 
@@ -93,6 +94,7 @@ public sealed partial class ModrinthCatalogView : UserControl
         if (availabilityChanged) CloseChannelMenu();
         if (queryChanged)
         {
+            _addingProjectId = null;
             _installed.Clear();
             _rows.Clear();
             SearchBox.Text = "";
@@ -350,9 +352,10 @@ public sealed partial class ModrinthCatalogView : UserControl
         RetryButton.Visibility = _searchError.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         CatalogEmptyText.Visibility = !_loadingSearch && _searchError.Length == 0 && _rows.Count == 0
             ? Visibility.Visible : Visibility.Collapsed;
-        var blocked = BlockReason();
-        CatalogBlockedText.Text = _contentState.IsBusy ? HakoStrings.Get("ContentCatalogBusy") : blocked ?? "";
-        CatalogBlockedText.Visibility = _contentState.IsBusy || blocked is not null ? Visibility.Visible : Visibility.Collapsed;
+        var blocked = _addingProjectId is not null || _contentState.BusyOperation == InstanceContentOperation.Install
+            ? null : BlockReason();
+        CatalogBlockedText.Text = blocked ?? "";
+        CatalogBlockedText.Visibility = blocked is null ? Visibility.Collapsed : Visibility.Visible;
         CatalogInstalledErrorText.Text = HakoStrings.Get("ContentCatalogInstalledLoadFailed");
     }
 
@@ -384,7 +387,7 @@ public sealed partial class ModrinthCatalogView : UserControl
             var project = _rows[index].Project;
             _rows[index] = new ModrinthCatalogRow(project,
                 installed: _installed.Contains(project.Id),
-                isBusy: _contentState.IsBusy && string.Equals(_contentState.CurrentProjectId, project.Id, StringComparison.Ordinal),
+                isBusy: _contentState.IsBusy && (_addingProjectId ?? _contentState.CurrentProjectId) == project.Id,
                 canInstall: canInstall, blockReason: BlockReason());
         }
     }
@@ -472,6 +475,8 @@ public sealed partial class ModrinthCatalogView : UserControl
             return;
         try
         {
+            // CurrentProjectId follows dependency downloads. Keep progress on the requested project.
+            _addingProjectId = project.Id;
             var result = await services.ContentController.InstallAsync(instance.Id, _target, project, channel);
             if (!_active || generation != _searchGeneration) return;
             if (result.Succeeded)
@@ -505,6 +510,7 @@ public sealed partial class ModrinthCatalogView : UserControl
         }
         finally
         {
+            if (_addingProjectId == project.Id) _addingProjectId = null;
             if (_active && generation == _searchGeneration)
             {
                 _contentState = services.ContentController.GetState(instance.Id, _target);
@@ -529,8 +535,7 @@ public sealed class ModrinthCatalogRow
         PlaceholderGlyph = project.ProjectType == "mod" ? "\uE8A5" : "\uE8B7";
         Installed = installed;
         IsBusy = isBusy;
-        AddText = installed ? HakoStrings.Get("ContentCatalogInstalled")
-            : isBusy ? HakoStrings.Get("ContentCatalogAdding") : HakoStrings.Get("ContentCatalogAdd");
+        AddText = HakoStrings.Get(installed ? "ContentCatalogInstalled" : "ContentCatalogAdd");
         AddEnabled = !installed && !isBusy && canInstall;
         AddHint = blockReason ?? (canInstall ? "" : HakoStrings.Get("ContentCatalogBusy"));
         MenuEnabled = !installed && !isBusy && canInstall;
@@ -549,6 +554,8 @@ public sealed class ModrinthCatalogRow
     public string PlaceholderGlyph { get; }
     public bool Installed { get; }
     public bool IsBusy { get; }
+    public Visibility AddingVisibility => IsBusy ? Visibility.Visible : Visibility.Collapsed;
+    public string AddingText => IsBusy ? HakoStrings.Get("ContentCatalogAdding") : "";
     public string AddText { get; }
     public bool AddEnabled { get; }
     public string AddHint { get; }

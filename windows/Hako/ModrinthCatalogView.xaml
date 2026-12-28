@@ -50,10 +50,17 @@
                                         Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="{x:Bind ReleaseHintVisibility}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <Grid Width="120">
+                                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
+                                                    Visibility="{x:Bind AddingVisibility}">
+                                            <ProgressRing Width="16" Height="16" IsActive="{x:Bind IsBusy}" />
+                                            <TextBlock Text="{x:Bind AddingText}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Grid>
                                     <Button Tag="{x:Bind Project}" Click="ProjectLink_Click" ToolTipService.ToolTip="{x:Bind OpenLabel}" AutomationProperties.Name="{x:Bind OpenLabel}">
                                         <FontIcon Glyph="&#xE8A7;" FontSize="16" />
                                     </Button>
-                                    <Button Content="{x:Bind AddText}" Tag="{x:Bind Project}" Click="AddButton_Click"
+                                    <Button MinWidth="100" Content="{x:Bind AddText}" Tag="{x:Bind Project}" Click="AddButton_Click"
                                         IsEnabled="{x:Bind AddEnabled}" ToolTipService.ToolTip="{x:Bind AddHint}" />
                                     <Button Content="⋯" Tag="{x:Bind Project}" Click="ChannelMenuButton_Click"
                                         IsEnabled="{x:Bind MenuEnabled}" ToolTipService.ToolTip="{x:Bind ChannelMenuHint}" />
