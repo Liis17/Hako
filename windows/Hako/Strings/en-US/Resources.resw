@@ -632,6 +632,7 @@ Hako</value></data>
   <data name="RestoreCreateNew" xml:space="preserve"><value>Create a new build</value></data>
   <data name="RestoreReplaceBuild" xml:space="preserve"><value>Replace the matching build</value></data>
   <data name="RestoreBuildName" xml:space="preserve"><value>New build name</value></data>
+  <data name="RestoreLoaderRequired" xml:space="preserve"><value>Hako will reinstall Java, Minecraft and the loader from official sources and reset custom launch arguments. Only restore mods from a trusted backup.</value></data>
   <data name="RestoreJavaRequired" xml:space="preserve"><value>This backup needs a compatible Java runtime downloaded from the Internet.</value></data>
   <data name="RestoreReplaceBuildTitle" xml:space="preserve"><value>Replace build?</value></data>
   <data name="RestoreReplaceBuildMessage" xml:space="preserve"><value>The files in “{0}” will be replaced with the backup contents. This cannot be undone.</value></data>

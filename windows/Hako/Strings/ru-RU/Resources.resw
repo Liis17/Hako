@@ -632,6 +632,7 @@
   <data name="RestoreCreateNew" xml:space="preserve"><value>Создать новую сборку</value></data>
   <data name="RestoreReplaceBuild" xml:space="preserve"><value>Заменить подходящую сборку</value></data>
   <data name="RestoreBuildName" xml:space="preserve"><value>Название новой сборки</value></data>
+  <data name="RestoreLoaderRequired" xml:space="preserve"><value>Hako заново установит Java, Minecraft и загрузчик из официальных источников и сбросит пользовательские аргументы запуска. Восстанавливайте моды только из доверенных копий.</value></data>
   <data name="RestoreJavaRequired" xml:space="preserve"><value>Для этой копии потребуется загрузить совместимую Java через Интернет.</value></data>
   <data name="RestoreReplaceBuildTitle" xml:space="preserve"><value>Заменить сборку?</value></data>
   <data name="RestoreReplaceBuildMessage" xml:space="preserve"><value>Файлы сборки «{0}» будут заменены содержимым копии. Это действие нельзя отменить.</value></data>

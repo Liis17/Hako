@@ -1285,12 +1285,12 @@ public sealed class InstanceStore : INotifyPropertyChanged, IAsyncDisposable
 
     private static bool MatchesBackup(GameInstance instance, InstanceBackupManifest manifest) =>
         manifest.InstanceID is { } id
-            ? instance.Id == id
+            ? instance.Id == id && instance.ModLoader.Id() == manifest.ModLoader
             : string.Equals(instance.FolderName, manifest.FolderName, StringComparison.OrdinalIgnoreCase)
               && string.Equals(instance.VersionID, manifest.MinecraftVersion, StringComparison.Ordinal)
-              && string.Equals(instance.ModLoader == InstanceModLoader.Fabric ? "fabric" : "vanilla",
+              && string.Equals(instance.ModLoader.Id(),
                   manifest.ModLoader, StringComparison.Ordinal)
-              && string.Equals(instance.FabricConfiguration?.LoaderVersion, manifest.LoaderVersion,
+              && string.Equals(instance.EffectiveLoaderVersion, manifest.LoaderVersion,
                   StringComparison.Ordinal);
 
     private static bool IsTransientCopyPath(string path) =>

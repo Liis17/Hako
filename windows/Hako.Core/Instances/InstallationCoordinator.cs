@@ -13,6 +13,7 @@ public sealed class InstallationCoordinator : INotifyPropertyChanged, IAsyncDisp
 {
     private readonly InstanceStore _store;
     private readonly MinecraftInstaller? _installer;
+    private readonly MojangClient? _mojang;
     private readonly Func<MojangVersionEntry, GameArchitecture?, CancellationToken, Task<PreparedInstallation>> _prepare;
     private readonly Func<PreparedInstallation, string, FabricConfiguration?, IProgress<InstallationProgress>?, CancellationToken, Task<InstallationResult>> _installFabric;
     private readonly Func<string, GameInstance, ModpackPlan?>? _validateModpack;
@@ -51,6 +52,7 @@ public sealed class InstallationCoordinator : INotifyPropertyChanged, IAsyncDisp
             installModpack: modpackInstaller is null ? null : modpackInstaller.InstallAsync)
     {
         _installer = installer;
+        _mojang = client;
     }
 
     /// <summary>Uses custom preparation and installation steps (tests and the offline UI preview).</summary>
@@ -484,6 +486,14 @@ public sealed class InstallationCoordinator : INotifyPropertyChanged, IAsyncDisp
             if (prepared is null)
             {
                 SetProgress(id, new InstallationProgress(InstallationProgressStage.PreparingMetadata));
+                if (instance.ModLoader.UsesLoaderProfile() && _mojang is not null)
+                {
+                    // Never use the archive-supplied URL to obtain processor inputs.
+                    var catalog = await _mojang.CatalogAsync(cancellation.Token).ConfigureAwait(false);
+                    version = catalog.Versions.FirstOrDefault(entry => entry.Id == instance.VersionID
+                        && entry.Sha1.Equals(instance.MetadataSHA1, StringComparison.OrdinalIgnoreCase))
+                        ?? throw new MojangException(MojangError.Integrity, "The build does not match Mojang metadata.");
+                }
                 var pinned = ParsePinnedArchitecture(instance.Architecture);
                 prepared = await _prepare(version, pinned, cancellation.Token).ConfigureAwait(false);
             }
