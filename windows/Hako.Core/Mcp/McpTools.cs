@@ -73,13 +73,17 @@ public sealed class McpTools(McpToolServices services) : IAsyncDisposable
             (tools, input, token) => tools.ListMinecraftVersionsAsync(input, token)),
         new("list_fabric_loaders", "Lists the Fabric Loader versions for a Minecraft version.",
             """ "minecraft_version":{"type":"string"} """, ["minecraft_version"], true, true,
-            (tools, input, token) => tools.ListFabricLoadersAsync(input, token)),
+            (tools, input, token) => tools.ListLoadersAsync(input, token, "fabric")),
+        new("list_loaders", "Lists compatible versions of a mod loader for a Minecraft version.",
+            """ "minecraft_version":{"type":"string"},"loader":{"type":"string","enum":["fabric","forge","neoforge","quilt"]} """,
+            ["minecraft_version", "loader"], true, true,
+            (tools, input, token) => tools.ListLoadersAsync(input, token, RequiredText(input, "loader"))),
         new("create_instance", "Creates a build and queues its installation. Follow the progress with get_instance.",
             """
             "name":{"type":"string","minLength":1,"maxLength":60,"description":"Latin letters, digits and spaces"}
             ,"minecraft_version":{"type":"string"}
-            ,"loader":{"type":"string","enum":["vanilla","fabric"]}
-            ,"loader_version":{"type":"string","description":"Fabric only; the recommended stable version when omitted"}
+            ,"loader":{"type":"string","enum":["vanilla","fabric","forge","neoforge","quilt"]}
+            ,"loader_version":{"type":"string","description":"Omit for Vanilla. Defaults to a stable version when available. Forge versions exclude the Minecraft prefix."}
             """, ["name", "minecraft_version", "loader"], false, true, (tools, input, token) => tools.CreateInstanceAsync(input, token)),
         new("search_modpacks", "Searches Modrinth for modpacks that the launcher can install.",
             """
@@ -180,8 +184,8 @@ public sealed class McpTools(McpToolServices services) : IAsyncDisposable
         ["id"] = instance.Id.ToString(),
         ["name"] = instance.Name,
         ["minecraft_version"] = instance.VersionID,
-        ["loader"] = instance.ModLoader == InstanceModLoader.Fabric ? "fabric" : "vanilla",
-        ["loader_version"] = instance.FabricConfiguration?.LoaderVersion,
+        ["loader"] = instance.ModLoader.Id(),
+        ["loader_version"] = instance.EffectiveLoaderVersion,
         ["path"] = services.Store.GetInstanceDirectory(instance.Id),
         ["install_state"] = InstallState(instance),
         ["run_state"] = RunState(instance.Id)
@@ -255,6 +259,9 @@ public sealed class McpTools(McpToolServices services) : IAsyncDisposable
                             JvmArguments: installed.Arguments?.GetValueOrDefault("jvm"),
                             GameArguments: installed.Arguments?.GetValueOrDefault("game"));
                     }
+
+                    if (instance.ModLoader.UsesLoaderProfile())
+                        profile = await MinecraftInstaller.LoadLoaderProfileAsync(root, instance, cancellationToken).ConfigureAwait(false);
 
                     var templates = MinecraftLaunchPlan.ArgumentTemplates(manifest, instance.ArgumentSource, parameters, known, profile: profile);
                     return (LaunchArguments.Format(templates.Java), LaunchArguments.Format(templates.Minecraft));
@@ -422,9 +429,14 @@ public sealed class McpTools(McpToolServices services) : IAsyncDisposable
         };
     }
 
-    private async Task<JsonObject> ListFabricLoadersAsync(JsonElement input, CancellationToken cancellationToken)
+    private async Task<JsonObject> ListLoadersAsync(JsonElement input, CancellationToken cancellationToken, string loaderId)
     {
-        var loaders = await services.Fabric.GetLoaderVersionsAsync(RequiredText(input, "minecraft_version"), cancellationToken).ConfigureAwait(false);
+        var game = RequiredText(input, "minecraft_version");
+        if (ModLoaders.Parse(loaderId) is not { } family || family == InstanceModLoader.Vanilla)
+            throw new McpToolException("Unknown mod loader.");
+        var loaders = family == InstanceModLoader.Fabric
+            ? await services.Fabric.GetLoaderVersionsAsync(game, cancellationToken).ConfigureAwait(false)
+            : await LoaderCatalog.VersionsAsync(services.Mojang, family, game, cancellationToken).ConfigureAwait(false);
         return new JsonObject
         {
             ["loaders"] = Array(loaders, loader => new JsonObject { ["version"] = loader.Version, ["stable"] = loader.Stable })
@@ -436,13 +448,9 @@ public sealed class McpTools(McpToolServices services) : IAsyncDisposable
         var name = RequiredText(input, "name");
         var minecraft = RequiredText(input, "minecraft_version");
         var loaderVersion = OptionalText(input, "loader_version");
-        var fabric = RequiredText(input, "loader") switch
-        {
-            "fabric" => true,
-            "vanilla" when loaderVersion is null => false,
-            "vanilla" => throw new McpToolException("loader_version is only for fabric."),
-            _ => throw new McpToolException("loader must be vanilla or fabric.")
-        };
+        var family = ModLoaders.Parse(RequiredText(input, "loader")) ?? throw new McpToolException("Unknown loader.");
+        if (family == InstanceModLoader.Vanilla && loaderVersion is not null)
+            throw new McpToolException("Vanilla does not have a loader_version.");
         services.Store.ValidateName(name);
 
         var catalog = await services.Mojang.CatalogAsync(cancellationToken).ConfigureAwait(false);
@@ -450,7 +458,14 @@ public sealed class McpTools(McpToolServices services) : IAsyncDisposable
             ?? throw new McpToolException("Unknown minecraft_version; use list_minecraft_versions.");
         var prepared = await services.Mojang.PrepareAsync(version, cancellationToken).ConfigureAwait(false);
         FabricConfiguration? configuration = null;
-        if (fabric)
+        if (family.UsesLoaderProfile())
+        {
+            var versions = await LoaderCatalog.VersionsAsync(services.Mojang, family, minecraft, cancellationToken).ConfigureAwait(false);
+            loaderVersion ??= (versions.FirstOrDefault(entry => entry.Stable) ?? versions.FirstOrDefault())?.Version;
+            if (!versions.Any(entry => entry.Version == loaderVersion))
+                throw new McpToolException("This loader is unavailable for minecraft_version; use list_loaders.");
+        }
+        else if (family == InstanceModLoader.Fabric)
         {
             var preparation = await services.Fabric.PrepareAsync(version.Id, prepared.Manifest.Java.MajorVersion, cancellationToken).ConfigureAwait(false);
             var loader = loaderVersion is null
@@ -467,7 +482,8 @@ public sealed class McpTools(McpToolServices services) : IAsyncDisposable
 
         var created = await services.Installations.CreateAndEnqueueAsync(Draft(name, prepared) with
         {
-            ModLoader = fabric ? InstanceModLoader.Fabric : InstanceModLoader.Vanilla,
+            ModLoader = family,
+            LoaderVersion = family.UsesLoaderProfile() ? loaderVersion : null,
             FabricConfiguration = configuration
         }, prepared, prepared.Manifest.LegacyTexturepacks).ConfigureAwait(false);
         return Created(created);
@@ -506,7 +522,7 @@ public sealed class McpTools(McpToolServices services) : IAsyncDisposable
                 ["name"] = version.VersionNumber,
                 // The exact version is inside the archive when the project declares several.
                 ["minecraft_version"] = version.GameVersions.Count == 1 ? version.GameVersions[0] : null,
-                ["loader"] = version.Loaders.Contains("fabric") ? "fabric" : "vanilla"
+                ["loader"] = version.Loaders.FirstOrDefault(id => id != "minecraft") ?? "vanilla"
             })
         };
     }
@@ -535,8 +551,9 @@ public sealed class McpTools(McpToolServices services) : IAsyncDisposable
         {
             IconSymbol = icon is null ? draft.IconSymbol : "",
             IconData = icon,
-            ModLoader = loader is null ? InstanceModLoader.Vanilla : InstanceModLoader.Fabric,
-            FabricConfiguration = loader is null ? null : new FabricConfiguration(loader)
+            ModLoader = prepared.Plan.Manifest.ModLoader,
+            LoaderVersion = prepared.Plan.Manifest.ModLoader.UsesLoaderProfile() ? loader : null,
+            FabricConfiguration = prepared.Plan.Manifest.ModLoader == InstanceModLoader.Fabric ? new FabricConfiguration(loader!) : null
         }, prepared).ConfigureAwait(false);
         return Created(created);
     }

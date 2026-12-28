@@ -242,6 +242,7 @@ internal static class McpTestCatalog
                     }
                 }
             })),
+        "/net/minecraftforge/forge/maven-metadata.xml" => Bytes("<versions><version>1.21.4-54.1.0</version></versions>"u8.ToArray()),
         "/metadata.json" => Bytes(Metadata),
         "/runtime.json" => Bytes(Runtime),
         "/packs/fixture.mrpack" => Bytes(Pack),
