@@ -10,6 +10,7 @@ namespace Hako.Core.Minecraft;
 internal sealed class ForgeProcessors(string root, string stage, JsonElement spec)
 {
     private bool _hasMappings;
+    private readonly List<LibraryInstallation> _runtimeLibraries = [];
     private readonly Dictionary<string, string> _values = new(StringComparer.Ordinal);
     private readonly HashSet<string> _verifiedClasspath = new(StringComparer.OrdinalIgnoreCase);
     internal List<LibraryInstallation> Libraries { get; } = [];
@@ -84,6 +85,8 @@ internal sealed class ForgeProcessors(string root, string stage, JsonElement spe
                 MojangClient.ValidateDownload(library.Download);
                 plan.Libraries.Add(library);
             }
+            if (library.Path.EndsWith("-universal.jar", StringComparison.Ordinal))
+                plan._runtimeLibraries.Add(library);
             plan._verifiedClasspath.Add(path);
         }
 
@@ -141,9 +144,10 @@ internal sealed class ForgeProcessors(string root, string stage, JsonElement spe
             }
         }
 
-        foreach (var key in new[] { "PATCHED", "MC_EXTRA" })
+        foreach (var runtime in _runtimeLibraries) hashes[runtime.Path] = runtime.Download.Sha1;
+        foreach (var key in new[] { "PATCHED", "MC_EXTRA", "MC_SRG" })
         {
-            if (key == "MC_EXTRA" && !_values.ContainsKey(key)) continue;
+            if (key != "PATCHED" && !_values.ContainsKey(key)) continue;
             var path = _values[key];
             using var jar = ZipFile.OpenRead(path);
             if (jar.Entries.Count == 0) throw new InvalidDataException();
@@ -166,6 +170,9 @@ internal sealed class ForgeProcessors(string root, string stage, JsonElement spe
             CreateNoWindow = true,
             ArgumentList = { "-cp", string.Join(';', classpath), main }
         };
+        start.Environment.Clear();
+        foreach (var (name, value) in JavaLaunchValidation.EnvironmentForValidation())
+            start.Environment[name] = value;
         foreach (var arg in args) start.ArgumentList.Add(arg);
         using var process = Process.Start(start) ?? throw new IOException("Could not start Java.");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);

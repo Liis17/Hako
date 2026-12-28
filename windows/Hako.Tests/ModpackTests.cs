@@ -126,6 +126,8 @@ public sealed class ModpackTests
     [DataRow(".hako-modpack.json")]
     [DataRow("minecraft/options.txt")]
     [DataRow("libraries/client.jar")]
+    [DataRow(".quilt/remappedJars/mod.jar")]
+    [DataRow(".fabric/processedMods/loader.jar")]
     [DataRow("assets/index.json")]
     public void WindowsUnsafePathsAreRejected(string path) =>
         Assert.ThrowsExactly<ModpackException>(() => ModpackPaths.Validate(path));

@@ -7,7 +7,7 @@ public static class ModpackPaths
     private static readonly HashSet<string> ReservedDevices = CreateReservedDevices();
     private static readonly HashSet<string> ReservedGameRoots = new(StringComparer.OrdinalIgnoreCase)
     {
-        "assets", "java", "libraries", "minecraft", "natives", "resources", "versions"
+        ".fabric", ".quilt", "assets", "java", "libraries", "minecraft", "natives", "resources", "versions"
     };
     private static readonly HashSet<string> AllowedDownloadHosts = new(StringComparer.OrdinalIgnoreCase)
     {

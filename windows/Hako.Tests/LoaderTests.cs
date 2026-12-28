@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Hako.Core;
@@ -32,6 +33,33 @@ public sealed class LoaderTests
         Assert.IsFalse(LoaderCatalog.IsValid(InstanceModLoader.NeoForge, "1.20.1", "20.1.1"));
         Assert.IsFalse(LoaderCatalog.IsValid(InstanceModLoader.Quilt, "../game", "0.27.1"));
         Assert.IsFalse(LoaderCatalog.IsValid(InstanceModLoader.Forge, "1.20.1", "1.20.1-47.2.0"));
+    }
+
+    [TestMethod]
+    public async Task ClientProcessorsSkipServerStepsAndRejectUnverifiedCodeBeforeStartingJava()
+    {
+        using var temporary = new TemporaryDirectory();
+        Directory.CreateDirectory(temporary.Root);
+        using var stream = new MemoryStream();
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+            zip.CreateEntry("maven/test/tool/1/tool-1.jar").Open().Dispose();
+        using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+        var prepared = new PreparedInstallation(new MojangVersionEntry { Id = "1.20.1" }, GameArchitecture.X64,
+            new MojangVersionMetadata { Id = "1.20.1" }, [], new(), new(), [], []);
+        Task<ForgeProcessors> Plan(string libraries) => ForgeProcessors.CreateAsync(archive, temporary.Root,
+            temporary.Root, prepared, System.Text.Encoding.UTF8.GetBytes($$"""
+                {"spec":1,"minecraft":"1.20.1","json":"/version.json","data":{},"libraries":{{libraries}},
+                 "processors":[{"sides":["server"]},{"sides":["client"],"args":[],"classpath":[],"jar":"test:tool:1"}]}
+                """), CancellationToken.None);
+        var plan = await Plan("[]");
+        await Assert.ThrowsExactlyAsync<OperationCanceledException>(() => plan.RunAsync(new(), new CancellationToken(true)));
+        var error = await Assert.ThrowsExactlyAsync<MojangException>(() => plan.RunAsync(new(), CancellationToken.None));
+        Assert.AreEqual(MojangError.Invalid, error.Error);
+        var tampered = await Assert.ThrowsExactlyAsync<MojangException>(() => Plan("""
+            [{"name":"test:tool:1","downloads":{"artifact":{"path":"test/tool/1/tool-1.jar",
+              "sha1":"0000000000000000000000000000000000000000","size":1,"url":""}}}]
+            """));
+        Assert.AreEqual(MojangError.Integrity, tampered.Error);
     }
 
     [TestMethod]
