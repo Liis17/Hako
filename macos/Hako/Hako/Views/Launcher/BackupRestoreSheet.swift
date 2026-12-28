@@ -95,7 +95,7 @@ struct BackupRestoreSheet: View {
                 .frame(width: 60, height: 60)
             VStack(alignment: .leading, spacing: 4) {
                 Text(manifest.name).font(.title3.bold())
-                Text("Minecraft \(manifest.minecraftVersion) · \(manifest.modLoader == "fabric" ? "Fabric \(manifest.loaderVersion ?? "")" : "Vanilla")")
+                Text("Minecraft \(manifest.minecraftVersion) · \(ModLoader.label(manifest.modLoader, version: manifest.loaderVersion))")
                     .font(.callout).foregroundStyle(.secondary)
                 Text("Копия от \(manifest.backupCreatedAt.formatted(date: .abbreviated, time: .shortened))")
                     .font(.caption).foregroundStyle(.secondary)
@@ -154,7 +154,7 @@ struct BackupRestoreSheet: View {
             if let size = manifest.size {
                 Text(size, format: .byteCount(style: .file)).font(.caption).foregroundStyle(.secondary)
             }
-            Text("Источник: \(manifest.sourceInstance.name) · Minecraft \(manifest.sourceInstance.minecraftVersion) · \(manifest.sourceInstance.modLoader == "fabric" ? "Fabric \(manifest.sourceInstance.loaderVersion ?? "")" : "Vanilla")")
+            Text("Источник: \(manifest.sourceInstance.name) · Minecraft \(manifest.sourceInstance.minecraftVersion) · \(ModLoader.label(manifest.sourceInstance.modLoader, version: manifest.sourceInstance.loaderVersion))")
                 .font(.callout).foregroundStyle(.secondary)
             Text("Копия от \(manifest.backupCreatedAt.formatted(date: .abbreviated, time: .shortened))")
                 .font(.caption).foregroundStyle(.secondary)
@@ -197,7 +197,7 @@ struct BackupRestoreSheet: View {
                 }
                 .pickerStyle(.segmented)
             }
-            Text("Мир и его датапаки будут восстановлены в выбранную сборку. Minecraft и Fabric при необходимости могут отличаться; приложение запросит подтверждение перед записью.")
+            Text("Мир и его датапаки будут восстановлены в выбранную сборку. Версии Minecraft и загрузчика могут отличаться; приложение запросит подтверждение перед записью.")
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

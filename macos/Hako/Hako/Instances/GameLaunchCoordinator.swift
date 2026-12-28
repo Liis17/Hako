@@ -15,7 +15,7 @@ nonisolated struct MinecraftLaunchRequest: Sendable {
     let source: LaunchArgumentSource
     let parameters: InstanceParameters
     let clientID: String
-    var fabric: FabricConfiguration? = nil
+    var fabric: LoaderConfiguration? = nil
     var fabricProfileSHA1: String? = nil
 }
 
@@ -90,7 +90,7 @@ nonisolated struct MinecraftLaunchRequest: Sendable {
         let override = source == .global ? GameLaunchDefaults.load().javaPath.trimmingCharacters(in: .whitespacesAndNewlines) : ""
         let javaExecutable = instance.javaExecutable, version = instance.versionID, sha1 = instance.metadataSHA1
         let fabricProfileSHA1 = instance.fabricProfileSHA1
-        let fabric: FabricConfiguration?
+        let fabric: LoaderConfiguration?
         do { fabric = try instance.fabricConfiguration() }
         catch { try? playtime.cancelSession(sessionID); states[id] = .failed(error.localizedDescription); return }
         attempts[id] = attempt; states[id] = .preparing; store.launchBusy.insert(id)
@@ -159,9 +159,9 @@ nonisolated struct MinecraftLaunchRequest: Sendable {
         try MojangIntegrity.check(data, download: .init(url: url, sha1: sha1))
         let manifest = try JSONDecoder().decode(MinecraftVersionManifest.self, from: data)
         guard manifest.id == version else { throw MojangError.invalid(String(appLocalized: "Описание версии не соответствует сборке.")) }
-        let fabric = try request.fabric.map { _ in try FabricProfile.installed(root: root, minecraft: version, sha1: request.fabricProfileSHA1) }
-        if let fabric, let configuration = request.fabric, fabric.id != "fabric-loader-\(configuration.loaderVersion)-\(version)" {
-            throw InstanceFileError.message(String(appLocalized: "Установленная версия Fabric не соответствует сборке. Повторите установку."))
+        let fabric = try request.fabric.map { try LoaderProfile.installed(root: root, minecraft: version, sha1: request.fabricProfileSHA1, kind: $0.kind) }
+        if let fabric, let configuration = request.fabric, fabric.id != configuration.kind.profileID(minecraft: version, version: configuration.loaderVersion) {
+            throw InstanceFileError.message(String(appLocalized: "Установленная версия загрузчика не соответствует сборке. Повторите установку."))
         }
         var assets: MinecraftAssetIndex?
         if let index = manifest.assetIndex {
@@ -175,7 +175,7 @@ nonisolated struct MinecraftLaunchRequest: Sendable {
         if let fabric {
             for library in fabric.libraries {
                 guard FileManager.default.fileExists(atPath: try InstanceStorage.containedURL("minecraft/libraries/\(library.path)", in: root).path) else {
-                    throw InstanceFileError.message(String(appLocalized: "Библиотека Fabric отсутствует. Повторите установку сборки."))
+                    throw InstanceFileError.message(String(appLocalized: "Библиотека загрузчика отсутствует. Повторите установку сборки."))
                 }
             }
         }

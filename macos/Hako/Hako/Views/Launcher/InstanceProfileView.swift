@@ -297,7 +297,7 @@ private struct InstanceSettingsView: View {
     @State private var error: String?
     @State private var manifest: MinecraftVersionManifest?
     @State private var manifestError: String?
-    @State private var fabricProfile: FabricProfile?
+    @State private var fabricProfile: LoaderProfile?
     @State private var changingVersion = false
 
     init(instance: GameInstance, name: Binding<String>, onSaveName: @escaping () -> Void) {
@@ -380,7 +380,7 @@ private struct InstanceSettingsView: View {
             guard result.id == instance.versionID else { throw MojangError.invalid(String(appLocalized: "Описание версии не соответствует сборке.")) }
             if let configuration = try instance.fabricConfiguration() {
                 let root = try installations.store.storage.directory(instance.folderName)
-                if instance.fabricProfileSHA1 != nil { fabricProfile = try FabricProfile.installed(root: root, minecraft: instance.versionID, sha1: instance.fabricProfileSHA1) }
+                if instance.fabricProfileSHA1 != nil { fabricProfile = try LoaderProfile.installed(root: root, minecraft: instance.versionID, sha1: instance.fabricProfileSHA1) }
                 else { fabricProfile = try await installations.fabricClient.profile(minecraft: instance.versionID, loader: configuration.loaderVersion).0 }
                 guard !Task.isCancelled else { return }
             }

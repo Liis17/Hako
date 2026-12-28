@@ -5,7 +5,7 @@ import Darwin
 nonisolated struct PreparedFabric: Sendable {
     let api: FabricAPIDescriptor
     let metadata: FabricModMetadata
-    let loaders: [FabricLoaderVersion]
+    let loaders: [LoaderVersion]
 }
 
 actor FabricClient {
@@ -18,7 +18,7 @@ actor FabricClient {
         self.session = session; self.metaURL = metaURL; self.modrinthURL = modrinthURL; self.cache = cache
     }
 
-    private func data(_ url: URL, unsupportedIsEmpty: Bool = false) async throws -> Data {
+    func data(_ url: URL, unsupportedIsEmpty: Bool = false) async throws -> Data {
         guard url.scheme == "https" else { throw MojangError.invalid(String(appLocalized: "Ссылка загрузки должна использовать HTTPS.")) }
         var request = URLRequest(url: url)
         request.setValue("Hako/\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0") (https://github.com/Liis17/Hako)", forHTTPHeaderField: "User-Agent")
@@ -30,8 +30,9 @@ actor FabricClient {
         return bytes
     }
 
-    func loaderVersions(minecraft: String) async throws -> [FabricLoaderVersion] {
-        struct Entry: Decodable { let loader: FabricLoaderVersion }
+    func loaderVersions(minecraft: String, kind: ModLoader = .fabric) async throws -> [LoaderVersion] {
+        if kind != .fabric { return try await additionalVersions(minecraft: minecraft, kind: kind) }
+        struct Entry: Decodable { let loader: LoaderVersion }
         let bytes = try await data(metaURL.appendingPathComponent("versions/loader").appendingPathComponent(minecraft), unsupportedIsEmpty: true)
         return try JSONDecoder().decode([Entry].self, from: bytes).map(\.loader)
     }
@@ -67,7 +68,7 @@ actor FabricClient {
         async let versions = loaderVersions(minecraft: minecraft)
         let api = try await latestAPI(minecraft: minecraft)
         let metadata = try await metadata(for: api)
-        var compatible: [FabricLoaderVersion] = []
+        var compatible: [LoaderVersion] = []
         for loader in try await versions where try metadata.supports(loader: loader.version, java: java) { compatible.append(loader) }
         guard !compatible.isEmpty else { throw MojangError.unsupported(String(appLocalized: "Fabric API \(api.version) требует другую версию Java или Fabric Loader.")) }
         return .init(api: api, metadata: metadata, loaders: compatible)
@@ -128,19 +129,22 @@ actor FabricClient {
         return data
     }
 
-    func profile(minecraft: String, loader: String) async throws -> (FabricProfile, Data) {
-        let url = metaURL.appendingPathComponent("versions/loader").appendingPathComponent(minecraft).appendingPathComponent(loader).appendingPathComponent("profile/json")
+    func profile(minecraft: String, loader: String, kind: ModLoader = .fabric) async throws -> (LoaderProfile, Data) {
+        let base = kind == .quilt ? URL(string: "https://meta.quiltmc.org/v3")! : metaURL
+        let url = base.appendingPathComponent("versions/loader").appendingPathComponent(minecraft).appendingPathComponent(loader).appendingPathComponent("profile/json")
         let bytes = try await data(url)
-        let profile = try JSONDecoder().decode(FabricProfile.self, from: bytes)
+        let profile = try JSONDecoder().decode(LoaderProfile.self, from: bytes)
         try profile.validate(minecraft: minecraft)
+        if kind == .quilt, profile.id != kind.profileID(minecraft: minecraft, version: loader) { throw ModpackError.invalidManifest }
         return (profile, bytes)
     }
 
-    func libraries(_ profile: FabricProfile) async throws -> [LibraryInstallation] {
+    func libraries(_ profile: LoaderProfile) async throws -> [LibraryInstallation] {
         var files: [LibraryInstallation] = []
         for library in profile.libraries {
             let path = try library.path
-            let url = library.url.appendingPathComponent(path)
+            guard let repository = library.url, repository.scheme == "https" else { throw ModpackError.invalidManifest }
+            let url = repository.appendingPathComponent(path)
             let checksum: String
             if let sha1 = library.sha1 { checksum = sha1 }
             else { checksum = String(decoding: try await data(URL(string: url.absoluteString + ".sha1")!), as: UTF8.self).split(whereSeparator: \.isWhitespace).first.map(String.init) ?? "" }

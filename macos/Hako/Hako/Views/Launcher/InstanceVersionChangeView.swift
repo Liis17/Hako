@@ -10,7 +10,7 @@ struct InstanceVersionChangeView: View {
     @State private var snapshots = false
     @State private var selectedID = ""
     @State private var prepared: PreparedInstallation?
-    @State private var loaders: [FabricLoaderVersion] = []
+    @State private var loaders: [LoaderVersion] = []
     @State private var selectedLoader = ""
     @State private var loading = false
     @State private var working: LocalizedStringKey?

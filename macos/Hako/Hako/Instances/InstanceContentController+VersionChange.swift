@@ -29,7 +29,7 @@ struct VersionChangePlan {
     let oldFabricData: Data?
     let version: MinecraftVersion
     let javaMajorVersion: Int
-    let fabric: FabricConfiguration?
+    let fabric: LoaderConfiguration?
     let targets: [ModrinthInstallTarget]
     let items: [VersionChangeItem]
     let replacements: [URL: VersionChangeReplacement]
@@ -42,7 +42,7 @@ struct VersionChangeResult { let updated: Int; let removed: Int; let disabled: I
 
 extension InstanceContentController {
     /// Версии Fabric Loader для новой версии игры; сборка со своим Fabric API получает только совместимые с ним.
-    func versionChangeLoaders(_ instance: GameInstance, minecraft: String, java: Int) async throws -> [FabricLoaderVersion] {
+    func versionChangeLoaders(_ instance: GameInstance, minecraft: String, java: Int) async throws -> [LoaderVersion] {
         if try instance.fabricConfiguration()?.api != nil {
             return try await installations.fabricClient.prepare(minecraft: minecraft, java: java).loaders
         }
@@ -59,14 +59,14 @@ extension InstanceContentController {
         }
         let current = try instance.fabricConfiguration()
         let java = manifest.java.majorVersion
-        var fabric: FabricConfiguration?
+        var fabric: LoaderConfiguration?
         if let current {
             guard let loader, !loader.isEmpty else { throw InstanceFileError.message(String(appLocalized: "Выберите версию Fabric Loader.")) }
             guard version.id != instance.versionID || loader != current.loaderVersion else {
                 throw InstanceFileError.message(String(appLocalized: "Выбраны текущие версии игры и Fabric Loader."))
             }
             var api: FabricAPIDescriptor?
-            let loaders: [FabricLoaderVersion]
+            let loaders: [LoaderVersion]
             if current.api != nil {
                 let prepared = try await installations.fabricClient.prepare(minecraft: version.id, java: java)
                 api = prepared.api; loaders = prepared.loaders
@@ -96,7 +96,7 @@ extension InstanceContentController {
                      version: version, javaMajorVersion: java, fabric: fabric, targets: targets, items: items, replacements: replacements, staging: staging)
     }
 
-    private func planTarget(_ target: ModrinthInstallTarget, in instance: GameInstance, minecraft: String, java: Int, fabric: FabricConfiguration?, staging: URL, items: inout [VersionChangeItem], replacements: inout [URL: VersionChangeReplacement]) async throws {
+    private func planTarget(_ target: ModrinthInstallTarget, in instance: GameInstance, minecraft: String, java: Int, fabric: LoaderConfiguration?, staging: URL, items: inout [VersionChangeItem], replacements: inout [URL: VersionChangeReplacement]) async throws {
         let mods = target == .mods
         let folder = try self.folder(instance, target: target)
         let listed = try await installations.content.list(at: folder, mods: mods)

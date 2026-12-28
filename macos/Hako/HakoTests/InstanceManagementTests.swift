@@ -367,7 +367,7 @@ import zlib
         source.argumentSource = .custom
         source.parameters.javaArguments = "-Dtest=1"
         source.modLoader = .fabric
-        source.fabricConfiguration = FabricConfiguration(loaderVersion: "0.16.5", api: api)
+        source.fabricConfiguration = LoaderConfiguration(loaderVersion: "0.16.5", api: api)
         let instance = try store.create(source, versionID: "1.21.1", metadataURL: "https://example.test/v.json", metadataSHA1: "hash", javaMajorVersion: 21)
         instance.state = .ready
         instance.javaExecutable = "custom/bin/java"
@@ -410,7 +410,7 @@ import zlib
         source.modLoader = .fabric
         let apiData = Data("fabric api fixture".utf8)
         let restoredAPI = FabricAPIDescriptor(projectID: FabricAPIDescriptor.project, versionID: "api", version: "0.100.0", channel: "release", filename: "fabric-api.jar", url: URL(string: "https://example.test/fabric-api.jar")!, size: Int64(apiData.count), sha1: sha1(apiData), sha512: FabricClient.hash(apiData))
-        source.fabricConfiguration = FabricConfiguration(loaderVersion: "0.16.5", api: restoredAPI)
+        source.fabricConfiguration = LoaderConfiguration(loaderVersion: "0.16.5", api: restoredAPI)
         let instance = try store.create(source, versionID: "1.21.1", metadataURL: "https://example.test/v.json", metadataSHA1: "hash", javaMajorVersion: 21)
         instance.state = .ready
         try container.mainContext.save()

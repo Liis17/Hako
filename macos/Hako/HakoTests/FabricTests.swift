@@ -43,7 +43,7 @@ import SwiftData
     }
 
     @Test func mavenPathsAndParentAreValidated() throws {
-        let profile = try JSONDecoder().decode(FabricProfile.self, from: Data(#"{"id":"fabric-loader-0.19.5-26.3","inheritsFrom":"26.3","mainClass":"KnotClient","libraries":[{"name":"org.ow2.asm:asm:9.10.1","url":"https://maven.fabricmc.net/"}]}"#.utf8))
+        let profile = try JSONDecoder().decode(LoaderProfile.self, from: Data(#"{"id":"fabric-loader-0.19.5-26.3","inheritsFrom":"26.3","mainClass":"KnotClient","libraries":[{"name":"org.ow2.asm:asm:9.10.1","url":"https://maven.fabricmc.net/"}]}"#.utf8))
         try profile.validate(minecraft: "26.3")
         #expect(try profile.libraries[0].path == "org/ow2/asm/asm/9.10.1/asm-9.10.1.jar")
         #expect(throws: MojangError.self) { try profile.validate(minecraft: "1.21.5") }
@@ -72,7 +72,7 @@ import SwiftData
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         for minecraft in ["1.19", "26.3"] {
             let base = try JSONDecoder().decode(MinecraftVersionManifest.self, from: Data(contentsOf: #require(SkinTestFixtures.bundle.url(forResource: minecraft, withExtension: "json"))))
-            let fabric = try JSONDecoder().decode(FabricProfile.self, from: Data(contentsOf: #require(SkinTestFixtures.bundle.url(forResource: "fabric-\(minecraft)", withExtension: "json"))))
+            let fabric = try JSONDecoder().decode(LoaderProfile.self, from: Data(contentsOf: #require(SkinTestFixtures.bundle.url(forResource: "fabric-\(minecraft)", withExtension: "json"))))
             for source in LaunchArgumentSource.allCases {
                 let plan = try MinecraftLaunchPlan.build(manifest: base, root: root, executable: root.appendingPathComponent("java/bin/java"), identity: .offline(name: "Player"), source: source, parameters: InstanceParameters(), fabric: fabric)
                 #expect(plan.arguments.contains(fabric.mainClass))
@@ -137,7 +137,7 @@ import SwiftData
         await controller.checkUpdates(instance)
         #expect(controller.updates[instance.id]?.isEmpty != false)
         #expect(controller.updateMessages[instance.id]?.contains("другой версии") == true)
-        instance.fabricConfigurationData = try JSONEncoder().encode(FabricConfiguration(loaderVersion: "0.19.5", api: old))
+        instance.fabricConfigurationData = try JSONEncoder().encode(LoaderConfiguration(loaderVersion: "0.19.5", api: old))
         await controller.checkUpdates(instance)
         #expect(controller.updates[instance.id]?["old-api.jar"]?.versionID == "new")
         let item = try #require(controller.mods[instance.id]?.first)

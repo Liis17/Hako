@@ -208,7 +208,7 @@ nonisolated enum WorldRestoreAction: String, Sendable {
             } else if let target = selectedWorldTarget,
                       (try? target.fabricConfiguration()?.loaderVersion) != manifest.sourceInstance.loaderVersion {
                 let loader = (try? target.fabricConfiguration())?.loaderVersion ?? "—"
-                details.append(String(appLocalized: "Версия Fabric Loader отличается: в копии \(manifest.sourceInstance.loaderVersion ?? "—"), в сборке \(loader)."))
+                details.append(String(appLocalized: "Версия загрузчика отличается: в копии \(manifest.sourceInstance.loaderVersion ?? "—"), в сборке \(loader)."))
             }
             if worldAction == .replace { details.append(String(appLocalized: "Существующая папка мира будет заменена без резервной копии.")) }
             return details.joined(separator: "\n")

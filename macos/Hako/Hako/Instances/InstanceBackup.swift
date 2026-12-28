@@ -24,8 +24,9 @@ nonisolated struct InstanceBackupManifest: Codable, Sendable {
         let parameters: InstanceParameters
         let javaExecutable: String
         let legacyTexturepacks: Bool
-        let fabricConfiguration: FabricConfiguration?
+        let fabricConfiguration: LoaderConfiguration?
         let fabricProfileSHA1: String?
+        var loaderProfileSHA1: String? = nil
     }
 
     var formatVersion = currentFormat
@@ -77,7 +78,9 @@ extension InstanceStore {
             metadataURL: instance.metadataURL, metadataSHA1: instance.metadataSHA1, argumentSource: instance.argumentSource,
             offlineMode: instance.offlineMode, offlineUsername: instance.offlineUsername, parameters: instance.parameters,
             javaExecutable: instance.javaExecutable, legacyTexturepacks: instance.legacyTexturepacks,
-            fabricConfiguration: fabric, fabricProfileSHA1: instance.fabricProfileSHA1)
+            fabricConfiguration: instance.modLoader == .fabric ? fabric : nil,
+            fabricProfileSHA1: instance.modLoader == .fabric ? instance.fabricProfileSHA1 : nil,
+            loaderProfileSHA1: instance.modLoader == .fabric ? nil : instance.fabricProfileSHA1)
         let name = instance.name, folderName = instance.folderName, createdAt = instance.createdAt, versionID = instance.versionID
         let modLoader = instance.modLoaderRaw, javaMajorVersion = instance.javaMajorVersion, iconSymbol = instance.iconSymbol
         contentBusy.insert(instance.id)

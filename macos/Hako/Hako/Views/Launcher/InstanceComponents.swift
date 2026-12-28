@@ -88,7 +88,7 @@ struct InstanceParametersEditor: View {
     @Binding var draft: InstanceDraft
     @Binding var isValid: Bool
     var manifest: MinecraftVersionManifest?
-    var fabric: FabricProfile?
+    var fabric: LoaderProfile?
     @AppStorage(GameLaunchDefaults.Key.javaArguments) private var globalJava = ""
     @AppStorage(GameLaunchDefaults.Key.minecraftArguments) private var globalMinecraft = ""
     @AppStorage(GameLaunchDefaults.Key.javaPath) private var globalJavaPath = ""
@@ -96,7 +96,7 @@ struct InstanceParametersEditor: View {
     @State private var width: String
     @State private var height: String
 
-    init(draft: Binding<InstanceDraft>, isValid: Binding<Bool>, manifest: MinecraftVersionManifest? = nil, fabric: FabricProfile? = nil) {
+    init(draft: Binding<InstanceDraft>, isValid: Binding<Bool>, manifest: MinecraftVersionManifest? = nil, fabric: LoaderProfile? = nil) {
         _draft = draft; _isValid = isValid; self.manifest = manifest
         self.fabric = fabric
         _width = State(initialValue: String(draft.wrappedValue.parameters.windowWidth))

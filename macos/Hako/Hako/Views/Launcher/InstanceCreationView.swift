@@ -38,7 +38,7 @@ struct InstanceCreationView: View {
     @State private var saving = false
     @State private var preparedFabric: PreparedFabric?
     @State private var selectedLoader = ""
-    @State private var fabricProfile: FabricProfile?
+    @State private var fabricProfile: LoaderProfile?
     @State private var fabricChecking = false
     @State private var profileChecking = false
     @State private var fabricError: String?

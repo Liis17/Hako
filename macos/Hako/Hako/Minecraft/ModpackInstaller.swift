@@ -40,7 +40,7 @@ actor ModpackInstaller {
         } catch { return nil }
     }
 
-    func validate(in root: URL, minecraft: String, fabric: FabricConfiguration?) throws {
+    func validate(in root: URL, minecraft: String, fabric: LoaderConfiguration?) throws {
         guard let plan = try ModpackPlan.read(in: root) else { return }
         _ = try Self.gameDirectory(in: root)
         guard plan.manifest.minecraft == minecraft, plan.manifest.loaderVersion == fabric?.loaderVersion,
