@@ -157,6 +157,8 @@
   <data name="InstallationStagePreparingMetadata" xml:space="preserve"><value>Проверяем описание Minecraft…</value></data>
   <data name="InstallationStagePreparingFiles" xml:space="preserve"><value>Подготавливаем файлы…</value></data>
   <data name="InstallationStageDownloading" xml:space="preserve"><value>Загружаем файлы Minecraft…</value></data>
+  <data name="InstallationErrorLoaderUnavailable" xml:space="preserve"><value>Для этой версии Minecraft нет совместимого загрузчика.</value></data>
+  <data name="InstallationStageInstallingLoader" xml:space="preserve"><value>Установка загрузчика модов…</value></data>
   <data name="InstallationStagePreparingLibraries" xml:space="preserve"><value>Подготавливаем библиотеки…</value></data>
   <data name="InstallationStagePreparingAssets" xml:space="preserve"><value>Подготавливаем ресурсы…</value></data>
   <data name="InstallationStageComplete" xml:space="preserve"><value>Установка завершена</value></data>
@@ -229,7 +231,7 @@
   <data name="ModpackSortNewest" xml:space="preserve"><value>Сначала новые</value></data>
   <data name="ModpackSortUpdated" xml:space="preserve"><value>Недавно обновлённые</value></data>
   <data name="ModpackLoadingVersions" xml:space="preserve"><value>Загружаем совместимые версии…</value></data>
-  <data name="ModpackUnsupportedVersion" xml:space="preserve"><value>У проекта нет устанавливаемой клиентской версии для выбранного фильтра Minecraft. Поддерживаются только модпаки для Minecraft и Fabric.</value></data>
+  <data name="ModpackUnsupportedVersion" xml:space="preserve"><value>Для выбранной версии Minecraft нет подходящей клиентской сборки.</value></data>
   <data name="ModpackVersionDisplay" xml:space="preserve"><value>{0} · {1} · {2}</value></data>
   <data name="ModpackChannelRelease" xml:space="preserve"><value>Релиз</value></data>
   <data name="ModpackChannelBeta" xml:space="preserve"><value>Бета</value></data>
@@ -276,8 +278,11 @@
   <data name="CreationLoaderLabel" xml:space="preserve"><value>Загрузчик модов</value></data>
   <data name="CreationLoaderVanilla" xml:space="preserve"><value>Vanilla — без загрузчика</value></data>
   <data name="CreationLoaderFabric" xml:space="preserve"><value>Fabric</value></data>
-  <data name="CreationFabricLoaderLabel" xml:space="preserve"><value>Версия Fabric Loader</value></data>
-  <data name="CreationFabricLoaderPlaceholder" xml:space="preserve"><value>Выберите версию Fabric</value></data>
+  <data name="CreationLoaderForge" xml:space="preserve"><value>Forge</value></data>
+  <data name="CreationLoaderNeoForge" xml:space="preserve"><value>NeoForge</value></data>
+  <data name="CreationLoaderQuilt" xml:space="preserve"><value>Quilt</value></data>
+  <data name="CreationFabricLoaderLabel" xml:space="preserve"><value>Версия загрузчика</value></data>
+  <data name="CreationFabricLoaderPlaceholder" xml:space="preserve"><value>Выберите версию загрузчика</value></data>
   <data name="CreationFabricLoaderStable" xml:space="preserve"><value> · стабильная</value></data>
   <data name="CreationFabricSupported" xml:space="preserve"><value>Fabric API {0} совместим · Java {1}</value></data>
   <data name="CreationAdvanced" xml:space="preserve"><value>Дополнительные настройки</value></data>
@@ -403,7 +408,7 @@
   <data name="ContentActionBusy" xml:space="preserve"><value>Выполняется операция с содержимым…</value></data>
   <data name="ContentBlockedBuild" xml:space="preserve"><value>Содержимое доступно после завершения установки сборки.</value></data>
   <data name="ContentBlockedInstall" xml:space="preserve"><value>Операции с контентом недоступны во время установки.</value></data>
-  <data name="ContentBlockedFabric" xml:space="preserve"><value>Моды доступны только в сборках Fabric.</value></data>
+  <data name="ContentBlockedFabric" xml:space="preserve"><value>Для модов нужна сборка с загрузчиком.</value></data>
   <data name="ContentBlockedFilesBusy" xml:space="preserve"><value>Файлы сборки заняты другой операцией.</value></data>
   <data name="ContentImportSuccess" xml:space="preserve"><value>Импортировано: {0}</value></data>
   <data name="ContentImportCancelled" xml:space="preserve"><value>Импорт отменён: {0}</value></data>
@@ -463,7 +468,7 @@
   <data name="ContentConfirmationDatapackPacksAlternative" xml:space="preserve"><value>Только датапак</value></data>
   <data name="ContentNoteDisabledWillBeEnabled" xml:space="preserve"><value>Отключённый проект будет включён.</value></data>
   <data name="ContentNoteUnsupported" xml:space="preserve"><value>Тип зависимости не поддерживается.</value></data>
-  <data name="ContentNoteRequiresFabric" xml:space="preserve"><value>Для проекта нужна сборка Fabric.</value></data>
+  <data name="ContentNoteRequiresFabric" xml:space="preserve"><value>Для проекта нужен загрузчик модов.</value></data>
   <data name="ContentNoteNoCompatibleVersion" xml:space="preserve"><value>Нет совместимой версии для этой сборки.</value></data>
   <data name="ContentNoteProjectLimitReached" xml:space="preserve"><value>Превышен предел в {0} проектов-зависимостей.</value></data>
   <data name="ContentNoteProjectUnavailable" xml:space="preserve"><value>Проект недоступен или его нельзя проверить.</value></data>
@@ -473,7 +478,7 @@
   <data name="ContentFailureBuildUnavailable" xml:space="preserve"><value>Сборка больше недоступна.</value></data>
   <data name="ContentFailureBuildBusy" xml:space="preserve"><value>Сборка занята. Повторите после завершения операции с файлами или игры.</value></data>
   <data name="ContentFailureBuildInstalling" xml:space="preserve"><value>Дождитесь завершения установки сборки.</value></data>
-  <data name="ContentFailureModRequiresFabric" xml:space="preserve"><value>Моды доступны только в сборках Fabric.</value></data>
+  <data name="ContentFailureModRequiresFabric" xml:space="preserve"><value>Для модов нужна сборка с загрузчиком.</value></data>
   <data name="ContentFailureInvalidChannel" xml:space="preserve"><value>Неизвестный канал версии Modrinth.</value></data>
   <data name="ContentFailureNoCompatibleVersion" xml:space="preserve"><value>Для проекта не найдена совместимая версия.</value></data>
   <data name="ContentFailureRegistryCorrupt" xml:space="preserve"><value>Реестр контента повреждён. Файлы оставлены без изменений.</value></data>
@@ -733,7 +738,7 @@
   <data name="VersionChangeCurrent" xml:space="preserve"><value>Сейчас: {0}</value></data>
   <data name="VersionChangeGameVersion" xml:space="preserve"><value>Версия Minecraft</value></data>
   <data name="VersionChangeShowSnapshots" xml:space="preserve"><value>Показывать снапшоты</value></data>
-  <data name="VersionChangeLoaderVersion" xml:space="preserve"><value>Версия Fabric Loader</value></data>
+  <data name="VersionChangeLoaderVersion" xml:space="preserve"><value>Версия загрузчика</value></data>
   <data name="VersionChangeLoadingCatalog" xml:space="preserve"><value>Загрузка списка версий…</value></data>
   <data name="VersionChangePreparing" xml:space="preserve"><value>Проверка версии…</value></data>
   <data name="VersionChangeCheckButton" xml:space="preserve"><value>Проверить совместимость</value></data>

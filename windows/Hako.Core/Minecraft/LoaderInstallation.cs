@@ -58,9 +58,8 @@ public sealed partial class MinecraftInstaller
             var hashes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             if (processors is not null)
             {
+                progress?.Report(new InstallationProgress(InstallationProgressStage.InstallingLoader));
                 await processors.RunAsync(hashes, cancellationToken).ConfigureAwait(false);
-                foreach (var library in processors.Libraries.Where(item => item.Path.EndsWith(".jar", StringComparison.Ordinal)))
-                    hashes[library.Path] = library.Download.Sha1;
             }
             foreach (var library in profile.Libraries)
             {

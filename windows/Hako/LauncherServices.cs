@@ -723,8 +723,8 @@ internal static class InstanceIconSource
 
 internal static class InstanceText
 {
-    public static string LoaderTitle(GameInstance instance) => instance.ModLoader == InstanceModLoader.Fabric
-        ? $"Fabric {instance.FabricConfiguration?.LoaderVersion}"
+    public static string LoaderTitle(GameInstance instance) => instance.ModLoader != InstanceModLoader.Vanilla
+        ? $"{instance.ModLoader} {instance.EffectiveLoaderVersion}"
         : "Vanilla";
 
     public static string Details(GameInstance instance) =>

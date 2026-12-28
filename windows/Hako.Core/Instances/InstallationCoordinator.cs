@@ -503,8 +503,8 @@ public sealed class InstallationCoordinator : INotifyPropertyChanged, IAsyncDisp
             _store.PinArchitecture(id, prepared.Architecture);
 
             var progress = new InlineProgress<InstallationProgress>(value => SetProgress(id, value));
-            result = instance.ModLoader.UsesLoaderProfile()
-                ? await (_installer ?? throw new InvalidOperationException()).InstallLoaderAsync(prepared, instanceRoot,
+            result = instance.ModLoader.UsesLoaderProfile() && _installer is not null
+                ? await _installer.InstallLoaderAsync(prepared, instanceRoot,
                     instance.ModLoader, instance.LoaderVersion!, progress, cancellation.Token).ConfigureAwait(false)
                 : await _installFabric(prepared, instanceRoot, instance.FabricConfiguration, progress, cancellation.Token)
                     .ConfigureAwait(false);
@@ -760,6 +760,7 @@ public static class InstallationResourceKeys
     public static string ErrorResourceKey(string errorCode) => errorCode switch
     {
         "mojang.http" => "InstallationErrorMojangHttp",
+        "mojang.loaderunavailable" => "InstallationErrorLoaderUnavailable",
         "mojang.unsupported" => "InstallationErrorMojangUnsupported",
         "mojang.integrity" => "InstallationErrorMojangIntegrity",
         "mojang.invalid" => "InstallationErrorMojangInvalid",
@@ -817,6 +818,7 @@ public static class InstallationResourceKeys
 
     public static string ResourceKey(this InstallationProgressStage stage) => stage switch
     {
+        InstallationProgressStage.InstallingLoader => "InstallationStageInstallingLoader",
         InstallationProgressStage.PreparingMetadata => "InstallationStagePreparingMetadata",
         InstallationProgressStage.PreparingFiles => "InstallationStagePreparingFiles",
         InstallationProgressStage.Downloading => "InstallationStageDownloading",

@@ -314,7 +314,7 @@ public sealed partial class InstanceContentView : UserControl
         InstanceContentTarget target, InstanceContentState state)
     {
         var kind = target.Kind;
-        if (kind == ModrinthContentKind.Mod && instance.ModLoader != InstanceModLoader.Fabric)
+        if (kind == ModrinthContentKind.Mod && instance.ModLoader == InstanceModLoader.Vanilla)
             return HakoStrings.Get("ContentBlockedFabric");
         if (instance.State is InstanceInstallationState.Queued or InstanceInstallationState.Installing)
             return HakoStrings.Get("ContentBlockedInstall");

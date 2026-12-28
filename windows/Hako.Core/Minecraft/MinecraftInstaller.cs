@@ -16,7 +16,8 @@ public enum InstallationProgressStage
     DownloadingModpack,
     InstallingModpackContents,
     Complete,
-    Pausing
+    Pausing,
+    InstallingLoader
 }
 
 public sealed record InstallationProgress(

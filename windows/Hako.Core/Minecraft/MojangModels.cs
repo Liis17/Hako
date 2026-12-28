@@ -389,7 +389,8 @@ public enum MojangError
     Unsupported,
     Invalid,
     Http,
-    Integrity
+    Integrity,
+    LoaderUnavailable
 }
 
 public sealed class MojangException(MojangError error, string message, int? statusCode = null, Exception? innerException = null)

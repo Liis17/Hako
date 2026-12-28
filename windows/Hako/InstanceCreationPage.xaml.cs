@@ -21,11 +21,12 @@ public sealed partial class InstanceCreationPage : Page, INavigationGuard
     private string _selectedId = "";
     private PreparedInstallation? _prepared;
     private FabricPreparation? _fabricPreparation;
+    private IReadOnlyList<FabricLoaderVersion>? _loaderVersions;
     private FabricProfile? _fabricProfile;
     private string? _fabricVersionId;
     private int? _fabricJavaMajor;
     private string? _selectedLoaderVersion;
-    private string? _validatedFabricSelectionKey;
+    private string? _validatedLoaderSelectionKey;
     private Exception? _compatibilityError;
     private Exception? _catalogError;
     private CancellationTokenSource? _catalogCancellation;
@@ -129,6 +130,9 @@ public sealed partial class InstanceCreationPage : Page, INavigationGuard
         LoaderLabel.Text = HakoStrings.Get("CreationLoaderLabel");
         VanillaLoaderItem.Content = HakoStrings.Get("CreationLoaderVanilla");
         FabricLoaderItem.Content = HakoStrings.Get("CreationLoaderFabric");
+        ForgeLoaderItem.Content = HakoStrings.Get("CreationLoaderForge");
+        NeoForgeLoaderItem.Content = HakoStrings.Get("CreationLoaderNeoForge");
+        QuiltLoaderItem.Content = HakoStrings.Get("CreationLoaderQuilt");
         FabricLoaderLabel.Text = HakoStrings.Get("CreationFabricLoaderLabel");
         FabricVersionBox.PlaceholderText = HakoStrings.Get("CreationFabricLoaderPlaceholder");
         AdvancedExpander.Header = HakoStrings.Get("CreationAdvanced");
@@ -183,16 +187,16 @@ public sealed partial class InstanceCreationPage : Page, INavigationGuard
         CatalogErrorPanel.Visibility = _catalogError is null ? Visibility.Collapsed : Visibility.Visible;
         CatalogErrorText.Text = _catalogError is null ? "" : InstanceText.Error(_catalogError);
         CatalogPanel.Visibility = _catalog is null ? Visibility.Collapsed : Visibility.Visible;
-        FabricLoaderPanel.Visibility = IsFabric ? Visibility.Visible : Visibility.Collapsed;
+        FabricLoaderPanel.Visibility = Family != InstanceModLoader.Vanilla ? Visibility.Visible : Visibility.Collapsed;
         CheckingPanel.Visibility = _checking ? Visibility.Visible : Visibility.Collapsed;
-        SupportedText.Visibility = _prepared is null ? Visibility.Collapsed : Visibility.Visible;
+        SupportedText.Visibility = _prepared is null || _compatibilityError is not null ? Visibility.Collapsed : Visibility.Visible;
         SupportedText.Text = _prepared is null ? ""
             : IsFabric && _fabricPreparation is not null
                 ? string.Format(HakoStrings.Get("CreationFabricSupported"), _fabricPreparation.Api.Version, _prepared.Manifest.Java.MajorVersion)
                 : string.Format(HakoStrings.Get("CreationSupported"), _prepared.Manifest.Java.MajorVersion);
         CompatibilityErrorPanel.Visibility = _compatibilityError is null ? Visibility.Collapsed : Visibility.Visible;
         CompatibilityErrorText.Text = _compatibilityError is null ? "" : InstanceText.Error(_compatibilityError);
-        CompatibilityRetryButton.Visibility = !IsFabric && _compatibilityError is MojangException { Error: MojangError.Unsupported }
+        CompatibilityRetryButton.Visibility = Family == InstanceModLoader.Vanilla && _compatibilityError is MojangException { Error: MojangError.Unsupported }
             ? Visibility.Collapsed
             : Visibility.Visible;
         UpdateSaveState();
@@ -227,11 +231,12 @@ public sealed partial class InstanceCreationPage : Page, INavigationGuard
         {
             _prepared = null;
             _fabricPreparation = null;
+            _loaderVersions = null;
             _fabricVersionId = null;
             _fabricJavaMajor = null;
             _fabricProfile = null;
             _selectedLoaderVersion = null;
-            _validatedFabricSelectionKey = null;
+            _validatedLoaderSelectionKey = null;
         }
 
         _updatingVersions = true;
@@ -243,9 +248,12 @@ public sealed partial class InstanceCreationPage : Page, INavigationGuard
         _ = CheckCompatibilityAsync();
     }
 
-    private bool IsFabric => (LoaderBox.SelectedItem as ComboBoxItem)?.Tag as string == "fabric";
+    private InstanceModLoader Family => ModLoaders.Parse((LoaderBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "")
+        ?? InstanceModLoader.Vanilla;
 
-    private string SelectionKey() => $"{_selectedId}\0{(IsFabric ? "fabric" : "vanilla")}\0{(IsFabric ? _selectedLoaderVersion : "")}";
+    private bool IsFabric => Family == InstanceModLoader.Fabric;
+
+    private string SelectionKey() => $"{_selectedId}\0{Family}\0{_selectedLoaderVersion}";
 
     private async Task CheckCompatibilityAsync()
     {
@@ -256,16 +264,17 @@ public sealed partial class InstanceCreationPage : Page, INavigationGuard
             _checkCancellation?.Cancel();
             _prepared = null;
             _fabricPreparation = null;
+            _loaderVersions = null;
             _fabricProfile = null;
             _checking = false;
             UpdateCatalogState();
             return;
         }
 
-        var fabric = IsFabric;
+        var family = Family;
         var selectionKey = SelectionKey();
-        if (_prepared?.Version.Id == version.Id && _validatedFabricSelectionKey == selectionKey
-            && (!fabric || _fabricProfile is not null)) return;
+        if (_prepared?.Version.Id == version.Id && _validatedLoaderSelectionKey == selectionKey
+            && (family != InstanceModLoader.Fabric || _fabricProfile is not null)) return;
 
         _checkCancellation?.Cancel();
         var cancellation = _checkCancellation = new CancellationTokenSource();
@@ -273,11 +282,12 @@ public sealed partial class InstanceCreationPage : Page, INavigationGuard
         {
             _prepared = null;
             _fabricPreparation = null;
+            _loaderVersions = null;
             _fabricVersionId = null;
             _fabricJavaMajor = null;
             _fabricProfile = null;
             _selectedLoaderVersion = null;
-            _validatedFabricSelectionKey = null;
+            _validatedLoaderSelectionKey = null;
             ParametersEditor.SetFabricProfile(null);
             _updatingLoaderVersions = true;
             FabricVersionBox.ItemsSource = null;
@@ -293,16 +303,31 @@ public sealed partial class InstanceCreationPage : Page, INavigationGuard
             if (_prepared is null)
             {
                 var prepared = await services.Mojang.PrepareAsync(version, cancellation.Token);
-                if (!IsCurrent(cancellation, version.Id, fabric)) return;
+                if (!IsCurrent(cancellation, version.Id, family)) return;
                 _prepared = prepared;
                 ParametersEditor.SetManifest(prepared.Manifest, prepared.Architecture);
             }
 
-            if (!fabric)
+            if (family.UsesLoaderProfile())
+            {
+                if (_loaderVersions is null)
+                {
+                    var versions = await LoaderCatalog.VersionsAsync(services.Mojang, family, version.Id, cancellation.Token);
+                    if (!IsCurrent(cancellation, version.Id, family)) return;
+                    if (versions.Count == 0) throw new MojangException(MojangError.LoaderUnavailable, "No compatible loader.");
+                    _loaderVersions = versions;
+                    PopulateLoaderVersions();
+                }
+                if (_loaderVersions.Any(item => item.Version == _selectedLoaderVersion))
+                    _validatedLoaderSelectionKey = SelectionKey();
+                return;
+            }
+
+            if (family == InstanceModLoader.Vanilla)
             {
                 _fabricProfile = null;
                 ParametersEditor.SetFabricProfile(null);
-                _validatedFabricSelectionKey = SelectionKey();
+                _validatedLoaderSelectionKey = SelectionKey();
                 return;
             }
 
@@ -311,11 +336,12 @@ public sealed partial class InstanceCreationPage : Page, INavigationGuard
             {
                 var currentPreparation = await FabricPreparationCommit.PrepareAndCommitIfCurrentAsync(
                     () => services.Fabric.PrepareAsync(version.Id, java, cancellation.Token),
-                    () => IsCurrent(cancellation, version.Id, fabric),
+                    () => IsCurrent(cancellation, version.Id, family),
                     preparation => _fabricPreparation = preparation);
                 if (!currentPreparation) return;
                 _fabricVersionId = version.Id;
                 _fabricJavaMajor = java;
+                _loaderVersions = _fabricPreparation!.Loaders;
                 PopulateLoaderVersions();
             }
 
@@ -327,27 +353,27 @@ public sealed partial class InstanceCreationPage : Page, INavigationGuard
 
             selectionKey = SelectionKey();
             var loaded = await services.Fabric.GetProfileAsync(version.Id, loader, cancellation.Token);
-            if (!IsCurrent(cancellation, version.Id, fabric: true) || SelectionKey() != selectionKey) return;
+            if (!IsCurrent(cancellation, version.Id, family) || SelectionKey() != selectionKey) return;
             _fabricProfile = loaded.Profile;
             ParametersEditor.SetFabricProfile(loaded.Profile);
-            _validatedFabricSelectionKey = selectionKey;
+            _validatedLoaderSelectionKey = selectionKey;
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
         }
         catch (Exception exception)
         {
-            if (IsCurrent(cancellation, version.Id, fabric))
+            if (IsCurrent(cancellation, version.Id, family))
             {
                 _compatibilityError = exception;
-                _validatedFabricSelectionKey = null;
+                _validatedLoaderSelectionKey = null;
                 _fabricProfile = null;
                 ParametersEditor.SetFabricProfile(null);
             }
         }
         finally
         {
-            if (IsCurrent(cancellation, version.Id, fabric))
+            if (IsCurrent(cancellation, version.Id, family))
             {
                 _checking = false;
                 UpdateCatalogState();
@@ -355,12 +381,12 @@ public sealed partial class InstanceCreationPage : Page, INavigationGuard
         }
     }
 
-    private bool IsCurrent(CancellationTokenSource cancellation, string versionId, bool fabric) =>
-        _isLoaded && !cancellation.IsCancellationRequested && _selectedId == versionId && IsFabric == fabric;
+    private bool IsCurrent(CancellationTokenSource cancellation, string versionId, InstanceModLoader family) =>
+        _isLoaded && !cancellation.IsCancellationRequested && _selectedId == versionId && Family == family;
 
     private void PopulateLoaderVersions()
     {
-        var loaders = _fabricPreparation?.Loaders ?? [];
+        var loaders = _loaderVersions ?? [];
         var selected = loaders.FirstOrDefault(loader => loader.Version == _selectedLoaderVersion)
             ?? loaders.FirstOrDefault(loader => loader.Stable)
             ?? loaders.FirstOrDefault();
@@ -426,16 +452,15 @@ public sealed partial class InstanceCreationPage : Page, INavigationGuard
 
     private void UpdateSaveState()
     {
-        var fabricReady = !IsFabric || (_fabricPreparation is not null
-            && _fabricProfile is not null
-            && _selectedLoaderVersion is not null
-            && _fabricPreparation.Loaders.Any(loader => loader.Version == _selectedLoaderVersion)
-            && _validatedFabricSelectionKey == SelectionKey());
+        var loaderReady = Family == InstanceModLoader.Vanilla || (_selectedLoaderVersion is not null
+            && _loaderVersions?.Any(loader => loader.Version == _selectedLoaderVersion) == true
+            && (!IsFabric || _fabricPreparation is not null && _fabricProfile is not null)
+            && _validatedLoaderSelectionKey == SelectionKey());
         SaveButton.IsEnabled = !_saving
             && _prepared is not null
             && _prepared.Version.Id == _selectedId
             && !_checking
-            && fabricReady
+            && loaderReady
             && _validatedName == NameBox.Text
             && _nameErrorKey is null
             && ParametersEditor.IsValid
@@ -458,7 +483,8 @@ public sealed partial class InstanceCreationPage : Page, INavigationGuard
             Name = NameBox.Text,
             IconSymbol = IconPicker.Symbol,
             IconData = IconPicker.IconData,
-            ModLoader = IsFabric ? InstanceModLoader.Fabric : InstanceModLoader.Vanilla,
+            ModLoader = Family,
+            LoaderVersion = Family.UsesLoaderProfile() ? _selectedLoaderVersion : null,
             FabricConfiguration = IsFabric && _fabricPreparation is not null && _selectedLoaderVersion is not null
                 ? new FabricConfiguration(_selectedLoaderVersion, _fabricPreparation.Api)
                 : null
@@ -524,8 +550,14 @@ public sealed partial class InstanceCreationPage : Page, INavigationGuard
     {
         if (!_isLoaded) return;
         _compatibilityError = null;
+        _fabricPreparation = null;
+        _loaderVersions = null;
+        _selectedLoaderVersion = null;
+        _updatingLoaderVersions = true;
+        FabricVersionBox.ItemsSource = null;
+        _updatingLoaderVersions = false;
         _fabricProfile = null;
-        _validatedFabricSelectionKey = null;
+        _validatedLoaderSelectionKey = null;
         ParametersEditor.SetFabricProfile(null);
         UpdateCatalogState();
         _ = CheckCompatibilityAsync();
@@ -537,7 +569,7 @@ public sealed partial class InstanceCreationPage : Page, INavigationGuard
             || loader.Version == _selectedLoaderVersion) return;
         _selectedLoaderVersion = loader.Version;
         _fabricProfile = null;
-        _validatedFabricSelectionKey = null;
+        _validatedLoaderSelectionKey = null;
         _compatibilityError = null;
         ParametersEditor.SetFabricProfile(null);
         UpdateCatalogState();

@@ -75,6 +75,6 @@ public static class LoaderCatalog
         Validate(family, minecraft, version);
         var versions = await VersionsAsync(client, family, minecraft, cancellationToken).ConfigureAwait(false);
         if (!versions.Any(item => item.Version == version))
-            throw new MojangException(MojangError.Unsupported, "The requested loader is unavailable for this Minecraft version.");
+            throw new MojangException(MojangError.LoaderUnavailable, "The requested loader is unavailable for this Minecraft version.");
     }
 }
