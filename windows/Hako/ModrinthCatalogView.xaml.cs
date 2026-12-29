@@ -132,7 +132,7 @@ public sealed partial class ModrinthCatalogView : UserControl
         {
             if (active) window.ShowCatalog(this);
             else window.HideCatalog(this);
-            window.SetCatalogSearch(SearchBox, active);
+            window.SetTitleBarSearch(SearchBox, active);
         }
         if (active)
         {

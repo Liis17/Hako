@@ -10,14 +10,14 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
-using Windows.Storage.Pickers;
-using WinRT.Interop;
+using Microsoft.Windows.Storage.Pickers;
 
 namespace Hako;
 
 public sealed partial class BuildsPage : Page
 {
     private readonly ObservableCollection<BuildCardModel> _cards = [];
+    private readonly TextBox _searchBox = new() { MaxWidth = 600, HorizontalAlignment = HorizontalAlignment.Stretch };
     private LauncherServices? _services;
     private CoalescedRefresh? _refresh;
 
@@ -25,6 +25,7 @@ public sealed partial class BuildsPage : Page
     {
         InitializeComponent();
         Cards.ItemsSource = _cards;
+        _searchBox.TextChanged += (_, _) => Refresh();
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -40,11 +41,15 @@ public sealed partial class BuildsPage : Page
         _services.Playtime.PropertyChanged += Changed;
         HakoStrings.LanguageChanged += HakoStrings_LanguageChanged;
         RefreshStrings();
+        ShowSearch();
     }
+
+    internal void ShowSearch() => (App.CurrentWindow as MainWindow)?.SetTitleBarSearch(_searchBox, true);
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         _refresh?.Stop();
+        (App.CurrentWindow as MainWindow)?.SetTitleBarSearch(_searchBox, false);
         if (_services is { } services)
         {
             services.Store.InstancesChanged -= Changed;
@@ -66,7 +71,11 @@ public sealed partial class BuildsPage : Page
     private void RefreshStrings()
     {
         BuildsTitle.Text = HakoStrings.Get("BuildsTitle");
-        RestoreFileButton.Content = HakoStrings.Get("RestoreOpenFile");
+        ImportButton.Content = HakoStrings.Get("BuildsImport");
+        ToolTipService.SetToolTip(ImportButton, HakoStrings.Get("BuildsImportHint"));
+        _searchBox.PlaceholderText = HakoStrings.Get("BuildsSearchPlaceholder");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_searchBox, _searchBox.PlaceholderText);
+        SearchEmptyText.Text = HakoStrings.Get("BuildsSearchEmpty");
         BuildsEmptyTitle.Text = HakoStrings.Get("BuildsEmptyTitle");
         BuildsEmptyBody.Text = HakoStrings.Get("BuildsEmptyBody");
         CreateButton.Content = HakoStrings.Get("CreateBuildButton");
@@ -89,7 +98,11 @@ public sealed partial class BuildsPage : Page
         PlaytimeError.IsOpen = services.Playtime.ErrorResourceKey is not null;
         PlaytimeError.Message = PlaytimeErrorText(services.Playtime.ErrorResourceKey, services.Playtime.ErrorDetail);
 
-        var instances = services.Store.Instances.OrderBy(instance => instance.CreatedAt).ThenBy(instance => instance.Id).ToList();
+        var search = _searchBox.Text.Trim();
+        var hasBuilds = services.Store.Instances.Count > 0;
+        var instances = services.Store.Instances
+            .Where(instance => instance.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase))
+            .OrderBy(instance => instance.CreatedAt).ThenBy(instance => instance.Id).ToList();
         var progress = services.Installations.Progress;
         var ids = instances.Select(instance => instance.Id).ToHashSet();
         for (var index = _cards.Count - 1; index >= 0; index--)
@@ -117,21 +130,23 @@ public sealed partial class BuildsPage : Page
             card.Update(services, instance, progress.GetValueOrDefault(instance.Id));
         }
 
-        var empty = instances.Count == 0;
-        EmptyPanel.Visibility = empty && loadError is null ? Visibility.Visible : Visibility.Collapsed;
-        CardsScroller.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+        EmptyPanel.Visibility = !hasBuilds && loadError is null ? Visibility.Visible : Visibility.Collapsed;
+        SearchEmptyText.Visibility = hasBuilds && instances.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void CreateButton_Click(object sender, RoutedEventArgs e) => MainWindow.RequestCreation(App.CurrentWindow);
 
-    private async void RestoreFileButton_Click(object sender, RoutedEventArgs e)
+    private async void ImportButton_Click(object sender, RoutedEventArgs e)
     {
-        if (App.CurrentWindow is not { } window) return;
+        if (App.MainWindowId is not { } windowId || _services is not { } services) return;
 
-        var picker = new FileOpenPicker();
-        picker.FileTypeFilter.Add(".hakobackup");
-        picker.FileTypeFilter.Add(".hakoworld");
-        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(window));
+        // Before the first build backup the folder does not exist; the game root also holds the world backups.
+        var backups = Path.Combine(services.Store.GameRoot, InstanceStorage.BackupsFolder);
+        var picker = new FileOpenPicker(windowId)
+        {
+            SuggestedFolder = Directory.Exists(backups) ? backups : services.Store.GameRoot,
+            FileTypeFilter = { ".hakobackup", ".hakoworld" }
+        };
         var file = await picker.PickSingleFileAsync();
         if (file is not null) App.QueueRestoreFiles([file.Path]);
     }
@@ -164,8 +179,8 @@ public sealed partial class BuildsPage : Page
 
 public sealed class BuildCardModel(Guid id) : INotifyPropertyChanged
 {
-    private static readonly Brush SecondaryBrush = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
-    private static readonly Brush CriticalBrush = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
+    private static readonly Style SecondaryStyle = (Style)Application.Current.Resources["SecondaryTextStyle"];
+    private static readonly Style CriticalStyle = (Style)Application.Current.Resources["CriticalTextStyle"];
     private Guid? _iconRevision;
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -176,7 +191,7 @@ public sealed class BuildCardModel(Guid id) : INotifyPropertyChanged
     public string? IconSymbol { get; private set; }
     public ImageSource? IconImage { get; private set; }
     public string Status { get; private set; } = "";
-    public Brush StatusBrush { get; private set; } = SecondaryBrush;
+    public Style StatusStyle { get; private set; } = SecondaryStyle;
     public Visibility StatusVisibility { get; private set; } = Visibility.Collapsed;
     public double Progress { get; private set; }
     public bool ProgressIndeterminate { get; private set; }
@@ -204,7 +219,7 @@ public sealed class BuildCardModel(Guid id) : INotifyPropertyChanged
 
         var ready = instance.State == InstanceInstallationState.Ready;
         string status;
-        var brush = SecondaryBrush;
+        var style = SecondaryStyle;
         double? fraction = null;
         var showProgress = false;
         if (ready)
@@ -219,13 +234,13 @@ public sealed class BuildCardModel(Guid id) : INotifyPropertyChanged
             };
             if (run?.Phase == Hako.Core.Instances.GameRunPhase.Failed)
             {
-                brush = CriticalBrush;
+                style = CriticalStyle;
             }
         }
         else if (instance.State == InstanceInstallationState.Failed)
         {
             status = InstanceText.InstallationError(instance);
-            brush = CriticalBrush;
+            style = CriticalStyle;
         }
         else
         {
@@ -235,7 +250,7 @@ public sealed class BuildCardModel(Guid id) : INotifyPropertyChanged
         }
 
         Set(nameof(Status), Status, status, value => Status = value);
-        Set(nameof(StatusBrush), StatusBrush, brush, value => StatusBrush = value);
+        Set(nameof(StatusStyle), StatusStyle, style, value => StatusStyle = value);
         Set(nameof(StatusVisibility), StatusVisibility, status.Length > 0 || ready ? Visibility.Visible : Visibility.Collapsed, value => StatusVisibility = value);
         Set(nameof(ProgressVisibility), ProgressVisibility, showProgress ? Visibility.Visible : Visibility.Collapsed, value => ProgressVisibility = value);
         Set(nameof(ProgressIndeterminate), ProgressIndeterminate, showProgress && fraction is null, value => ProgressIndeterminate = value);

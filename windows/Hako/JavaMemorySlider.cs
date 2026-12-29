@@ -20,8 +20,8 @@ public sealed partial class JavaMemorySlider : UserControl
 
     public JavaMemorySlider()
     {
-        _caption.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
-        _warning.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
+        _caption.Style = (Style)Application.Current.Resources["SecondaryTextStyle"];
+        _warning.Style = (Style)Application.Current.Resources["CriticalTextStyle"];
         var header = new Grid { ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } } };
         header.Children.Add(_title);
         Grid.SetColumn(_value, 1);

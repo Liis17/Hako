@@ -166,10 +166,14 @@ public partial class App : Application
                 InstanceIconImage.NormalizeAsync)),
             typeof(App).Assembly.GetName().Version!.ToString(3));
 
+        // The window needs the saved theme before it appears; InitializeAsync reads the file again and reports failures.
+        try { await UserSettingsService!.LoadAsync(); } catch (Exception) { }
+
         _window = new MainWindow(_services);
         _window.Activate();
 
         await _coordinator.InitializeAsync();
+        (_window as MainWindow)?.ApplySavedTheme();
         (_window as MainWindow)?.ApplySavedBackdrop();
         if (_previewOptions?.Language is { } previewLanguage) await _coordinator.SetLanguageAsync(previewLanguage);
         await _playtime!.RecoverPendingTransferAsync(_coordinator.Account?.Xuid);

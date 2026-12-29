@@ -140,6 +140,11 @@
   <data name="ErrorTitle" xml:space="preserve"><value>Ошибка</value></data>
   <data name="CloseButton" xml:space="preserve"><value>Закрыть</value></data>
   <data name="LanguageSaveError" xml:space="preserve"><value>Не удалось сохранить выбранный язык.</value></data>
+  <data name="ThemeLabel" xml:space="preserve"><value>Тема</value></data>
+  <data name="ThemeSystem" xml:space="preserve"><value>Как в системе</value></data>
+  <data name="ThemeLight" xml:space="preserve"><value>Светлая</value></data>
+  <data name="ThemeDark" xml:space="preserve"><value>Тёмная</value></data>
+  <data name="ThemeSaveError" xml:space="preserve"><value>Не удалось сохранить тему.</value></data>
   <data name="WindowBackdropLabel" xml:space="preserve"><value>Фон окна</value></data>
   <data name="WindowBackdropAcrylic" xml:space="preserve"><value>Акрил</value></data>
   <data name="WindowBackdropMica" xml:space="preserve"><value>Mica</value></data>
@@ -624,7 +629,10 @@
   <data name="PlaytimeStorageError" xml:space="preserve"><value>Не удалось обновить время в Minecraft из-за ошибки хранилища.</value></data>
   <data name="PlaytimeHelperStartFailed" xml:space="preserve"><value>Не удалось запустить фоновый помощник учёта времени. Пока Hako открыт, время будет обновляться.</value></data>
   <data name="PlaytimeErrorDetails" xml:space="preserve"><value>Подробности: {0}</value></data>
-  <data name="RestoreOpenFile" xml:space="preserve"><value>Восстановить из файла…</value></data>
+  <data name="BuildsImport" xml:space="preserve"><value>Импорт</value></data>
+  <data name="BuildsImportHint" xml:space="preserve"><value>Восстановить сборку или мир из файла .hakobackup или .hakoworld</value></data>
+  <data name="BuildsSearchPlaceholder" xml:space="preserve"><value>Поиск сборок</value></data>
+  <data name="BuildsSearchEmpty" xml:space="preserve"><value>По запросу ничего не найдено.</value></data>
   <data name="RestoreTitle" xml:space="preserve"><value>Восстановление из копии</value></data>
   <data name="RestoreCancel" xml:space="preserve"><value>Отмена</value></data>
   <data name="RestoreChecking" xml:space="preserve"><value>Проверяем и подготавливаем архив…</value></data>
@@ -700,7 +708,11 @@
   <data name="CharacterSessionError" xml:space="preserve"><value>Сессия Minecraft недоступна. Подключите аккаунт повторно.</value></data>
   <data name="CharacterReconnect" xml:space="preserve"><value>Повторить подключение Minecraft</value></data>
   <data name="CharacterRetry" xml:space="preserve"><value>Повторить</value></data>
-  <data name="InstanceOpenMinecraftFolder" xml:space="preserve"><value>Открыть папку Minecraft</value></data>
+  <data name="InstanceFolderGame" xml:space="preserve"><value>Папка игры</value></data>
+  <data name="InstanceFolderMods" xml:space="preserve"><value>Папка модов</value></data>
+  <data name="InstanceFolderResourcePacks" xml:space="preserve"><value>Папка ресурспаков</value></data>
+  <data name="InstanceFolderWorlds" xml:space="preserve"><value>Папка миров</value></data>
+  <data name="InstanceFolderScreenshots" xml:space="preserve"><value>Папка скриншотов</value></data>
   <data name="ContentOpenOnModrinth" xml:space="preserve"><value>Открыть на Modrinth</value></data>
   <data name="WorldDuplicating" xml:space="preserve"><value>Создаём копию мира…</value></data>
   <data name="OperationKeepOpen" xml:space="preserve"><value>Дождитесь завершения: до этого окно нельзя закрыть.</value></data>

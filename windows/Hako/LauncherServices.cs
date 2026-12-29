@@ -368,7 +368,7 @@ internal static class HakoDialogs
         var hint = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
-            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"]
+            Style = (Style)Application.Current.Resources["SecondaryTextStyle"]
         };
         var status = new Grid { ColumnSpacing = 12 };
         status.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -529,7 +529,7 @@ internal static class HakoDialogs
                 {
                     FontSize = 12,
                     TextWrapping = TextWrapping.Wrap,
-                    Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"]
+                    Style = (Style)Application.Current.Resources["SecondaryTextStyle"]
                 };
                 var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
                 text.Children.Add(title);
@@ -568,7 +568,7 @@ internal static class HakoDialogs
                     {
                         FontSize = 12,
                         TextWrapping = TextWrapping.Wrap,
-                        Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"]
+                        Style = (Style)Application.Current.Resources["SecondaryTextStyle"]
                     };
                     var text = new StackPanel { Spacing = 2, Children = { title, note } };
                     var option = new RadioButton

@@ -6,8 +6,10 @@ using Hako.Core.Instances;
 using Hako.Core.Minecraft;
 using Hako.Core.Playtime;
 using Microsoft.UI.Dispatching;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 
@@ -47,7 +49,9 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
             ContentProgress.IsActive = text is not null;
             ContentProgressPanel.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
             ContentProgressText.Text = text ?? "";
+            RefreshUpdateMenuItems();
         };
+        OpenFolderMenuItem.AddHandler(TappedEvent, new TappedEventHandler(OpenFolderMenuItem_Tapped), handledEventsToo: true);
         IconPicker.Changed += (_, _) =>
         {
             _iconDataToSave = IconPicker.IconData;
@@ -151,7 +155,14 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
         ToolTipService.SetToolTip(ActionsButton, HakoStrings.Get("InstanceActions"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ActionsButton, HakoStrings.Get("InstanceActions"));
         DuplicateMenuItem.Text = HakoStrings.Get("InstanceDuplicate");
-        OpenMinecraftFolderMenuItem.Text = HakoStrings.Get("InstanceOpenMinecraftFolder");
+        CheckUpdatesMenuItem.Text = HakoStrings.Get("ContentCheckUpdates");
+        UpdateAllMenuItem.Text = HakoStrings.Get("ContentUpdateAll");
+        OpenFolderMenuItem.Text = HakoStrings.Get("ContentOpenFolder");
+        GameFolderMenuItem.Text = HakoStrings.Get("InstanceFolderGame");
+        ModsFolderMenuItem.Text = HakoStrings.Get("InstanceFolderMods");
+        ResourcePacksFolderMenuItem.Text = HakoStrings.Get("InstanceFolderResourcePacks");
+        WorldsFolderMenuItem.Text = HakoStrings.Get("InstanceFolderWorlds");
+        ScreenshotsFolderMenuItem.Text = HakoStrings.Get("InstanceFolderScreenshots");
         BackupMenuItem.Text = HakoStrings.Get("InstanceBackup");
         BackupWithoutWorldsMenuItem.Text = HakoStrings.Get("InstanceBackupWithoutWorlds");
         DeleteMenuItem.Text = HakoStrings.Get("DeleteBuildMenu");
@@ -400,7 +411,7 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
 
         PlayStatusText.Text = status;
         PlayStatusText.Visibility = status.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        PlayStatusText.Foreground = (Brush)Application.Current.Resources[critical ? "SystemFillColorCriticalBrush" : "TextFillColorSecondaryBrush"];
+        PlayStatusText.Style = (Style)Application.Current.Resources[critical ? "CriticalTextStyle" : "SecondaryTextStyle"];
         OpenLogButton.Visibility = run?.Phase == GameRunPhase.Failed && File.Exists(run.LogPath) ? Visibility.Visible : Visibility.Collapsed;
         OpenLogButton.Tag = run?.LogPath;
         RetrySessionButton.Visibility = run is null && availability.CanRetrySession ? Visibility.Visible : Visibility.Collapsed;
@@ -800,7 +811,9 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
             ? services.Store.ManagementBlockedError(instance)
             : null;
         var ready = _instance?.State == InstanceInstallationState.Ready;
-        OpenMinecraftFolderMenuItem.IsEnabled = ready;
+        RefreshUpdateMenuItems();
+        OpenFolderMenuItem.IsEnabled = ready;
+        ModsFolderMenuItem.Visibility = _instance is { ModLoader: not InstanceModLoader.Vanilla } ? Visibility.Visible : Visibility.Collapsed;
         DuplicateMenuItem.IsEnabled = ready && blocked is null && !_busyOperation;
         BackupMenuItem.IsEnabled = ready && blocked is null && !_busyOperation;
         BackupWithoutWorldsMenuItem.IsEnabled = BackupMenuItem.IsEnabled;
@@ -812,13 +825,49 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
         ToolTipService.SetToolTip(DeleteMenuItem, blocked is { } error ? HakoStrings.Get(error.ResourceKey()) : null);
     }
 
-    private async void OpenMinecraftFolderMenuItem_Click(object sender, RoutedEventArgs e)
+    /// <summary>Update actions belong to the open mods or resource packs tab, so other tabs hide them.</summary>
+    private void RefreshUpdateMenuItems()
+    {
+        var visible = ContentSection.Visibility == Visibility.Visible;
+        var enabled = visible && ContentSection.CanMutate();
+        var reason = visible ? ContentSection.UpdatesBlockReason : null;
+        CheckUpdatesMenuItem.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        CheckUpdatesMenuItem.IsEnabled = enabled;
+        ToolTipService.SetToolTip(CheckUpdatesMenuItem, reason);
+        UpdateAllMenuItem.Visibility = visible && ContentSection.HasUpdates ? Visibility.Visible : Visibility.Collapsed;
+        UpdateAllMenuItem.IsEnabled = enabled;
+        ToolTipService.SetToolTip(UpdateAllMenuItem, reason);
+        UpdatesSeparator.Visibility = CheckUpdatesMenuItem.Visibility;
+    }
+
+    private async void CheckUpdatesMenuItem_Click(object sender, RoutedEventArgs e) => await ContentSection.CheckUpdatesAsync();
+
+    private async void UpdateAllMenuItem_Click(object sender, RoutedEventArgs e) => await ContentSection.UpdateAllAsync();
+
+    /// <summary>A mouse click on «Open folder» opens the game folder; touch and keyboard cannot hover, so they open the submenu.</summary>
+    private async void OpenFolderMenuItem_Tapped(object sender, TappedRoutedEventArgs e)
+    {
+        if (e.PointerDeviceType != PointerDeviceType.Mouse || !OpenFolderMenuItem.IsEnabled) return;
+        ActionsMenu.Hide();
+        await OpenFolderAsync("minecraft");
+    }
+
+    private async void FolderMenuItem_Click(object sender, RoutedEventArgs e) =>
+        await OpenFolderAsync((string)((FrameworkElement)sender).Tag);
+
+    private async Task OpenFolderAsync(string relativePath)
     {
         if (_services is not { } services || Current() is not { } instance) return;
+        if (relativePath == "minecraft/resourcepacks" && instance.LegacyTexturepacks) relativePath = "minecraft/texturepacks";
         try
         {
-            var folder = await Task.Run(() => InstanceStorage.ContainedPath("minecraft",
-                services.Store.GetInstanceDirectory(instance.Id), allowBaseReparsePoint: true));
+            var folder = await Task.Run(() =>
+            {
+                var path = InstanceStorage.ContainedPath(relativePath,
+                    services.Store.GetInstanceDirectory(instance.Id), allowBaseReparsePoint: true);
+                Directory.CreateDirectory(path);
+                return path;
+            });
             await InstanceContentView.OpenLocationAsync(folder);
         }
         catch (Exception) { await HakoDialogs.ShowErrorAsync(HakoStrings.Get("ContentOpenFailed")); }

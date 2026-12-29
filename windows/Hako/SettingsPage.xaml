@@ -39,8 +39,9 @@
                 </ListViewItem>
             </ListView>
 
-            <ScrollViewer x:Name="SettingsScrollViewer" Grid.Column="1" Grid.RowSpan="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,32,32,32">
-                <Grid>
+            <ScrollViewer x:Name="SettingsScrollViewer" Grid.Column="1" Grid.RowSpan="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <!-- Padding inside the scroller lets content scroll to the window edges. -->
+                <Grid Padding="24,32,32,32">
                     <StackPanel x:Name="GeneralPanel" Spacing="20" MaxWidth="760" HorizontalAlignment="Left">
                         <TextBlock x:Name="GeneralTitle" FontSize="24" FontWeight="SemiBold" />
                         <StackPanel Spacing="8">
@@ -48,6 +49,14 @@
                             <ComboBox x:Name="LanguageBox" Width="180" HorizontalAlignment="Left" SelectionChanged="LanguageBox_SelectionChanged">
                                 <ComboBoxItem Content="Русский" />
                                 <ComboBoxItem Content="English" />
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Spacing="8">
+                            <TextBlock x:Name="ThemeLabel" />
+                            <ComboBox x:Name="ThemeBox" Width="180" HorizontalAlignment="Left" SelectionChanged="ThemeBox_SelectionChanged">
+                                <ComboBoxItem x:Name="SystemThemeItem" />
+                                <ComboBoxItem x:Name="LightThemeItem" />
+                                <ComboBoxItem x:Name="DarkThemeItem" />
                             </ComboBox>
                         </StackPanel>
                         <StackPanel Spacing="8">
@@ -141,7 +150,7 @@
                                 <TextBlock x:Name="DiskErrorText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="Collapsed" />
                                 <StackPanel x:Name="DiskDataPanel" Spacing="14" Visibility="Collapsed">
                                     <TextBlock x:Name="DiskVolumeName" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
-                                    <Border Height="12" CornerRadius="6" Background="{ThemeResource ControlFillColorTertiaryBrush}">
+                                    <Border Height="12" CornerRadius="6" Background="{ThemeResource ControlStrokeColorSecondaryBrush}">
                                         <Grid x:Name="DiskSpaceSegments" Height="12" />
                                     </Border>
                                     <Grid ColumnDefinitions="*,*,*" ColumnSpacing="16">
@@ -179,7 +188,7 @@
                                 </StackPanel>
                                 <TextBlock x:Name="StorageSizeErrorText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="Collapsed" />
                                 <StackPanel x:Name="StorageUsageContent" Spacing="14" Visibility="Collapsed">
-                                    <Border Height="12" CornerRadius="6" Background="{ThemeResource ControlFillColorTertiaryBrush}">
+                                    <Border Height="12" CornerRadius="6" Background="{ThemeResource ControlStrokeColorSecondaryBrush}">
                                         <Grid x:Name="StorageCategoryBar" Height="12" />
                                     </Border>
                                     <StackPanel Spacing="10">

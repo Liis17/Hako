@@ -20,7 +20,7 @@ public sealed partial class InstanceIconPicker : UserControl
 
     public InstanceIconPicker()
     {
-        _error.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
+        _error.Style = (Style)Application.Current.Resources["CriticalTextStyle"];
         var symbols = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         foreach (var (symbol, glyph, titleKey) in InstanceIconGlyphs.BuiltIn)
         {

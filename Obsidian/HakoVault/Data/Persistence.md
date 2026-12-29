@@ -351,7 +351,7 @@ project/version ID, страницу, SHA-512 и закреплённый descri
 
 - Файл `settings.json` в каталоге данных. `UserSettings` хранит `language` и optional-поля `javaPath`,
   `javaArguments`, `minecraftArguments`, `fullscreen`, `windowWidth`, `windowHeight`, `maximumMemoryMiB`,
-  `windowBackdrop` (`acrylic`/`mica`; отсутствие или неизвестное значение — акрил), `mcpEnabled` (отсутствие — MCP-сервер выключен) (camelCase, с отступами, `null` не пишется). Старый файл только с `language` читается без миграции.
+  `windowBackdrop` (`acrylic`/`mica`; отсутствие или неизвестное значение — акрил), `mcpEnabled` (отсутствие — MCP-сервер выключен), `theme` (`system`/`light`/`dark`; отсутствие или неизвестное значение — как в Windows) (camelCase, с отступами, `null` не пишется). Старый файл только с `language` читается без миграции.
 - Отсутствующий `language` или файла нет — язык системы (`AppLanguages.Default`).
 - `LoadAsync`: файла нет → `null`. Ошибки чтения и `JsonException` пробрасываются; `AppCoordinator.InitializeAsync`
   ставит `StartupNotice.PreferencesUnavailable` и берёт язык по умолчанию (`AppLanguages.Default`).

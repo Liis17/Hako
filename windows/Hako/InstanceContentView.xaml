@@ -15,7 +15,8 @@
                     <Button x:Name="ImportFolderButton" Click="ImportFolderButton_Click" Visibility="Collapsed" />
                     <Button x:Name="CatalogButton" Click="CatalogButton_Click" />
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="8">
+                <!-- Datapacks only: for mods and resource packs these actions are in the «⋯» menu of the profile page. -->
+                <StackPanel x:Name="MaintenanceButtons" Orientation="Horizontal" Spacing="8">
                     <Button x:Name="CheckUpdatesButton" Click="CheckUpdatesButton_Click" />
                     <Button x:Name="UpdateAllButton" Click="UpdateAllButton_Click" Visibility="Collapsed" />
                     <Button x:Name="OpenFolderButton" Click="OpenFolderButton_Click" />

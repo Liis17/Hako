@@ -78,9 +78,15 @@ Microsoft. При успехе токены сохраняются в `TokenKeyc
 Экраны WinUI 3 в `windows/Hako/`. `MainWindow` (`windows/Hako/MainWindow.xaml.cs`) показывает страницу по
 `LauncherScreen` из `AppCoordinator.Screen` (`windows/Hako.Core/AppCoordinator.cs`). Фон окна — системный
 `DesktopAcrylicBackdrop` в `windows/Hako/MainWindow.xaml`; «Основные → Фон окна» переключает его на `MicaBackdrop`
-(`MainWindow.ApplySavedBackdrop` после загрузки настроек и при смене). WinUI `TitleBar` стандартной высоты 32 показывает Hako и кнопку
+(`MainWindow.ApplySavedBackdrop` после загрузки настроек и при смене). WinUI `TitleBar` высотой 40 показывает Hako и кнопку
 раскрытия панели навигации; экраны и `NavigationView` расположены под заголовком. Содержимое `NavigationView` лежит на непрозрачной
-подложке `SolidBackgroundFillColorTertiaryBrush` (`NavigationViewContentBackground`), чтобы текст читался поверх полупрозрачного фона.
+подложке (`NavigationViewContentBackground`, свои цвета для светлой, тёмной и контрастной темы), чтобы текст читался поверх полупрозрачного фона.
+
+«Основные → Тема» выбирает тему Windows, светлую или тёмную (`AppTheme`, `MainWindow.ApplySavedTheme`): она задаётся
+через `RequestedTheme` корня окна, а системным кнопкам окна — через `AppWindow.TitleBar.PreferredTheme`. Настройки читаются
+до создания окна, поэтому оно сразу появляется в нужной теме. Кисти из `Application.Current.Resources` и псевдонимы `StaticResource`
+следуют теме Windows, а не выбранной: элементам из кода цвет задают стили с `ThemeResource` в `App.xaml` (`SecondaryTextStyle` и другие).
+
 Иконки Windows в `windows/Hako/Assets/` используют коробку с сакурой из `macos/Hako/Hako/AppIcon.icon/Assets/box.png`
 на бело-розовом градиенте: `AppIcon.ico` встроена в EXE и задаётся через `AppWindow.SetIcon`, `AppIcon.png` используется
 в `TitleBar`, PNG-ресурсы логотипов и заставки подключены через `Package.appxmanifest`.
@@ -135,7 +141,7 @@ Microsoft. При успехе токены сохраняются в `TokenKeyc
   (иконка, имя, подсказка с версией) и «+» (`SelectsOnInvoked=False`, открывает `InstanceCreationChoiceDialog`);
   в `FooterMenuItems` — «Настройки» и аккаунт (Minecraft name, Xbox gamertag, затем Hako username или «Гость»), который открывает раздел «Профиль».
   Пункты сборок обновляются на месте по `InstanceStore.InstancesChanged`; если выбранная сборка исчезла,
-  `AppCoordinator.CloseInstance` возвращает к «Сборкам». Содержимое — `ShellFrame`. Для добавления контента `CatalogHost` занимает его место до возврата в профиль. Поиск по каталогу контента и модпакам размещён в `AppTitleBar`. Вне навигации виден только `FlowFrame`.
+  `AppCoordinator.CloseInstance` возвращает к «Сборкам». Содержимое — `ShellFrame`. Для добавления контента `CatalogHost` занимает его место до возврата в профиль. Поиск по сборкам, каталогу контента и модпакам размещён в `AppTitleBar`. Вне навигации виден только `FlowFrame`.
   При скрытии корневой навигации страница Settings может
   остаться текущей страницей `ShellFrame`, поэтому `MainWindow` отдельно передаёт ей активность экрана и окна.
 - Кнопка «+» и пустое состояние сборок открывают `InstanceCreationChoiceDialog`: «Своя сборка» ведёт в

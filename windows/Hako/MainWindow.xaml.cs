@@ -117,6 +117,10 @@ public sealed partial class MainWindow : Window
         _skinPreviewService = services.SkinPreview;
         _previewOptions = services.PreviewOptions;
         _instancesRefresh = new CoalescedRefresh(DispatcherQueue, RefreshInstanceItems);
+        AppUpdateNotice.RegisterPropertyChangedCallback(InfoBar.IsOpenProperty, (_, _) => UpdateNoticeVisibility());
+        RootGrid.ActualThemeChanged += (_, _) => UpdateCaptionButtonsTheme();
+        ApplySavedTheme();
+        UpdateCaptionButtonsTheme();
         SetInitialWindowSize();
         _coordinator.PropertyChanged += Coordinator_PropertyChanged;
         _services.SkinPreview.AppearanceChanged += SkinPreview_AppearanceChanged;
@@ -233,8 +237,7 @@ public sealed partial class MainWindow : Window
     private void ShowScreen()
     {
         var screen = _coordinator.Screen;
-        AppUpdateNotice.Visibility = screen is LauncherScreen.Loading or LauncherScreen.Welcome or LauncherScreen.Login or LauncherScreen.HakoLogin
-            ? Visibility.Collapsed : Visibility.Visible;
+        UpdateNoticeVisibility();
         if (screen is LauncherScreen.Builds or LauncherScreen.Instance or LauncherScreen.InstanceCreation
             or LauncherScreen.ModpackCatalog or LauncherScreen.ModpackCreation or LauncherScreen.Settings)
         {
@@ -247,6 +250,10 @@ public sealed partial class MainWindow : Window
             {
                 case LauncherScreen.Builds when ShellFrame.Content is not BuildsPage:
                     ShellFrame.Navigate(typeof(BuildsPage), _services);
+                    break;
+                case LauncherScreen.Builds:
+                    // The sign-in screens clear the title bar while this page stays loaded.
+                    ((BuildsPage)ShellFrame.Content).ShowSearch();
                     break;
                 case LauncherScreen.Instance when _coordinator.SelectedInstanceId is { } id
                                                   && (ShellFrame.Content is not InstanceProfilePage || _shownInstanceId != id):
@@ -298,6 +305,24 @@ public sealed partial class MainWindow : Window
         FlowFrame.Navigate(page, _coordinator);
     }
 
+    /// <summary>Collapses a closed notice: its margin would otherwise leave a gap under the title bar.</summary>
+    private void UpdateNoticeVisibility() =>
+        AppUpdateNotice.Visibility = AppUpdateNotice.IsOpen
+            && _coordinator.Screen is not (LauncherScreen.Loading or LauncherScreen.Welcome or LauncherScreen.Login or LauncherScreen.HakoLogin)
+            ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>Applies the saved colour theme; follows Windows unless one was chosen in settings.</summary>
+    internal void ApplySavedTheme() => RootGrid.RequestedTheme = AppThemes.Parse(_services.Settings.Current.Theme) switch
+    {
+        AppTheme.Light => ElementTheme.Light,
+        AppTheme.Dark => ElementTheme.Dark,
+        _ => ElementTheme.Default
+    };
+
+    /// <summary>The system draws the caption buttons, so they need the theme separately.</summary>
+    private void UpdateCaptionButtonsTheme() => AppWindow.TitleBar.PreferredTheme =
+        RootGrid.ActualTheme == ElementTheme.Light ? TitleBarTheme.Light : TitleBarTheme.Dark;
+
     /// <summary>Applies the saved window material; acrylic unless Mica was chosen in settings.</summary>
     internal void ApplySavedBackdrop()
     {
@@ -321,7 +346,7 @@ public sealed partial class MainWindow : Window
         ShellFrame.Visibility = Visibility.Visible;
     }
 
-    internal void SetCatalogSearch(TextBox search, bool visible)
+    internal void SetTitleBarSearch(TextBox search, bool visible)
     {
         if (visible) AppTitleBar.Content = search;
         else if (AppTitleBar.Content == search) AppTitleBar.Content = null;

@@ -38,6 +38,7 @@ public sealed partial class SettingsPage : Page, INavigationGuard
     private bool _updatingSelection;
     private bool _updatingLanguage;
     private bool _updatingBackdrop;
+    private bool _updatingTheme;
     private bool _windowVisible;
     private bool _windowActive;
     private bool _screenVisible;
@@ -406,6 +407,12 @@ public sealed partial class SettingsPage : Page, INavigationGuard
         _updatingLanguage = true;
         LanguageBox.SelectedIndex = _coordinator?.Language == AppLanguage.Russian ? 0 : 1;
         _updatingLanguage = false;
+        ThemeLabel.Text = HakoStrings.Get("ThemeLabel");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ThemeBox, ThemeLabel.Text);
+        SystemThemeItem.Content = HakoStrings.Get("ThemeSystem");
+        LightThemeItem.Content = HakoStrings.Get("ThemeLight");
+        DarkThemeItem.Content = HakoStrings.Get("ThemeDark");
+        SelectSavedTheme();
         WindowBackdropLabel.Text = HakoStrings.Get("WindowBackdropLabel");
         AcrylicBackdropItem.Content = HakoStrings.Get("WindowBackdropAcrylic");
         MicaBackdropItem.Content = HakoStrings.Get("WindowBackdropMica");
@@ -505,6 +512,34 @@ public sealed partial class SettingsPage : Page, INavigationGuard
         catch
         {
             await ShowErrorAsync("LanguageSaveError");
+        }
+    }
+
+    private void SelectSavedTheme()
+    {
+        _updatingTheme = true;
+        ThemeBox.SelectedIndex = (int)AppThemes.Parse(_settings?.Current.Theme);
+        _updatingTheme = false;
+    }
+
+    private async void ThemeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_updatingTheme || _settings is null || ThemeBox.SelectedIndex < 0)
+        {
+            return;
+        }
+
+        var save = _settings.SetThemeAsync((AppTheme)ThemeBox.SelectedIndex);
+        (App.CurrentWindow as MainWindow)?.ApplySavedTheme();
+        try
+        {
+            await save;
+        }
+        catch
+        {
+            (App.CurrentWindow as MainWindow)?.ApplySavedTheme();
+            SelectSavedTheme();
+            await ShowErrorAsync("ThemeSaveError");
         }
     }
 

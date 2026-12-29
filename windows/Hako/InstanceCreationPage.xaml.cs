@@ -416,7 +416,7 @@ public sealed partial class InstanceCreationPage : Page, INavigationGuard
 
         var showError = _validatedName == name && _nameErrorKey is not null && name.Length > 0;
         NameHint.Text = showError ? HakoStrings.Get(_nameErrorKey!) : HakoStrings.Get("CreationNameHint");
-        NameHint.Foreground = (Brush)Application.Current.Resources[showError ? "SystemFillColorCriticalBrush" : "TextFillColorSecondaryBrush"];
+        NameHint.Style = (Style)Application.Current.Resources[showError ? "CriticalTextStyle" : "SecondaryTextStyle"];
         UpdateSaveState();
     }
 
