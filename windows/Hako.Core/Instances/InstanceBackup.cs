@@ -82,7 +82,7 @@ public sealed class InstanceBackup
 
     /// <summary>A given destination is an existing folder outside the builds; a free file name is chosen there.</summary>
     public async Task<BackupResult> CreateAsync(Guid instanceId, bool includeWorlds, string? destinationDirectory,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, IProgress<double>? progress = null)
     {
         string? partialPath = null;
         var ownsPartial = false;
@@ -155,7 +155,7 @@ public sealed class InstanceBackup
                 var entries = await Task.Run(() => InstanceFileTree.Snapshot(root, Excluded, token), token)
                     .ConfigureAwait(false);
                 partialPath = Path.Combine(outputDirectory, "." + Guid.NewGuid().ToString("N") + ".partial");
-                await WriteArchiveAsync(partialPath, manifest, entries, token, () => ownsPartial = true).ConfigureAwait(false);
+                await WriteArchiveAsync(partialPath, manifest, entries, token, () => ownsPartial = true, progress).ConfigureAwait(false);
                 InstanceFileTree.EnsureUnchanged(_store.GetInstanceDirectory(instanceId), entries, Excluded, token);
                 if (destinationDirectory is not null)
                 {
@@ -260,7 +260,8 @@ public sealed class InstanceBackup
     }
 
     private async Task WriteArchiveAsync(string partialPath, InstanceBackupManifest manifest,
-        IReadOnlyList<InstanceFileTreeEntry> entries, CancellationToken cancellationToken, Action onCreated)
+        IReadOnlyList<InstanceFileTreeEntry> entries, CancellationToken cancellationToken, Action onCreated,
+        IProgress<double>? progress)
     {
         await using var output = new FileStream(partialPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None,
             81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
@@ -272,7 +273,7 @@ public sealed class InstanceBackup
                 await JsonSerializer.SerializeAsync(stream, manifest, HakoJsonContext.Default.InstanceBackupManifest,
                     cancellationToken).ConfigureAwait(false);
             await InstanceFileTree.AddToArchiveAsync(archive, entries, "", cancellationToken,
-                _beforeArchiveEntry).ConfigureAwait(false);
+                _beforeArchiveEntry, progress).ConfigureAwait(false);
         }
 
         await output.FlushAsync(cancellationToken).ConfigureAwait(false);

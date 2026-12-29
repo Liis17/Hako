@@ -351,7 +351,7 @@ project/version ID, страницу, SHA-512 и закреплённый descri
 
 - Файл `settings.json` в каталоге данных. `UserSettings` хранит `language` и optional-поля `javaPath`,
   `javaArguments`, `minecraftArguments`, `fullscreen`, `windowWidth`, `windowHeight`, `maximumMemoryMiB`,
-  `windowBackdrop` (`acrylic`/`mica`; отсутствие или неизвестное значение — акрил), `mcpEnabled` (отсутствие — MCP-сервер выключен) (camelCase, с отступами, `null` не пишется). Старый файл только с `language` читается без миграции.
+  `windowBackdrop` (`acrylic`/`mica`; отсутствие или неизвестное значение — акрил), `mcpEnabled` (отсутствие — MCP-сервер выключен), `theme` (`system`/`light`/`dark`; отсутствие или неизвестное значение — как в Windows) (camelCase, с отступами, `null` не пишется). Старый файл только с `language` читается без миграции.
 - Отсутствующий `language` или файла нет — язык системы (`AppLanguages.Default`).
 - `LoadAsync`: файла нет → `null`. Ошибки чтения и `JsonException` пробрасываются; `AppCoordinator.InitializeAsync`
   ставит `StartupNotice.PreferencesUnavailable` и берёт язык по умолчанию (`AppLanguages.Default`).
@@ -428,7 +428,7 @@ project/version ID, страницу, SHA-512 и закреплённый descri
 - Датапаки мира хранятся в `minecraft/saves/<worldId>/datapacks`, отключённые — в
   `minecraft/saves/<worldId>/.hako-disabled-datapacks`. Реестр `.hako-datapacks.json` лежит в папке мира и содержит
   `files` с ключами lowercase ZIP-имён и тем же `ModOrigin` (Swift-ключи `projectID`, `versionID`, `pageURL`, `sha512`,
-  `versionNumber`, `iconURL`, `fileType`). `apiProvisioned` для этого реестра необязателен при чтении и записывается
+  `versionNumber`, `iconURL`, `fileType`; Windows добавляет необязательные `clientSide`, `serverSide`). `apiProvisioned` для этого реестра необязателен при чтении и записывается
   Core при сохранении; это сохраняет совместимость с Swift. Реестр повреждённого формата не перезаписывается. ZIP
   требует один обычный корневой `pack.mcmeta` размером до 1 МиБ с JSON object `pack`; архив ограничен 100 000 entries,
   ZIP копируется как файл, папка обходится без перехода по reparse points. Создание datapacks leaf допускается только

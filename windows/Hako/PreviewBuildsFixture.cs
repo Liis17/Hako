@@ -547,8 +547,18 @@ internal static class PreviewBuildsFixture
         ? resourcePack ? "Preview resource pack" : "Preview mod"
         : $"Fixture {(resourcePack ? "resource pack" : "mod")} {index + 1}";
 
-    private static string ProjectJson(string id, string slug, string title, string type, string description) =>
-        $"{{\"id\":\"{id}\",\"slug\":\"{slug}\",\"title\":\"{title}\",\"description\":\"{description}\",\"icon_url\":null,\"project_type\":\"{type}\",\"all_project_types\":[\"{type}\"]}}";
+    private static string ProjectJson(string id, string slug, string title, string type, string description)
+    {
+        // Vary the supported sides between projects: both, client only, server only and unknown.
+        var (client, server) = (id[^1] % 4) switch
+        {
+            1 => ("optional", "required"),
+            2 => ("required", "unsupported"),
+            3 => ("unsupported", "required"),
+            _ => ("unknown", "unknown")
+        };
+        return $"{{\"id\":\"{id}\",\"slug\":\"{slug}\",\"title\":\"{title}\",\"description\":\"{description}\",\"icon_url\":null,\"project_type\":\"{type}\",\"all_project_types\":[\"{type}\"],\"client_side\":\"{client}\",\"server_side\":\"{server}\"}}";
+    }
 
     private static string VersionsJson(string id)
     {

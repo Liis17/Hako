@@ -13,6 +13,7 @@ public sealed class UserSettingsService(IUserSettingsStore store)
     private long _gameSettingsSelection;
     private long _backdropSelection;
     private long _mcpSelection;
+    private long _themeSelection;
 
     public UserSettings Current
     {
@@ -111,6 +112,28 @@ public sealed class UserSettingsService(IUserSettingsStore store)
                 if (selection == _backdropSelection)
                 {
                     _snapshot = _snapshot with { WindowBackdrop = _savedSnapshot.WindowBackdrop };
+                }
+            }
+        });
+    }
+
+    /// <summary>Saves the colour theme; null or unknown values follow Windows.</summary>
+    public async Task SetThemeAsync(AppTheme theme, CancellationToken cancellationToken = default)
+    {
+        long selection;
+        lock (_sync)
+        {
+            selection = ++_themeSelection;
+            _snapshot = _snapshot with { Theme = theme.ToTag() };
+        }
+
+        await SaveSnapshotAsync(cancellationToken, () =>
+        {
+            lock (_sync)
+            {
+                if (selection == _themeSelection)
+                {
+                    _snapshot = _snapshot with { Theme = _savedSnapshot.Theme };
                 }
             }
         });
@@ -263,5 +286,6 @@ public sealed class UserSettingsService(IUserSettingsStore store)
         changes.WindowHeight ?? source.WindowHeight,
         changes.MaximumMemoryMiB ?? source.MaximumMemoryMiB,
         changes.WindowBackdrop ?? source.WindowBackdrop,
-        changes.McpEnabled ?? source.McpEnabled);
+        changes.McpEnabled ?? source.McpEnabled,
+        changes.Theme ?? source.Theme);
 }

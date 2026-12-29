@@ -24,8 +24,7 @@ public sealed partial class InstanceIconView : UserControl
         var grid = new Grid();
         grid.Children.Add(_glyph);
         grid.Children.Add(_image);
-        _frame = new Border { Child = grid };
-        _frame.SetValue(Border.BackgroundProperty, Application.Current.Resources["AccentFillColorDefaultBrush"]);
+        _frame = new Border { Child = grid, Style = (Style)Application.Current.Resources["BuildIconFrameStyle"] };
         Content = _frame;
         SizeChanged += (_, _) => UpdateSize();
         IsTabStop = false;

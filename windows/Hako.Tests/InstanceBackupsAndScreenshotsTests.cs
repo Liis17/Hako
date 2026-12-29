@@ -168,6 +168,44 @@ public sealed class InstanceBackupsAndScreenshotsTests
     }
 
     [TestMethod]
+    [DataRow("duplicate")]
+    [DataRow("backup")]
+    [DataRow("world-duplicate")]
+    [DataRow("world-backup")]
+    public async Task CopyOperationsReportIncreasingProgressUpToCompletion(string operation)
+    {
+        await using var temporary = new TemporaryDirectory();
+        var (store, instance, root) = await temporary.CreateReadyInstanceAsync();
+        var world = Path.Combine(root, "minecraft", "saves", "Save");
+        Directory.CreateDirectory(Path.Combine(world, "region"));
+        await File.WriteAllBytesAsync(Path.Combine(world, "level.dat"), WorldTestFixture.Create("Save").Compressed);
+        await File.WriteAllBytesAsync(Path.Combine(world, "region", "r.0.0.mca"), new byte[1024 * 1024]);
+        await File.WriteAllBytesAsync(Path.Combine(world, "region", "empty.mca"), []);
+        var content = new InstanceContent(store);
+        var worlds = new InstanceWorlds(store);
+        var progress = new RecordingProgress();
+
+        var succeeded = operation switch
+        {
+            "duplicate" => await store.DuplicateAsync(instance.Id, progress: progress) is not null,
+            "backup" => (await new InstanceBackup(store, content).CreateAsync(instance.Id, true, null, progress: progress)).Succeeded,
+            "world-duplicate" => (await worlds.DuplicateAsync(instance.Id, "Save", progress: progress)).Succeeded,
+            _ => (await new WorldBackup(store, content, worlds).CreateAsync(instance.Id, "Save", null, progress: progress)).Succeeded
+        };
+
+        Assert.IsTrue(succeeded);
+        Assert.IsTrue(progress.Values.Count is > 2 and <= 101, $"{progress.Values.Count} reports");
+        CollectionAssert.AreEqual(progress.Values.Distinct().Order().ToArray(), progress.Values.ToArray());
+        Assert.AreEqual(1d, progress.Values[^1]);
+    }
+
+    private sealed class RecordingProgress : IProgress<double>
+    {
+        public List<double> Values { get; } = [];
+        public void Report(double value) => Values.Add(value);
+    }
+
+    [TestMethod]
     public async Task DuplicateRollbackLeavesSourceAndPreexistingUserFoldersUntouchedWhenRegistryCommitFails()
     {
         await using var temporary = new TemporaryDirectory();

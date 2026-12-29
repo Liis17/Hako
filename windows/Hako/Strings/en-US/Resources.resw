@@ -140,6 +140,11 @@ Hako</value></data>
   <data name="ErrorTitle" xml:space="preserve"><value>Error</value></data>
   <data name="CloseButton" xml:space="preserve"><value>Close</value></data>
   <data name="LanguageSaveError" xml:space="preserve"><value>The selected language could not be saved.</value></data>
+  <data name="ThemeLabel" xml:space="preserve"><value>Theme</value></data>
+  <data name="ThemeSystem" xml:space="preserve"><value>Use system setting</value></data>
+  <data name="ThemeLight" xml:space="preserve"><value>Light</value></data>
+  <data name="ThemeDark" xml:space="preserve"><value>Dark</value></data>
+  <data name="ThemeSaveError" xml:space="preserve"><value>The theme could not be saved.</value></data>
   <data name="WindowBackdropLabel" xml:space="preserve"><value>Window background</value></data>
   <data name="WindowBackdropAcrylic" xml:space="preserve"><value>Acrylic</value></data>
   <data name="WindowBackdropMica" xml:space="preserve"><value>Mica</value></data>
@@ -624,7 +629,10 @@ Hako</value></data>
   <data name="PlaytimeStorageError" xml:space="preserve"><value>Minecraft playtime could not be updated because of a storage error.</value></data>
   <data name="PlaytimeHelperStartFailed" xml:space="preserve"><value>Could not start the background playtime helper. Time will be updated while Hako is open.</value></data>
   <data name="PlaytimeErrorDetails" xml:space="preserve"><value>Details: {0}</value></data>
-  <data name="RestoreOpenFile" xml:space="preserve"><value>Restore from file…</value></data>
+  <data name="BuildsImport" xml:space="preserve"><value>Import</value></data>
+  <data name="BuildsImportHint" xml:space="preserve"><value>Restore a build or a world from a .hakobackup or .hakoworld file</value></data>
+  <data name="BuildsSearchPlaceholder" xml:space="preserve"><value>Search builds</value></data>
+  <data name="BuildsSearchEmpty" xml:space="preserve"><value>No builds match your search.</value></data>
   <data name="RestoreTitle" xml:space="preserve"><value>Restore from backup</value></data>
   <data name="RestoreCancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="RestoreChecking" xml:space="preserve"><value>Checking and preparing the archive…</value></data>
@@ -700,8 +708,16 @@ Hako</value></data>
   <data name="CharacterSessionError" xml:space="preserve"><value>The Minecraft session is unavailable. Reconnect your account.</value></data>
   <data name="CharacterReconnect" xml:space="preserve"><value>Reconnect Minecraft</value></data>
   <data name="CharacterRetry" xml:space="preserve"><value>Retry</value></data>
-  <data name="InstanceOpenMinecraftFolder" xml:space="preserve"><value>Open Minecraft folder</value></data>
+  <data name="InstanceFolderGame" xml:space="preserve"><value>Game folder</value></data>
+  <data name="InstanceFolderMods" xml:space="preserve"><value>Mods folder</value></data>
+  <data name="InstanceFolderResourcePacks" xml:space="preserve"><value>Resource packs folder</value></data>
+  <data name="InstanceFolderWorlds" xml:space="preserve"><value>Worlds folder</value></data>
+  <data name="InstanceFolderScreenshots" xml:space="preserve"><value>Screenshots folder</value></data>
   <data name="ContentOpenOnModrinth" xml:space="preserve"><value>Open on Modrinth</value></data>
+  <data name="WorldDuplicating" xml:space="preserve"><value>Duplicating world…</value></data>
+  <data name="OperationKeepOpen" xml:space="preserve"><value>Please wait: the window can’t be closed until this finishes.</value></data>
+  <data name="ContentSideClient" xml:space="preserve"><value>Runs on the client</value></data>
+  <data name="ContentSideServer" xml:space="preserve"><value>Runs on the server</value></data>
   <data name="AppUpdatesTitle" xml:space="preserve"><value>Hako updates</value></data>
   <data name="AppUpdateCurrentVersion" xml:space="preserve"><value>Installed version: {0}</value></data>
   <data name="AppUpdateAutomatic" xml:space="preserve"><value>Check for updates automatically</value></data>

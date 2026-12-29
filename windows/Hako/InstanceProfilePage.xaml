@@ -49,11 +49,27 @@
                         <FontIcon Glyph="&#xE712;" FontSize="16" />
                         <Button.Flyout>
                             <MenuFlyout x:Name="ActionsMenu" Placement="BottomEdgeAlignedRight" Opening="ActionsMenu_Opening">
-                                <MenuFlyoutItem x:Name="OpenMinecraftFolderMenuItem" Click="OpenMinecraftFolderMenuItem_Click">
+                                <MenuFlyoutItem x:Name="CheckUpdatesMenuItem" Click="CheckUpdatesMenuItem_Click">
                                     <MenuFlyoutItem.Icon>
-                                        <FontIcon Glyph="&#xE8B7;" />
+                                        <FontIcon Glyph="&#xE895;" />
                                     </MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
+                                <MenuFlyoutItem x:Name="UpdateAllMenuItem" Click="UpdateAllMenuItem_Click">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE896;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutSeparator x:Name="UpdatesSeparator" />
+                                <MenuFlyoutSubItem x:Name="OpenFolderMenuItem">
+                                    <MenuFlyoutSubItem.Icon>
+                                        <FontIcon Glyph="&#xE8B7;" />
+                                    </MenuFlyoutSubItem.Icon>
+                                    <MenuFlyoutItem x:Name="GameFolderMenuItem" Tag="minecraft" Click="FolderMenuItem_Click" />
+                                    <MenuFlyoutItem x:Name="ModsFolderMenuItem" Tag="minecraft/mods" Click="FolderMenuItem_Click" />
+                                    <MenuFlyoutItem x:Name="ResourcePacksFolderMenuItem" Tag="minecraft/resourcepacks" Click="FolderMenuItem_Click" />
+                                    <MenuFlyoutItem x:Name="WorldsFolderMenuItem" Tag="minecraft/saves" Click="FolderMenuItem_Click" />
+                                    <MenuFlyoutItem x:Name="ScreenshotsFolderMenuItem" Tag="minecraft/screenshots" Click="FolderMenuItem_Click" />
+                                </MenuFlyoutSubItem>
                                 <MenuFlyoutItem x:Name="DuplicateMenuItem" Click="DuplicateMenuItem_Click">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xE8C8;" />

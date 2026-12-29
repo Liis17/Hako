@@ -37,7 +37,7 @@ public sealed partial class ModpackCatalogPage : Page
     {
         base.OnNavigatedTo(e);
         _services = (LauncherServices)e.Parameter;
-        (App.CurrentWindow as MainWindow)?.SetCatalogSearch(SearchBox, true);
+        (App.CurrentWindow as MainWindow)?.SetTitleBarSearch(SearchBox, true);
         _searchTimer = DispatcherQueue.CreateTimer();
         _searchTimer.Interval = TimeSpan.FromMilliseconds(300);
         _searchTimer.IsRepeating = false;
@@ -52,7 +52,7 @@ public sealed partial class ModpackCatalogPage : Page
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         _isLoaded = false;
-        (App.CurrentWindow as MainWindow)?.SetCatalogSearch(SearchBox, false);
+        (App.CurrentWindow as MainWindow)?.SetTitleBarSearch(SearchBox, false);
         _searchTimer?.Stop();
         _catalogCancellation?.Cancel();
         _versionsCancellation?.Cancel();
@@ -195,12 +195,12 @@ public sealed partial class ModpackCatalogPage : Page
                 Width = 42,
                 Height = 42,
                 CornerRadius = new CornerRadius(6),
-                Background = (Brush)Application.Current.Resources["CardBackgroundFillColorSecondaryBrush"],
+                Style = (Style)Application.Current.Resources["ProjectIconFrameStyle"],
                 Child = icon
             };
             var text = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = project.Title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-            text.Children.Add(new TextBlock { Text = project.Description, FontSize = 12, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"], TextTrimming = TextTrimming.CharacterEllipsis });
+            text.Children.Add(new TextBlock { Text = project.Description, FontSize = 12, Style = (Style)Application.Current.Resources["SecondaryTextStyle"], TextTrimming = TextTrimming.CharacterEllipsis });
             var row = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition() }, ColumnSpacing = 12, Children = { iconBorder } };
             Grid.SetColumn(text, 1);
             row.Children.Add(text);
@@ -221,7 +221,7 @@ public sealed partial class ModpackCatalogPage : Page
             row.Children.Add(actions);
             row.Padding = new Thickness(12);
             row.CornerRadius = new CornerRadius(10);
-            row.Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"];
+            row.Style = (Style)Application.Current.Resources["CardRowStyle"];
             ProjectList.Children.Add(row);
             _ = LoadProjectIconAsync(project, icon);
         }

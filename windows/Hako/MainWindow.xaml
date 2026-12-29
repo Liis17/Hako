@@ -19,7 +19,7 @@
         <TitleBar x:Name="AppTitleBar" Title="Hako" IsPaneToggleButtonVisible="False" PaneToggleRequested="AppTitleBar_PaneToggleRequested">
             <TitleBar.Resources>
                 <x:Double x:Key="TitleBarCompactHeight">32</x:Double>
-                <x:Double x:Key="TitleBarExpandedHeight">44</x:Double>
+                <x:Double x:Key="TitleBarExpandedHeight">40</x:Double>
                 <HorizontalAlignment x:Key="TitleBarContentHorizontalAlignment">Stretch</HorizontalAlignment>
                 <x:Double x:Key="TitleBarMinDragRegionWidth">8</x:Double>
             </TitleBar.Resources>
@@ -27,11 +27,11 @@
                 <ImageIconSource ImageSource="ms-appx:///Assets/AppIcon.png" />
             </TitleBar.IconSource>
             <TitleBar.RightHeader>
-                <TextBlock x:Name="AppVersionLabel" Opacity="0.5" VerticalAlignment="Center" />
+                <TextBlock x:Name="AppVersionLabel" Margin="12,0,0,0" Opacity="0.5" VerticalAlignment="Center" />
             </TitleBar.RightHeader>
         </TitleBar>
 
-        <InfoBar x:Name="AppUpdateNotice" Grid.Row="1" IsOpen="False" Severity="Informational" Margin="12,0,12,8">
+        <InfoBar x:Name="AppUpdateNotice" Grid.Row="1" IsOpen="False" Visibility="Collapsed" Severity="Informational" Margin="12,0,12,8">
             <InfoBar.ActionButton>
                 <Button x:Name="OpenAppUpdateButton" Click="OpenAppUpdateButton_Click" />
             </InfoBar.ActionButton>
@@ -51,8 +51,21 @@
             ItemInvoked="RootNavigation_ItemInvoked"
             Visibility="Collapsed">
             <NavigationView.Resources>
-                <!-- Opaque layer keeps page text readable over the translucent window backdrop. -->
-                <StaticResource x:Key="NavigationViewContentBackground" ResourceKey="SolidBackgroundFillColorTertiaryBrush" />
+                <!-- Opaque layer keeps page text readable over the translucent window backdrop.
+                     The colours repeat SolidBackgroundFillColorTertiary: an alias would keep the theme it was loaded with. -->
+                <ResourceDictionary>
+                    <ResourceDictionary.ThemeDictionaries>
+                        <ResourceDictionary x:Key="Default">
+                            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="#282828" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="Light">
+                            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="#F9F9F9" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="HighContrast">
+                            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="{ThemeResource SystemColorWindowColor}" />
+                        </ResourceDictionary>
+                    </ResourceDictionary.ThemeDictionaries>
+                </ResourceDictionary>
             </NavigationView.Resources>
             <NavigationView.MenuItems>
                 <NavigationViewItem x:Name="BuildsNavigationItem" Tag="Builds">

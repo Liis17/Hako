@@ -60,6 +60,28 @@ public sealed class UserSettingsServiceTests
     }
 
     [TestMethod]
+    public async Task ThemePersistsWithOtherSettingsAndFollowsSystemByDefault()
+    {
+        using var temporary = new TemporaryDirectory();
+        var store = new JsonUserSettingsStore(temporary.Path);
+        var service = new UserSettingsService(store);
+        await service.LoadAsync();
+        Assert.AreEqual(AppTheme.System, AppThemes.Parse(service.Current.Theme));
+
+        await service.SetThemeAsync(AppTheme.Light);
+        await service.SetWindowBackdropAsync(WindowBackdrop.Mica);
+
+        var saved = await new UserSettingsService(store).LoadAsync();
+        Assert.AreEqual(AppTheme.Light, AppThemes.Parse(saved!.Theme));
+        Assert.AreEqual(WindowBackdrop.Mica, WindowBackdrops.Parse(saved.WindowBackdrop));
+
+        await service.SetThemeAsync(AppTheme.System);
+        saved = await new UserSettingsService(store).LoadAsync();
+        Assert.AreEqual(AppTheme.System, AppThemes.Parse(saved!.Theme));
+        Assert.AreEqual(AppTheme.System, AppThemes.Parse("unknown"));
+    }
+
+    [TestMethod]
     public async Task ConcurrentLanguageAndGameParameterSavesKeepTheCompleteLatestSnapshot()
     {
         var store = new PausingSettingsStore(new UserSettings("ru"));

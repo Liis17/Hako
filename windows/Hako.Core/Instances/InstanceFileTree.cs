@@ -66,9 +66,10 @@ internal static class InstanceFileTree
     }
 
     internal static async Task<IReadOnlyList<InstanceFileTreeEntry>> CopyAsync(string sourceRoot, string destinationRoot, Func<string, bool>? exclude,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, IProgress<double>? progress = null)
     {
         var entries = Snapshot(sourceRoot, exclude, cancellationToken);
+        var copied = ProgressFor(entries, progress);
         var destination = Path.GetFullPath(destinationRoot);
         foreach (var entry in entries)
         {
@@ -85,7 +86,7 @@ internal static class InstanceFileTree
             await using (var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None,
                 BufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan))
             {
-                await input.CopyToAsync(output, BufferSize, cancellationToken).ConfigureAwait(false);
+                await CopyStreamAsync(input, output, copied, cancellationToken).ConfigureAwait(false);
                 await output.FlushAsync(cancellationToken).ConfigureAwait(false);
                 output.Flush(flushToDisk: true);
             }
@@ -127,8 +128,10 @@ internal static class InstanceFileTree
     }
 
     internal static async Task AddToArchiveAsync(ZipArchive archive, IReadOnlyList<InstanceFileTreeEntry> entries,
-        string pathPrefix, CancellationToken cancellationToken, Action? beforeEntry = null)
+        string pathPrefix, CancellationToken cancellationToken, Action? beforeEntry = null,
+        IProgress<double>? progress = null)
     {
+        var copied = ProgressFor(entries, progress);
         foreach (var entry in entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -144,10 +147,26 @@ internal static class InstanceFileTree
             using var input = new FileStream(entry.FullPath, FileMode.Open, FileAccess.Read, FileShare.Read,
                 BufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
             await using var output = zipped.Open();
-            await input.CopyToAsync(output, BufferSize, cancellationToken).ConfigureAwait(false);
+            await CopyStreamAsync(input, output, copied, cancellationToken).ConfigureAwait(false);
             var info = new FileInfo(entry.FullPath);
             if (info.Length != entry.Length || info.LastWriteTimeUtc != entry.LastWriteUtc)
                 throw new InstanceFileTreeChangedException($"The source file changed while it was being archived: {entry.RelativePath}");
+        }
+    }
+
+    private static CopyProgress? ProgressFor(IReadOnlyList<InstanceFileTreeEntry> entries, IProgress<double>? progress) =>
+        progress is null ? null : new CopyProgress(progress, entries.Sum(entry => entry.Length));
+
+    private static async Task CopyStreamAsync(Stream input, Stream output, CopyProgress? progress,
+        CancellationToken cancellationToken)
+    {
+        var buffer = new byte[BufferSize];
+        while (true)
+        {
+            var read = await input.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+            if (read == 0) break;
+            await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+            progress?.Add(read);
         }
     }
 

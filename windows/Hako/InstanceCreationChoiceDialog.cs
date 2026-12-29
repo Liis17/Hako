@@ -46,7 +46,7 @@ internal static class InstanceCreationChoiceDialog
                 new TextBlock
                 {
                     Text = HakoStrings.Get("CreationChoiceSubtitle"),
-                    Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"]
+                    Style = (Style)Application.Current.Resources["SecondaryTextStyle"]
                 },
                 custom,
                 modrinth
@@ -64,14 +64,14 @@ internal static class InstanceCreationChoiceDialog
         {
             Text = details,
             TextWrapping = TextWrapping.Wrap,
-            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"]
+            Style = (Style)Application.Current.Resources["SecondaryTextStyle"]
         });
         var layout = new Grid
         {
             ColumnSpacing = 16,
             ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } }
         };
-        var icon = new FontIcon { Glyph = glyph, FontSize = 22, FontFamily = new FontFamily("Segoe Fluent Icons"), Foreground = (Brush)Application.Current.Resources["AccentTextFillColorPrimaryBrush"] };
+        var icon = new FontIcon { Glyph = glyph, FontSize = 22, FontFamily = new FontFamily("Segoe Fluent Icons"), Style = (Style)Application.Current.Resources["AccentIconStyle"] };
         layout.Children.Add(icon);
         Grid.SetColumn(text, 1);
         layout.Children.Add(text);

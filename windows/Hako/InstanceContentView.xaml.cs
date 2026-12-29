@@ -146,6 +146,7 @@ public sealed partial class InstanceContentView : UserControl
         ImportFolderButton.Visibility = _kind is ModrinthContentKind.ResourcePack or ModrinthContentKind.Datapack
             ? Visibility.Visible : Visibility.Collapsed;
         CatalogButton.Content = HakoStrings.Get("ContentOpenModrinth");
+        MaintenanceButtons.Visibility = _kind == ModrinthContentKind.Datapack ? Visibility.Visible : Visibility.Collapsed;
         CheckUpdatesButton.Content = HakoStrings.Get("ContentCheckUpdates");
         UpdateAllButton.Content = HakoStrings.Get("ContentUpdateAll");
         OpenFolderButton.Content = HakoStrings.Get("ContentOpenFolder");
@@ -332,7 +333,8 @@ public sealed partial class InstanceContentView : UserControl
         {
             _state.Updates.TryGetValue(item.LogicalName, out var update);
             _rows.Add(new InstanceContentRow(item, update, canMutate,
-                BlockReason(services, instance, _target, _state), allowDelete: _kind != ModrinthContentKind.Datapack));
+                BlockReason(services, instance, _target, _state), allowDelete: _kind != ModrinthContentKind.Datapack,
+                showSides: _kind == ModrinthContentKind.Mod));
         }
     }
 
@@ -497,7 +499,14 @@ public sealed partial class InstanceContentView : UserControl
         if (CanMutate()) OpenCatalog();
     }
 
-    private async void CheckUpdatesButton_Click(object sender, RoutedEventArgs e)
+    internal bool HasUpdates => _state.HasUpdates;
+
+    internal string? UpdatesBlockReason => _services is { } services && _instance is { } instance
+        ? BlockReason(services, instance, _target, _state) : null;
+
+    private async void CheckUpdatesButton_Click(object sender, RoutedEventArgs e) => await CheckUpdatesAsync();
+
+    internal async Task CheckUpdatesAsync()
     {
         if (_services is not { } services || _instance is not { } instance || !CanMutate()) return;
         CancelRead();
@@ -508,7 +517,9 @@ public sealed partial class InstanceContentView : UserControl
         finally { _stateRefresh?.Request(); }
     }
 
-    private async void UpdateAllButton_Click(object sender, RoutedEventArgs e)
+    private async void UpdateAllButton_Click(object sender, RoutedEventArgs e) => await UpdateAllAsync();
+
+    internal async Task UpdateAllAsync()
     {
         if (_services is not { } services || _instance is not { } instance || !CanMutate()) return;
         try
@@ -616,17 +627,9 @@ public sealed partial class InstanceContentView : UserControl
         if (_services is not { } services || _instance is not { } instance) return;
         try
         {
+            var worldId = _target.WorldId!;
             var folder = await Task.Run(() =>
-            {
-                var root = services.Store.GetInstanceDirectory(instance.Id);
-                if (_target.Kind == ModrinthContentKind.Datapack)
-                    return InstanceWorlds.DatapacksFolder(_target.WorldId!, root);
-                var relative = _kind == ModrinthContentKind.Mod ? "minecraft/mods"
-                    : instance.LegacyTexturepacks ? "minecraft/texturepacks" : "minecraft/resourcepacks";
-                var path = InstanceStorage.ContainedPath(relative, root, allowBaseReparsePoint: true);
-                Directory.CreateDirectory(path);
-                return path;
-            });
+                InstanceWorlds.DatapacksFolder(worldId, services.Store.GetInstanceDirectory(instance.Id)));
             await OpenLocationAsync(folder);
         }
         catch (Exception) { await HakoDialogs.ShowErrorAsync(HakoStrings.Get("ContentOpenFailed")); }
@@ -644,7 +647,7 @@ public sealed partial class InstanceContentView : UserControl
         catch (Exception) { await HakoDialogs.ShowErrorAsync(HakoStrings.Get("ContentOpenFailed")); }
     }
 
-    private bool CanMutate() => _services is { } services && _instance is { } instance
+    internal bool CanMutate() => _services is { } services && _instance is { } instance
         && BlockReason(services, instance, _target, _state) is null
         && !_state.IsBusy && !_state.IsCheckingUpdates && !_importing;
 
@@ -671,11 +674,13 @@ public sealed partial class InstanceContentView : UserControl
 public sealed class InstanceContentRow
 {
     public InstanceContentRow(InstanceContentItem item, InstanceContentUpdate? update, bool canMutate,
-        string? blockReason, bool allowDelete = true)
+        string? blockReason, bool allowDelete = true, bool showSides = false)
     {
         BlockReason = blockReason;
         Item = item;
         Name = item.Name;
+        Sides = item.Sides;
+        SidesVisibility = showSides ? Visibility.Visible : Visibility.Collapsed;
         SourceText = HakoStrings.Get(item.Origin?.Source switch
         {
             ModSource.Modrinth => "ContentSourceModrinth",
@@ -711,6 +716,8 @@ public sealed class InstanceContentRow
     public InstanceContentItem Item { get; }
     public string? BlockReason { get; }
     public string Name { get; }
+    public ModSides Sides { get; }
+    public Visibility SidesVisibility { get; }
     public string SourceText { get; }
     public string VersionText { get; }
     public Uri? PageUrl { get; }

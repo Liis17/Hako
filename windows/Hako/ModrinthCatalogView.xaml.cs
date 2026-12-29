@@ -132,7 +132,7 @@ public sealed partial class ModrinthCatalogView : UserControl
         {
             if (active) window.ShowCatalog(this);
             else window.HideCatalog(this);
-            window.SetCatalogSearch(SearchBox, active);
+            window.SetTitleBarSearch(SearchBox, active);
         }
         if (active)
         {
@@ -264,7 +264,7 @@ public sealed partial class ModrinthCatalogView : UserControl
             foreach (var project in page.Hits)
             {
                 if (_rows.All(row => !string.Equals(row.Project.Id, project.Id, StringComparison.Ordinal)))
-                    _rows.Add(new ModrinthCatalogRow(project));
+                    _rows.Add(new ModrinthCatalogRow(project, _kind));
             }
 
             _totalHits = page.TotalHits;
@@ -434,7 +434,7 @@ public sealed partial class ModrinthCatalogView : UserControl
     {
         var project = _rows[index].Project;
         var blocked = BlockReason();
-        _rows[index] = new ModrinthCatalogRow(project,
+        _rows[index] = new ModrinthCatalogRow(project, _kind,
             installed: _installed.Contains(project.Id),
             isBusy: _contentState.IsBusy && (_addingProjectId ?? _contentState.CurrentProjectId) == project.Id,
             canInstall: blocked is null && !_contentState.IsBusy && !_contentState.IsCheckingUpdates,
@@ -565,10 +565,11 @@ public sealed partial class ModrinthCatalogView : UserControl
 
 public sealed class ModrinthCatalogRow
 {
-    public ModrinthCatalogRow(ModrinthProject project, bool installed = false, bool isBusy = false,
+    public ModrinthCatalogRow(ModrinthProject project, ModrinthContentKind kind, bool installed = false, bool isBusy = false,
         bool canInstall = true, string? channel = null, string? blockReason = null)
     {
         Project = project;
+        SidesVisibility = kind == ModrinthContentKind.Mod ? Visibility.Visible : Visibility.Collapsed;
         Title = project.Title;
         Description = project.Description;
         Icon = project.IconUrl is { IsAbsoluteUri: true, Scheme: "https" } icon ? new BitmapImage(icon) : null;
@@ -590,6 +591,7 @@ public sealed class ModrinthCatalogRow
     }
 
     public ModrinthProject Project { get; }
+    public Visibility SidesVisibility { get; }
     public string OpenLabel => HakoStrings.Get("ModpackOpenProject");
     public string Title { get; }
     public string Description { get; }

@@ -38,14 +38,14 @@ internal static class InstanceVersionChangeDialog
         var versionBox = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = false };
         var snapshots = new CheckBox { Content = HakoStrings.Get("VersionChangeShowSnapshots") };
         var loaderBox = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = false };
-        var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Secondary() };
+        var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Style = Secondary() };
         var progress = new ProgressRing { Width = 16, Height = 16, IsActive = true };
         var statusRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { progress, status } };
         var content = new StackPanel { Spacing = 10, MinWidth = 420 };
         content.Children.Add(new TextBlock
         {
             Text = string.Format(HakoStrings.Get("VersionChangeCurrent"), InstanceText.Details(instance)),
-            Foreground = Secondary(),
+            Style = Secondary(),
             TextWrapping = TextWrapping.Wrap
         });
         content.Children.Add(new TextBlock { Text = HakoStrings.Get("VersionChangeGameVersion"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
@@ -201,7 +201,7 @@ internal static class InstanceVersionChangeDialog
             {
                 Text = HakoStrings.Get("VersionChangeDowngradeWarning"),
                 TextWrapping = TextWrapping.Wrap,
-                Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"]
+                Style = (Style)Application.Current.Resources["CautionTextStyle"]
             });
 
         var incompatible = plan.Items.Where(item => item.Status == VersionChangeItemStatus.Incompatible).ToArray();
@@ -217,7 +217,7 @@ internal static class InstanceVersionChangeDialog
         {
             Text = HakoStrings.Get("VersionChangeReinstallNote"),
             TextWrapping = TextWrapping.Wrap,
-            Foreground = Secondary()
+            Style = Secondary()
         });
 
         var target = plan.Minecraft.Version.Id + (plan.LoaderVersion is { } loader ? $" · {plan.ModLoader} {loader}" : "");
@@ -274,5 +274,5 @@ internal static class InstanceVersionChangeDialog
         return item.WorldName is { } world ? string.Format(HakoStrings.Get("VersionChangeWorldItem"), name, world) : name;
     }
 
-    private static Brush Secondary() => (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+    private static Style Secondary() => (Style)Application.Current.Resources["SecondaryTextStyle"];
 }

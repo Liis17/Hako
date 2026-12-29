@@ -72,7 +72,7 @@ public sealed class WorldBackup
 
     /// <summary>A given destination is an existing folder outside the builds; a free file name is chosen there.</summary>
     public async Task<BackupResult> CreateAsync(Guid instanceId, string worldId, string? destinationDirectory,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, IProgress<double>? progress = null)
     {
         string? partialPath = null;
         var ownsPartial = false;
@@ -128,7 +128,7 @@ public sealed class WorldBackup
                 };
 
                 partialPath = Path.Combine(outputDirectory, "." + Guid.NewGuid().ToString("N") + ".partial");
-                await WriteArchiveAsync(partialPath, manifest, entries, token, () => ownsPartial = true).ConfigureAwait(false);
+                await WriteArchiveAsync(partialPath, manifest, entries, token, () => ownsPartial = true, progress).ConfigureAwait(false);
                 var latestSource = InstanceWorlds.WorldFolder(worldId, _store.GetInstanceDirectory(instanceId));
                 InstanceFileTree.EnsureUnchanged(latestSource, entries, null, token);
                 if (destinationDirectory is not null)
@@ -267,7 +267,8 @@ public sealed class WorldBackup
     }
 
     private async Task WriteArchiveAsync(string partialPath, WorldBackupManifest manifest,
-        IReadOnlyList<InstanceFileTreeEntry> entries, CancellationToken cancellationToken, Action onCreated)
+        IReadOnlyList<InstanceFileTreeEntry> entries, CancellationToken cancellationToken, Action onCreated,
+        IProgress<double>? progress)
     {
         await using var output = new FileStream(partialPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None,
             81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
@@ -279,7 +280,7 @@ public sealed class WorldBackup
                 await JsonSerializer.SerializeAsync(stream, manifest, HakoJsonContext.Default.WorldBackupManifest,
                     cancellationToken).ConfigureAwait(false);
             await InstanceFileTree.AddToArchiveAsync(archive, entries, "world/", cancellationToken,
-                _beforeArchiveEntry).ConfigureAwait(false);
+                _beforeArchiveEntry, progress).ConfigureAwait(false);
         }
         await output.FlushAsync(cancellationToken).ConfigureAwait(false);
         output.Flush(flushToDisk: true);

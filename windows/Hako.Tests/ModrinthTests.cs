@@ -17,7 +17,7 @@ public sealed class ModrinthTests
         [
             new() { Id = "dual", Slug = "dual-pack", Title = "Pack", Description = "Both types",
                 ProjectType = "resourcepack", AllProjectTypes = ["resourcepack", "datapack"],
-                IconUrl = new Uri("https://cdn.test/icon.png") },
+                IconUrl = new Uri("https://cdn.test/icon.png"), ClientSide = "required", ServerSide = "unsupported" },
             new() { Id = "empty-types", ProjectType = "mod", AllProjectTypes = [] }
         ];
         var json = JsonSerializer.Serialize(projects, Hako.Core.HakoJsonContext.Default.ModrinthProjectArray);
@@ -31,10 +31,27 @@ public sealed class ModrinthTests
         Assert.AreEqual(projects[0].ProjectType, restored[0].ProjectType);
         CollectionAssert.AreEqual(projects[0].AllProjectTypes.ToArray(), restored[0].AllProjectTypes.ToArray());
         Assert.AreEqual(0, restored[1].AllProjectTypes.Count);
+        Assert.AreEqual("required", restored[0].ClientSide);
+        Assert.AreEqual("unsupported", restored[0].ServerSide);
+        Assert.IsNull(restored[1].ClientSide);
+        Assert.IsNull(restored[1].ServerSide);
 
         var emptyJson = JsonSerializer.Serialize(Array.Empty<ModrinthProject>(), Hako.Core.HakoJsonContext.Default.ModrinthProjectArray);
         Assert.AreEqual("[]", emptyJson);
         Assert.AreEqual(0, JsonSerializer.Deserialize(emptyJson, Hako.Core.HakoJsonContext.Default.ModrinthProjectArray)!.Length);
+    }
+
+    [TestMethod]
+    [DataRow("\"client_side\":\"required\",\"server_side\":\"unsupported\"", true, false)]
+    [DataRow("\"client_side\":\"unsupported\",\"server_side\":\"required\"", false, true)]
+    [DataRow("\"client_side\":\"optional\",\"server_side\":\"optional\"", true, true)]
+    [DataRow("\"client_side\":\"unknown\",\"server_side\":\"unknown\"", false, false)]
+    [DataRow("\"client_side\":null,\"title\":\"No sides\"", false, false)]
+    public void ProjectSidesFollowModrinthSupport(string fields, bool client, bool server)
+    {
+        var json = $"[{{\"id\":\"project01\",\"project_type\":\"mod\",{fields}}}]";
+        var project = JsonSerializer.Deserialize(json, Hako.Core.HakoJsonContext.Default.ModrinthProjectArray)!.Single();
+        Assert.AreEqual(new ModSides(client, server), project.Sides);
     }
 
     private static readonly Uri ApiBase = new("https://api.test/v2/");
