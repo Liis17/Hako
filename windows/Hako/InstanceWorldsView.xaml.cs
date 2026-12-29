@@ -363,7 +363,8 @@ public sealed partial class InstanceWorldsView : UserControl
                 return;
             }
 
-            var result = await services.Worlds.DuplicateAsync(instance.Id, row.WorldId);
+            var result = await HakoDialogs.RunBlockingAsync("WorldDuplicating",
+                progress => services.Worlds.DuplicateAsync(instance.Id, row.WorldId, progress: progress));
             if (!result.Succeeded)
             {
                 _feedback = HakoStrings.Get(result.FailureReason is { } failure
@@ -435,11 +436,11 @@ public sealed partial class InstanceWorldsView : UserControl
             || _services is not { } services || _instance is not { } instance || BlockReason() is not null) return;
         _operationBusy = true;
         _feedback = null;
-        WorldOperationText.Text = HakoStrings.Get("WorldBackupInProgress");
         RefreshAvailability();
         try
         {
-            var result = await services.WorldBackups.CreateAsync(instance.Id, row.WorldId);
+            var result = await HakoDialogs.RunBlockingAsync("WorldBackupInProgress",
+                progress => services.WorldBackups.CreateAsync(instance.Id, row.WorldId, destinationDirectory: null, progress: progress));
             if (!result.Succeeded || result.Path is null)
             {
                 _feedback = BackupResourceKeys.FormatFailure(result.Failure, HakoStrings.Get);

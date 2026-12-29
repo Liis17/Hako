@@ -103,6 +103,10 @@ internal static class HakoDialogs
     private static XamlRoot? _root;
     private static bool _windowClosed;
     private static bool _windowClosing;
+    private static int _blockingOperations;
+
+    /// <summary>A file operation that must finish is shown; the window must stay open until then.</summary>
+    public static bool IsBlockingOperationActive => Volatile.Read(ref _blockingOperations) != 0;
 
     public static XamlRoot? Root
     {
@@ -268,7 +272,8 @@ internal static class HakoDialogs
     public static async Task<(bool Cancelled, T? Value)> ShowProgressAsync<T>(
         ContentDialog dialog,
         Func<CancellationToken, Task<T>> operation,
-        Action<ContentDialog>? refresh = null)
+        Action<ContentDialog>? refresh = null,
+        bool cancellable = true)
     {
         using var operationCancellation = new CancellationTokenSource();
         var operationCompletion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -277,9 +282,12 @@ internal static class HakoDialogs
         var userCancelled = 0;
         EventHandler? languageChanged = null;
         dialog.CloseButtonClick += (_, _) => Interlocked.Exchange(ref userCancelled, 1);
-        dialog.Closing += (_, _) =>
+        dialog.Closing += (_, args) =>
         {
-            if (Volatile.Read(ref operationFinished) == 0) Interlocked.Exchange(ref userCancelled, 1);
+            if (Volatile.Read(ref operationFinished) != 0) return;
+            // Without a window the dialog cannot stay open, so the operation is cancelled instead.
+            if (cancellable || Root is null) Interlocked.Exchange(ref userCancelled, 1);
+            else args.Cancel = true;
         };
 
         async Task RunOperationAsync(ContentDialog activeDialog)
@@ -349,6 +357,54 @@ internal static class HakoDialogs
         finally
         {
             if (languageChanged is not null) HakoStrings.LanguageChanged -= languageChanged;
+        }
+    }
+
+    /// <summary>Shows a progress dialog that stays, and keeps the window open, until the operation finishes.</summary>
+    public static async Task<T> RunBlockingAsync<T>(string titleKey, Func<IProgress<double>, Task<T>> operation)
+    {
+        var bar = new ProgressBar { IsIndeterminate = true, Maximum = 1, MinWidth = 320 };
+        var percent = new TextBlock { HorizontalAlignment = HorizontalAlignment.Right };
+        var hint = new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"]
+        };
+        var status = new Grid { ColumnSpacing = 12 };
+        status.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        status.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(percent, 1);
+        status.Children.Add(hint);
+        status.Children.Add(percent);
+        var content = new StackPanel { Spacing = 12 };
+        content.Children.Add(bar);
+        content.Children.Add(status);
+        var progress = new Progress<double>(value =>
+        {
+            // The copied files are still verified and published after the last byte.
+            bar.IsIndeterminate = value >= 1;
+            bar.Value = value;
+            percent.Text = value.ToString("P0", System.Globalization.CultureInfo.CurrentCulture);
+        });
+
+        var progressDialog = new ContentDialog { Content = content };
+        // Without buttons the default minimum height leaves an empty area below the progress.
+        progressDialog.Resources["ContentDialogMinHeight"] = 0d;
+        Interlocked.Increment(ref _blockingOperations);
+        try
+        {
+            var (cancelled, value) = await ShowProgressAsync(progressDialog,
+                _ => operation(progress), dialog =>
+                {
+                    dialog.Title = HakoStrings.Get(titleKey);
+                    hint.Text = HakoStrings.Get("OperationKeepOpen");
+                    Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(bar, HakoStrings.Get(titleKey));
+                }, cancellable: false);
+            return cancelled ? throw new OperationCanceledException() : value!;
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _blockingOperations);
         }
     }
 

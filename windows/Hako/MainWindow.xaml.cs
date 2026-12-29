@@ -563,7 +563,7 @@ public sealed partial class MainWindow : Window
 
     private async void AppWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)
     {
-        if (App.IsApplyingUpdate) { args.Cancel = true; return; }
+        if (App.IsApplyingUpdate || HakoDialogs.IsBlockingOperationActive) { args.Cancel = true; return; }
         if (_closeConfirmed)
         {
             return;
@@ -586,6 +586,8 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
+            // The user may have started a copy while the page was saving its changes.
+            if (HakoDialogs.IsBlockingOperationActive) return;
             _closeConfirmed = true;
             await App.ShutdownServicesAsync();
             Close();

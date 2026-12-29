@@ -828,8 +828,6 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
     {
         if (_services is not { } services || Current() is not { } instance || _busyOperation) return;
         _busyOperation = true;
-        OperationText.Text = HakoStrings.Get("InstanceDuplicating");
-        OperationPanel.Visibility = Visibility.Visible;
         RefreshSections(services, instance);
         try
         {
@@ -841,7 +839,8 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
                 return;
             }
 
-            var duplicate = await services.Store.DuplicateAsync(_id);
+            var duplicate = await HakoDialogs.RunBlockingAsync("InstanceDuplicating",
+                progress => services.Store.DuplicateAsync(_id, progress: progress));
             services.App.OpenInstance(duplicate.Id);
         }
         catch (Exception exception)
@@ -851,7 +850,6 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
         finally
         {
             _busyOperation = false;
-            OperationPanel.Visibility = Visibility.Collapsed;
             Refresh();
         }
     }
@@ -927,8 +925,6 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
     {
         if (_services is not { } services || Current() is not { } instance || _busyOperation) return;
         _busyOperation = true;
-        OperationText.Text = HakoStrings.Get("InstanceBackupInProgress");
-        OperationPanel.Visibility = Visibility.Visible;
         RefreshSections(services, instance);
         try
         {
@@ -940,7 +936,8 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
                 return;
             }
 
-            var result = await services.Backups.CreateAsync(_id, includeWorlds);
+            var result = await HakoDialogs.RunBlockingAsync("InstanceBackupInProgress",
+                progress => services.Backups.CreateAsync(_id, includeWorlds, destinationDirectory: null, progress: progress));
             if (!result.Succeeded || result.Path is null)
             {
                 await HakoDialogs.ShowErrorAsync(BackupResourceKeys.FormatFailure(result.Failure, HakoStrings.Get));
@@ -963,7 +960,6 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
         finally
         {
             _busyOperation = false;
-            OperationPanel.Visibility = Visibility.Collapsed;
             Refresh();
         }
     }

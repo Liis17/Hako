@@ -132,7 +132,7 @@ public sealed class InstanceWorlds
 
     /// <summary>Creates an independent copy of a ready build's world under the same content lease as other file operations.</summary>
     public async Task<WorldDuplicateResult> DuplicateAsync(Guid instanceId, string worldId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, IProgress<double>? progress = null)
     {
         try
         {
@@ -143,7 +143,7 @@ public sealed class InstanceWorlds
                     return new WorldDuplicateResult(null, InstanceWorldFailureReason.BuildNotReady);
                 }
 
-                return await Task.Run(() => DuplicateUnderLease(root, worldId, token, _afterStageCreated), token)
+                return await Task.Run(() => DuplicateUnderLease(root, worldId, token, _afterStageCreated, progress), token)
                     .ConfigureAwait(false);
             }, cancellationToken).ConfigureAwait(false);
         }
@@ -273,7 +273,7 @@ public sealed class InstanceWorlds
     }
 
     private static WorldDuplicateResult DuplicateUnderLease(string instanceRoot, string worldId,
-        CancellationToken cancellationToken, Action<string>? afterStageCreated)
+        CancellationToken cancellationToken, Action<string>? afterStageCreated, IProgress<double>? progress)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var source = WorldFolder(worldId, instanceRoot);
@@ -291,7 +291,9 @@ public sealed class InstanceWorlds
             afterStageCreated?.Invoke(stage);
             var attributes = new List<(string Path, FileAttributes Value, DateTime LastWriteUtc)>();
             attributes.Add((stage, File.GetAttributes(source), Directory.GetLastWriteTimeUtc(source)));
-            CopyDirectory(source, source, stage, attributes, cancellationToken);
+            var copied = progress is not null && TryGetSize(source, cancellationToken) is { } size
+                ? new CopyProgress(progress, size) : null;
+            CopyDirectory(source, source, stage, attributes, copied, cancellationToken);
             CheckNoReparsePoints(stage, cancellationToken);
 
             CheckNoReparsePoints(source, cancellationToken);
@@ -364,7 +366,7 @@ public sealed class InstanceWorlds
 
     private static void CopyDirectory(string sourceRoot, string currentSource, string destination,
         List<(string Path, FileAttributes Value, DateTime LastWriteUtc)> attributes,
-        CancellationToken cancellationToken)
+        CopyProgress? progress, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var relativeDirectory = Path.GetRelativePath(sourceRoot, currentSource);
@@ -395,7 +397,7 @@ public sealed class InstanceWorlds
             {
                 InstanceStorage.CreateDirectoryExclusiveAt(destination, name);
                 attributes.Add((destinationPath, sourceAttributes, Directory.GetLastWriteTimeUtc(safeSource)));
-                CopyDirectory(sourceRoot, safeSource, destinationPath, attributes, cancellationToken);
+                CopyDirectory(sourceRoot, safeSource, destinationPath, attributes, progress, cancellationToken);
             }
             else
             {
@@ -416,6 +418,7 @@ public sealed class InstanceWorlds
                     var read = input.Read(buffer, 0, buffer.Length);
                     if (read == 0) break;
                     output.Write(buffer, 0, read);
+                    progress?.Add(read);
                 }
 
                 attributes.Add((destinationPath, sourceAttributes, File.GetLastWriteTimeUtc(safeSource)));

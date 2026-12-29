@@ -844,7 +844,8 @@ public sealed class InstanceStore : INotifyPropertyChanged, IAsyncDisposable
     public InstanceStorageError? ManagementBlockedError(GameInstance instance) => GetManagementBlock(instance);
 
     /// <summary>Copies a ready build into an independently registered folder while holding its content lease.</summary>
-    public async Task<GameInstance> DuplicateAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<GameInstance> DuplicateAsync(Guid id, CancellationToken cancellationToken = default,
+        IProgress<double>? progress = null)
     {
         var leaseResult = await Task.Run(() => TryBeginContent(id, out var lease, out var reason)
                 ? (lease, reason)
@@ -872,7 +873,7 @@ public sealed class InstanceStore : INotifyPropertyChanged, IAsyncDisposable
             ownsStage = true;
             File.SetAttributes(stage, FileAttributes.Directory | FileAttributes.Hidden);
             var sourceEntries = await Task.Run(async () => await InstanceFileTree.CopyAsync(source, stage,
-                IsTransientCopyPath, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+                IsTransientCopyPath, cancellationToken, progress).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
 
             await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
