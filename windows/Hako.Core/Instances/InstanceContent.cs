@@ -32,6 +32,8 @@ public sealed record ModOrigin
     public string? VersionNumber { get; init; }
     public Uri? IconURL { get; init; }
     public string? FileType { get; init; }
+    public string? ClientSide { get; init; }
+    public string? ServerSide { get; init; }
 
     public static ModOrigin FromApi(FabricApiDescriptor api) => new()
     {
@@ -89,6 +91,9 @@ public sealed record InstanceContentItem(string Path, bool IsDirectory, ModOrigi
     public string LogicalName => Name.EndsWith(".jar.disabled", StringComparison.OrdinalIgnoreCase) ? Name[..^9] : Name;
     public bool Enabled => !DisabledPack && !Name.EndsWith(".jar.disabled", StringComparison.OrdinalIgnoreCase);
     public ModSource Source => Origin?.Source ?? ModSource.Local;
+    /// <summary>Fabric API origins carry no project metadata; it runs on both sides.</summary>
+    public ModSides Sides => Origin?.Api is not null
+        ? new(true, true) : ModSides.From(Origin?.ClientSide, Origin?.ServerSide);
 }
 
 internal sealed class ModSourceJsonConverter : JsonConverter<ModSource>

@@ -350,7 +350,9 @@ public sealed partial class InstanceContentController
                         Sha512 = file.Sha512,
                         VersionNumber = next.VersionNumber,
                         IconURL = project.IconUrl,
-                        FileType = file.FileType
+                        FileType = file.FileType,
+                        ClientSide = project.ClientSide,
+                        ServerSide = project.ServerSide
                     });
                     planned.Add(Planned(item, VersionChangeItemStatus.Update, next.VersionNumber));
                     continue;

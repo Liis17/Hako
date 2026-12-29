@@ -702,6 +702,8 @@
   <data name="CharacterRetry" xml:space="preserve"><value>Повторить</value></data>
   <data name="InstanceOpenMinecraftFolder" xml:space="preserve"><value>Открыть папку Minecraft</value></data>
   <data name="ContentOpenOnModrinth" xml:space="preserve"><value>Открыть на Modrinth</value></data>
+  <data name="ContentSideClient" xml:space="preserve"><value>Работает на клиенте</value></data>
+  <data name="ContentSideServer" xml:space="preserve"><value>Работает на сервере</value></data>
   <data name="AppUpdatesTitle" xml:space="preserve"><value>Обновления Hako</value></data>
   <data name="AppUpdateCurrentVersion" xml:space="preserve"><value>Установленная версия: {0}</value></data>
   <data name="AppUpdateAutomatic" xml:space="preserve"><value>Проверять обновления автоматически</value></data>

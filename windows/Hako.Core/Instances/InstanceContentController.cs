@@ -1081,7 +1081,9 @@ public sealed partial class InstanceContentController
                                 Sha512 = match.Sha512,
                                 VersionNumber = oldVersion.VersionNumber,
                                 IconURL = project.IconUrl,
-                                FileType = oldFileType
+                                FileType = oldFileType,
+                                ClientSide = project.ClientSide,
+                                ServerSide = project.ServerSide
                             };
                             origins.Add((item, match.Sha512, origin));
                         }
@@ -1630,7 +1632,9 @@ public sealed partial class InstanceContentController
             Sha512 = download.File.Sha512,
             VersionNumber = download.Version.VersionNumber,
             IconURL = download.Project.IconUrl,
-            FileType = download.File.FileType
+            FileType = download.File.FileType,
+            ClientSide = download.Project.ClientSide,
+            ServerSide = download.Project.ServerSide
         };
     }
 

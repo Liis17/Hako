@@ -389,6 +389,57 @@ public sealed class InstanceContentControllerTests
     }
 
     [TestMethod]
+    public async Task CheckFillsMissingSidesOfInstalledModAndUpdateKeepsThem()
+    {
+        await using var temporary = new TemporaryDirectory();
+        var (store, instance, root, content) = await CreateReadyInstanceAsync(temporary);
+        using var server = new ModrinthServer();
+        server.AddProject("project01", "Client mod", "mod", clientSide: "required", serverSide: "unsupported");
+        var oldFile = server.File("mod.jar", Encoding.UTF8.GetBytes("old bytes"));
+        var oldVersion = server.AddVersion("project01", "oldver001", "1.0", "release", "2025-01-01T00:00:00Z",
+            ModrinthContentKind.Mod, [oldFile]);
+        var newVersion = server.AddVersion("project01", "newver001", "2.0", "release", "2025-02-01T00:00:00Z",
+            ModrinthContentKind.Mod, [server.File("mod.jar", Encoding.UTF8.GetBytes("new bytes"))]);
+        server.Recognize(oldFile.Sha512, oldVersion);
+        server.AddUpdate(oldFile.Sha512, newVersion);
+        var modFolder = Path.Combine(root, "minecraft", "mods");
+        Directory.CreateDirectory(modFolder);
+        await File.WriteAllBytesAsync(Path.Combine(modFolder, "mod.jar"), oldFile.Bytes);
+        // The registry written before side support was recorded.
+        InstanceContent.WriteRegistry(root, new ModRegistry
+        {
+            Files = new Dictionary<string, ModOrigin>(StringComparer.Ordinal)
+            {
+                ["mod.jar"] = new()
+                {
+                    Source = ModSource.Modrinth,
+                    ProjectID = "project01",
+                    VersionID = "oldver001",
+                    PageURL = new Uri("https://modrinth.com/mod/project01"),
+                    Sha512 = oldFile.Sha512
+                }
+            }
+        });
+        Assert.AreEqual(new ModSides(false, false),
+            (await content.ListAsync(instance.Id, ModrinthContentKind.Mod)).Single().Sides);
+        using var modrinth = server.CreateModrinth(temporary.Paths);
+        using var fabric = server.CreateFabric(temporary.Paths);
+        var controller = new InstanceContentController(store, content, modrinth, fabric);
+
+        await controller.CheckUpdatesAsync(instance.Id, ModrinthContentKind.Mod);
+
+        var item = controller.GetState(instance.Id, ModrinthContentKind.Mod).Items.Single();
+        Assert.AreEqual(new ModSides(true, false), item.Sides);
+
+        var result = await controller.UpdateAsync(instance.Id, ModrinthContentKind.Mod, item);
+
+        Assert.IsTrue(result.Succeeded, result.Failure?.ToString());
+        var updated = (await content.ListAsync(instance.Id, ModrinthContentKind.Mod)).Single();
+        Assert.AreEqual("newver001", updated.Origin?.VersionID);
+        Assert.AreEqual(new ModSides(true, false), updated.Sides);
+    }
+
+    [TestMethod]
     public async Task UpdateExpectedHashProtectsChangedFileAndOlderReleaseIsNotOfferedToNewerBeta()
     {
         await using var temporary = new TemporaryDirectory();
@@ -511,6 +562,7 @@ public sealed class InstanceContentControllerTests
         var state = controller.GetState(instance.Id, ModrinthContentKind.Mod);
         Assert.IsFalse(state.HasUpdates);
         Assert.AreEqual(ContentFailureCode.FabricApiIncompatible, state.UpdateMessage?.Code);
+        Assert.AreEqual(new ModSides(true, true), state.Items.Single().Sides);
         CollectionAssert.AreEqual(currentFile.Bytes, await File.ReadAllBytesAsync(Path.Combine(modFolder, currentFile.Filename)));
     }
 
@@ -1989,8 +2041,9 @@ public sealed class InstanceContentControllerTests
         }
 
         public void AddProject(string id, string title, string type, string? iconUrl = null,
-            IReadOnlyList<string>? allProjectTypes = null) =>
-            _projects[id] = new ProjectData(id, title, type, iconUrl is null ? null : new Uri(iconUrl), allProjectTypes ?? [type]);
+            IReadOnlyList<string>? allProjectTypes = null, string? clientSide = null, string? serverSide = null) =>
+            _projects[id] = new ProjectData(id, title, type, iconUrl is null ? null : new Uri(iconUrl), allProjectTypes ?? [type],
+                clientSide, serverSide);
 
         public VersionData AddVersion(string projectId, string id, string number, string channel, string published,
             ModrinthContentKind kind, IReadOnlyList<FileData> files, IReadOnlyList<ModrinthDependency>? dependencies = null,
@@ -2179,7 +2232,7 @@ public sealed class InstanceContentControllerTests
         };
 
         private sealed record ProjectData(string Id, string Title, string Type, Uri? IconUrl,
-            IReadOnlyList<string> AllProjectTypes)
+            IReadOnlyList<string> AllProjectTypes, string? ClientSide, string? ServerSide)
         {
             public string Json => JsonSerializer.Serialize(new
             {
@@ -2189,7 +2242,9 @@ public sealed class InstanceContentControllerTests
                 description = "",
                 icon_url = IconUrl?.AbsoluteUri,
                 project_type = Type,
-                all_project_types = AllProjectTypes
+                all_project_types = AllProjectTypes,
+                client_side = ClientSide,
+                server_side = ServerSide
             });
         }
 

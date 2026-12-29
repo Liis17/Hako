@@ -55,11 +55,12 @@
                                 </StackPanel>
                                 <Button Grid.Column="2" Content="{x:Bind UpdateText}" Tag="{x:Bind Item}" Click="UpdateItem_Click" ToolTipService.ToolTip="{x:Bind BlockReason}"
                                         Visibility="{x:Bind UpdateVisibility}" IsEnabled="{x:Bind CanUpdate}" VerticalAlignment="Center" />
-                                <Grid Grid.Column="3" ColumnDefinitions="Auto,Auto" ColumnSpacing="8" VerticalAlignment="Center">
-                                    <ToggleSwitch IsOn="{x:Bind Enabled}" IsEnabled="{x:Bind CanToggle}" Tag="{x:Bind Item}" ToolTipService.ToolTip="{x:Bind BlockReason}"
+                                <Grid Grid.Column="3" ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="8" VerticalAlignment="Center">
+                                    <local:ModSidesView Sides="{x:Bind Sides}" Visibility="{x:Bind SidesVisibility}" Margin="0,0,4,0" />
+                                    <ToggleSwitch Grid.Column="1" IsOn="{x:Bind Enabled}" IsEnabled="{x:Bind CanToggle}" Tag="{x:Bind Item}" ToolTipService.ToolTip="{x:Bind BlockReason}"
                                                   Toggled="EnabledToggle_Toggled" OnContent="{x:Bind EnabledOnText}" OffContent="{x:Bind EnabledOffText}"
                                                   MinWidth="88" />
-                                    <Button Grid.Column="1" Content="⋯" Tag="{x:Bind Item}">
+                                    <Button Grid.Column="2" Content="⋯" Tag="{x:Bind Item}">
                                         <Button.Flyout>
                                             <MenuFlyout Opened="ItemMenu_Opened">
                                                 <MenuFlyoutItem Text="{x:Bind OpenModrinthText}" Tag="{x:Bind PageUrl}" Click="ContentSource_Click"

@@ -702,6 +702,8 @@ Hako</value></data>
   <data name="CharacterRetry" xml:space="preserve"><value>Retry</value></data>
   <data name="InstanceOpenMinecraftFolder" xml:space="preserve"><value>Open Minecraft folder</value></data>
   <data name="ContentOpenOnModrinth" xml:space="preserve"><value>Open on Modrinth</value></data>
+  <data name="ContentSideClient" xml:space="preserve"><value>Runs on the client</value></data>
+  <data name="ContentSideServer" xml:space="preserve"><value>Runs on the server</value></data>
   <data name="AppUpdatesTitle" xml:space="preserve"><value>Hako updates</value></data>
   <data name="AppUpdateCurrentVersion" xml:space="preserve"><value>Installed version: {0}</value></data>
   <data name="AppUpdateAutomatic" xml:space="preserve"><value>Check for updates automatically</value></data>

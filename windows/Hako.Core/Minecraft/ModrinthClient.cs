@@ -22,6 +22,15 @@ public enum ModrinthSort
     Updated
 }
 
+/// <summary>Where a mod runs. Unknown or missing Modrinth values count as not supported.</summary>
+public readonly record struct ModSides(bool Client, bool Server)
+{
+    public static ModSides From(string? clientSide, string? serverSide) =>
+        new(IsSupported(clientSide), IsSupported(serverSide));
+
+    private static bool IsSupported(string? side) => side is "required" or "optional";
+}
+
 [JsonConverter(typeof(ModrinthProjectJsonConverter))]
 public sealed record ModrinthProject
 {
@@ -35,6 +44,11 @@ public sealed record ModrinthProject
     /// <summary>Only search results name the author.</summary>
     public string? Author { get; init; }
     public long? Downloads { get; init; }
+    /// <summary>Modrinth side support: "required", "optional", "unsupported" or "unknown".</summary>
+    public string? ClientSide { get; init; }
+    public string? ServerSide { get; init; }
+
+    public ModSides Sides => ModSides.From(ClientSide, ServerSide);
 
     public Uri PageUrl => new($"https://modrinth.com/{Uri.EscapeDataString(ProjectType)}/{Uri.EscapeDataString(Slug ?? Id)}");
 }
@@ -63,7 +77,9 @@ internal sealed class ModrinthProjectJsonConverter : JsonConverter<ModrinthProje
             AllProjectTypes = allTypes,
             Author = ReadString(root, "author"),
             Downloads = root.TryGetProperty("downloads", out var downloads) && downloads.ValueKind == JsonValueKind.Number
-                && downloads.TryGetInt64(out var count) ? count : null
+                && downloads.TryGetInt64(out var count) ? count : null,
+            ClientSide = ReadString(root, "client_side"),
+            ServerSide = ReadString(root, "server_side")
         };
     }
 
@@ -82,6 +98,8 @@ internal sealed class ModrinthProjectJsonConverter : JsonConverter<ModrinthProje
         writer.WriteEndArray();
         if (value.Author is not null) writer.WriteString("author", value.Author);
         if (value.Downloads is { } downloads) writer.WriteNumber("downloads", downloads);
+        if (value.ClientSide is not null) writer.WriteString("client_side", value.ClientSide);
+        if (value.ServerSide is not null) writer.WriteString("server_side", value.ServerSide);
         writer.WriteEndObject();
     }
 

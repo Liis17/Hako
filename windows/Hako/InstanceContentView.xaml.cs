@@ -332,7 +332,8 @@ public sealed partial class InstanceContentView : UserControl
         {
             _state.Updates.TryGetValue(item.LogicalName, out var update);
             _rows.Add(new InstanceContentRow(item, update, canMutate,
-                BlockReason(services, instance, _target, _state), allowDelete: _kind != ModrinthContentKind.Datapack));
+                BlockReason(services, instance, _target, _state), allowDelete: _kind != ModrinthContentKind.Datapack,
+                showSides: _kind == ModrinthContentKind.Mod));
         }
     }
 
@@ -671,11 +672,13 @@ public sealed partial class InstanceContentView : UserControl
 public sealed class InstanceContentRow
 {
     public InstanceContentRow(InstanceContentItem item, InstanceContentUpdate? update, bool canMutate,
-        string? blockReason, bool allowDelete = true)
+        string? blockReason, bool allowDelete = true, bool showSides = false)
     {
         BlockReason = blockReason;
         Item = item;
         Name = item.Name;
+        Sides = item.Sides;
+        SidesVisibility = showSides ? Visibility.Visible : Visibility.Collapsed;
         SourceText = HakoStrings.Get(item.Origin?.Source switch
         {
             ModSource.Modrinth => "ContentSourceModrinth",
@@ -711,6 +714,8 @@ public sealed class InstanceContentRow
     public InstanceContentItem Item { get; }
     public string? BlockReason { get; }
     public string Name { get; }
+    public ModSides Sides { get; }
+    public Visibility SidesVisibility { get; }
     public string SourceText { get; }
     public string VersionText { get; }
     public Uri? PageUrl { get; }
