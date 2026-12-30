@@ -28,29 +28,42 @@
             <TextBlock x:Name="EmptyText" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="Collapsed" />
             <TextBlock x:Name="FeedbackText" TextWrapping="Wrap" IsTextSelectionEnabled="True" Visibility="Collapsed" />
             <GridView x:Name="ScreenshotItems" ItemsSource="{x:Bind _rows, Mode=OneWay}"
-                      SelectionMode="Multiple" SelectionChanged="ScreenshotItems_SelectionChanged"
-                      IsMultiSelectCheckBoxEnabled="True" CanDragItems="True" DragItemsStarting="ScreenshotItems_DragItemsStarting"
-                      DragStarting="ScreenshotItems_DragStarting"
+                      SelectionMode="None" SelectionChanged="ScreenshotItems_SelectionChanged"
+                      IsMultiSelectCheckBoxEnabled="False" CanDragItems="True" DragItemsStarting="ScreenshotItems_DragItemsStarting"
+                      DragStarting="ScreenshotItems_DragStarting" SizeChanged="ScreenshotItems_SizeChanged"
                       KeyDown="ScreenshotItems_KeyDown" IsItemClickEnabled="False" Margin="0,0,0,12">
                 <GridView.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <ItemsWrapGrid ItemWidth="224" ItemHeight="176" MaximumRowsOrColumns="4" Orientation="Horizontal" />
+                        <ItemsWrapGrid ItemWidth="224" ItemHeight="176" Orientation="Horizontal" />
                     </ItemsPanelTemplate>
                 </GridView.ItemsPanel>
+                <GridView.ItemContainerStyle>
+                    <Style TargetType="GridViewItem" BasedOn="{StaticResource DefaultGridViewItemStyle}">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                    </Style>
+                </GridView.ItemContainerStyle>
                 <GridView.ItemTemplate>
                     <DataTemplate x:DataType="local:ScreenshotRow">
-                        <Border Width="210" Height="160" Padding="8" CornerRadius="10"
+                        <Border Margin="5,6" Padding="8" CornerRadius="10"
                                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
                                 Loaded="ScreenshotTile_Loaded" Unloaded="ScreenshotTile_Unloaded"
+                                PointerEntered="ScreenshotTile_PointerEntered" PointerExited="ScreenshotTile_PointerExited"
                                 Tag="{x:Bind}">
                             <Grid RowDefinitions="*,Auto">
-                                <Grid Background="Transparent" DoubleTapped="ScreenshotTile_DoubleTapped" Tag="{x:Bind}">
+                                <Grid Background="Transparent" PointerPressed="ScreenshotTile_PointerPressed"
+                                      DoubleTapped="ScreenshotTile_DoubleTapped" Tag="{x:Bind}">
                                     <FontIcon Glyph="&#xE7C3;" FontSize="30" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                               Visibility="{x:Bind PlaceholderVisibility, Mode=OneWay}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     <Image Source="{x:Bind Thumbnail, Mode=OneWay}" Stretch="UniformToFill"
                                            Visibility="{x:Bind ThumbnailVisibility, Mode=OneWay}" />
                                 </Grid>
+                                <CheckBox HorizontalAlignment="Right" VerticalAlignment="Top" MinWidth="0" MinHeight="0"
+                                          Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                          AutomationProperties.Name="{x:Bind Name, Mode=OneWay}" Tag="{x:Bind}"
+                                          Visibility="{x:Bind CheckVisibility, Mode=OneWay}"
+                                          IsChecked="{x:Bind Selected, Mode=OneWay}" Click="ScreenshotCheck_Click" />
                                 <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,7,0,0">
                                     <StackPanel Spacing="2">
                                         <TextBlock Text="{x:Bind Name, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
@@ -60,7 +73,7 @@
                                     <Button Grid.Column="1" Content="⋯" Tag="{x:Bind}" ToolTipService.ToolTip="{x:Bind ActionsText, Mode=OneWay}">
                                         <Button.Flyout>
                                             <MenuFlyout>
-                                                <MenuFlyoutItem Text="{x:Bind OpenText, Mode=OneWay}" Tag="{x:Bind}" Click="OpenScreenshot_Click" />
+                                                <MenuFlyoutItem Text="{x:Bind OpenText, Mode=OneWay}" IsEnabled="{x:Bind CanOpen, Mode=OneWay}" Tag="{x:Bind}" Click="OpenScreenshot_Click" />
                                                 <MenuFlyoutItem Text="{x:Bind OpenFolderText, Mode=OneWay}" Tag="{x:Bind}" Click="OpenScreenshotFolder_Click" />
                                                 <MenuFlyoutItem Text="{x:Bind DeleteText, Mode=OneWay}" Tag="{x:Bind}" Click="DeleteScreenshot_Click" />
                                             </MenuFlyout>
