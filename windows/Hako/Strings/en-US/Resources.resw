@@ -630,7 +630,39 @@ Hako</value></data>
   <data name="PlaytimeHelperStartFailed" xml:space="preserve"><value>Could not start the background playtime helper. Time will be updated while Hako is open.</value></data>
   <data name="PlaytimeErrorDetails" xml:space="preserve"><value>Details: {0}</value></data>
   <data name="BuildsImport" xml:space="preserve"><value>Import</value></data>
-  <data name="BuildsImportHint" xml:space="preserve"><value>Restore a build or a world from a .hakobackup or .hakoworld file</value></data>
+  <data name="BuildsImportHint" xml:space="preserve"><value>Import a build by ID or open a .hakopack, .hakobackup or .hakoworld file</value></data>
+  <data name="PackShare" xml:space="preserve"><value>Share</value></data>
+  <data name="PackById" xml:space="preserve"><value>By ID</value></data>
+  <data name="PackAsFile" xml:space="preserve"><value>As a file</value></data>
+  <data name="PackFromFile" xml:space="preserve"><value>From file</value></data>
+  <data name="PackLogin" xml:space="preserve"><value>Sign in to your Hako account in profile settings to share by ID.</value></data>
+  <data name="PackPreparing" xml:space="preserve"><value>Preparing build</value></data>
+  <data name="PackExtras" xml:space="preserve"><value>Additional files and folders</value></data>
+  <data name="PackPrivacy" xml:space="preserve"><value>Check your selection. Configuration files may contain personal data.</value></data>
+  <data name="PackVisibility" xml:space="preserve"><value>Anyone with the ID can download this build. Check configuration files for personal data.</value></data>
+  <data name="PackCreate" xml:space="preserve"><value>Create</value></data>
+  <data name="PackNoFiles" xml:space="preserve"><value>No files available.</value></data>
+  <data name="PackPublishing" xml:space="preserve"><value>Creating and uploading build</value></data>
+  <data name="PackCreating" xml:space="preserve"><value>Creating build file</value></data>
+  <data name="PackCodeHint" xml:space="preserve"><value>Send this ID to a friend. They can choose Import → By ID in Builds.</value></data>
+  <data name="PackCode" xml:space="preserve"><value>Build ID</value></data>
+  <data name="PackCopy" xml:space="preserve"><value>Copy ID</value></data>
+  <data name="PackFind" xml:space="preserve"><value>Find build</value></data>
+  <data name="PackDownload" xml:space="preserve"><value>Download</value></data>
+  <data name="PackDownloading" xml:space="preserve"><value>Downloading build</value></data>
+  <data name="PackMemoryWarning" xml:space="preserve"><value>The game is set to use more than 80% of this PC’s RAM. Lower the limit in build settings before playing.</value></data>
+  <data name="PackTrust" xml:space="preserve"><value>Only install builds from people you trust. Mods can run code on your computer.</value></data>
+  <data name="PackName" xml:space="preserve"><value>Build name</value></data>
+  <data name="PackImport" xml:space="preserve"><value>Import build</value></data>
+  <data name="PackInstall" xml:space="preserve"><value>Install</value></data>
+  <data name="PackRename" xml:space="preserve"><value>This name is already in use. Enter a different build name.</value></data>
+  <data name="PackMemory" xml:space="preserve"><value>Memory · {0} MiB</value></data>
+  <data name="PackIncluded" xml:space="preserve"><value>In archive</value></data>
+  <data name="PackDisabled" xml:space="preserve"><value>Disabled</value></data>
+  <data name="PackMissing" xml:space="preserve"><value>Build not found. Check the ID.</value></data>
+  <data name="PackNetwork" xml:space="preserve"><value>Could not reach the server. Try again later.</value></data>
+  <data name="PackTooLarge" xml:space="preserve"><value>The archive exceeds the server size limit.</value></data>
+  <data name="PackFailed" xml:space="preserve"><value>Unable to process this build. Check file permissions and available storage.</value></data>
   <data name="BuildsSearchPlaceholder" xml:space="preserve"><value>Search builds</value></data>
   <data name="BuildsSearchEmpty" xml:space="preserve"><value>No builds match your search.</value></data>
   <data name="RestoreTitle" xml:space="preserve"><value>Restore from backup</value></data>

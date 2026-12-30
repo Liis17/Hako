@@ -23,6 +23,7 @@ public sealed class BackupRestoreQueueTests
         Assert.AreEqual(Path.GetFullPath(worldPath), world.Path);
         Assert.IsFalse(queue.HasPending);
 
+        Assert.IsTrue(queue.Enqueue(Path.Combine(root, "build.HAKOPACK")));
         queue.Complete(first);
         Assert.IsTrue(queue.Enqueue(duplicatePath));
     }

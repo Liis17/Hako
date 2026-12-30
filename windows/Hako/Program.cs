@@ -107,9 +107,7 @@ internal static class Program
             .ToArray();
     }
 
-    private static bool IsRestoreArchivePath(string path) =>
-        Path.GetExtension(path).Equals(".hakobackup", StringComparison.OrdinalIgnoreCase)
-        || Path.GetExtension(path).Equals(".hakoworld", StringComparison.OrdinalIgnoreCase);
+    private static bool IsRestoreArchivePath(string path) => BackupRestoreQueue.IsArchivePath(path);
 
     private static bool TryRunPlaytimeHelper(string[] args)
     {

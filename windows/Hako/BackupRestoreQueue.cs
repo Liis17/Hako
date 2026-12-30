@@ -57,7 +57,8 @@ internal sealed class BackupRestoreQueue
         get { lock (_sync) return _pending.Count > 0; }
     }
 
-    private static bool IsArchivePath(string path) =>
-        Path.GetExtension(path).Equals(".hakobackup", StringComparison.OrdinalIgnoreCase)
+    internal static bool IsArchivePath(string path) =>
+        Path.GetExtension(path).Equals(".hakopack", StringComparison.OrdinalIgnoreCase)
+        || Path.GetExtension(path).Equals(".hakobackup", StringComparison.OrdinalIgnoreCase)
         || Path.GetExtension(path).Equals(".hakoworld", StringComparison.OrdinalIgnoreCase);
 }

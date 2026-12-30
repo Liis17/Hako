@@ -9,7 +9,18 @@
             <StackPanel Padding="32" Spacing="16">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                     <TextBlock x:Name="BuildsTitle" FontSize="32" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    <Button x:Name="ImportButton" Grid.Column="1" Click="ImportButton_Click" />
+                    <Button x:Name="ImportButton" Grid.Column="1">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock x:Name="ImportLabel" />
+                            <FontIcon Glyph="&#xE70D;" FontSize="10" />
+                        </StackPanel>
+                        <Button.Flyout>
+                            <MenuFlyout>
+                                <MenuFlyoutItem x:Name="ImportFileItem" Click="ImportButton_Click" />
+                                <MenuFlyoutItem x:Name="ImportIdItem" Click="ImportId_Click" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
                 </Grid>
                 <StackPanel Spacing="6">
                     <InfoBar x:Name="RegistryError" Severity="Error" IsClosable="False" IsOpen="False" />

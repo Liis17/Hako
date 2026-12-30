@@ -45,7 +45,8 @@ observable request открывает лаунчер даже при холод�
 
 ## Открытие архивов в Windows
 
-`windows/Hako/Package.appxmanifest` объявляет `.hakobackup` и `.hakoworld` через `uap:FileTypeAssociation`.
+`windows/Hako/Package.appxmanifest` объявляет `.hakopack`, `.hakobackup` и `.hakoworld` через `uap:FileTypeAssociation`.
+Для `.hakopack` очередь передаёт файл в `PackDialogs.FromFileAsync` для создания новой сборки. Остальные форматы открываются в `BackupRestoreDialog`.
 При холодном запуске `Program.Main` читает `AppInstance.GetActivatedEventArgs()` до `Application.Start`
 и сохраняет пути файловой активации до инициализации `App`. Для распакованного запуска он также принимает
 позиционные пути с этими расширениями; `--hako-root` и `--data-root` продолжают разбираться как параметры.

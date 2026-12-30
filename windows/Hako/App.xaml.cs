@@ -293,7 +293,9 @@ public partial class App : Application
                     if (_services is not { } services) continue;
                     services.App.EnsureAvailableForRestoreActivation();
 
-                    var success = await BackupRestoreDialog.RestoreAsync(services, entry.Path);
+                    var success = Path.GetExtension(entry.Path).Equals(".hakopack", StringComparison.OrdinalIgnoreCase)
+                        ? await PackDialogs.FromFileAsync(services, entry.Path)
+                        : await BackupRestoreDialog.RestoreAsync(services, entry.Path);
                     if (success is not null) lastSuccess = success;
                 }
                 catch (OperationCanceledException)
