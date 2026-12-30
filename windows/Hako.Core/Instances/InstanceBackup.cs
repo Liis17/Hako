@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Hako.Core.Minecraft;
 
 namespace Hako.Core.Instances;
 
@@ -44,6 +45,23 @@ public sealed record InstanceBackupManifest
     public IReadOnlyList<Mod> Mods { get; init; } = [];
     public ProfileData Profile { get; init; } = new("", "", LaunchArgumentSource.Mojang, false, "Player",
         new InstanceParameters(), "bin/javaw.exe", false, null, null);
+
+    // Older profiles keep the install-time API descriptor after a managed mod update.
+    internal InstanceBackupManifest WithCurrentFabricApi(Func<string, ModOrigin?> lookup)
+    {
+        if (Profile.FabricConfiguration is not { Api: { } previous } fabric) return this;
+        var candidates = Mods.Where(mod => mod.ProjectID == FabricClient.FabricApiProjectId).Take(2).ToArray();
+        if (candidates is not [var mod] || mod.Source != "modrinth" || string.IsNullOrWhiteSpace(mod.VersionID)
+            || mod.VersionID == previous.VersionID
+            || lookup(mod.File) is not { Source: ModSource.Modrinth, Api: { } api } origin
+            || origin.ProjectID != mod.ProjectID || api.ProjectID != mod.ProjectID
+            || origin.VersionID != mod.VersionID || api.VersionID != mod.VersionID
+            || !string.Equals(api.Filename, mod.File, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(api.Sha512, origin.Sha512, StringComparison.OrdinalIgnoreCase))
+            return this;
+
+        return this with { Profile = Profile with { FabricConfiguration = fabric with { Api = api } } };
+    }
 }
 
 /// <summary>Creates Swift-compatible .hakobackup files; restoration is handled by <see cref="RestoreArchive"/>.</summary>
@@ -150,6 +168,7 @@ public sealed class InstanceBackup
                         instance.LoaderProfileSHA1)
                 };
 
+                manifest = manifest.WithCurrentFabricApi(file => modItems.First(item => item.LogicalName == file).Origin);
                 bool Excluded(string path) => IsExcludedPath(path)
                     || (!includeWorlds && path.Equals("minecraft/saves", StringComparison.OrdinalIgnoreCase));
                 var entries = await Task.Run(() => InstanceFileTree.Snapshot(root, Excluded, token), token)
