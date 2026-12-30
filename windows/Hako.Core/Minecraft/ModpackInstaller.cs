@@ -3,7 +3,7 @@ using Hako.Core.Instances;
 
 namespace Hako.Core.Minecraft;
 
-public sealed class ModpackInstaller
+public sealed partial class ModpackInstaller
 {
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> CacheGates = new(StringComparer.OrdinalIgnoreCase);
     private static readonly HashSet<string> AllowedManifestHosts = new(StringComparer.OrdinalIgnoreCase)

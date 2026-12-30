@@ -13,6 +13,7 @@ public sealed class InstallationCoordinator : INotifyPropertyChanged, IAsyncDisp
 {
     private readonly InstanceStore _store;
     private readonly MinecraftInstaller? _installer;
+    private readonly ModpackInstaller? _packs;
     private readonly MojangClient? _mojang;
     private readonly Func<MojangVersionEntry, GameArchitecture?, CancellationToken, Task<PreparedInstallation>> _prepare;
     private readonly Func<PreparedInstallation, string, FabricConfiguration?, IProgress<InstallationProgress>?, CancellationToken, Task<InstallationResult>> _installFabric;
@@ -51,6 +52,7 @@ public sealed class InstallationCoordinator : INotifyPropertyChanged, IAsyncDisp
             validateModpack: modpackInstaller is null ? null : modpackInstaller.Validate,
             installModpack: modpackInstaller is null ? null : modpackInstaller.InstallAsync)
     {
+        _packs = modpackInstaller;
         _installer = installer;
         _mojang = client;
     }
@@ -67,6 +69,7 @@ public sealed class InstallationCoordinator : INotifyPropertyChanged, IAsyncDisp
             modpackInstaller is null ? null : modpackInstaller.Validate,
             modpackInstaller is null ? null : modpackInstaller.InstallAsync)
     {
+        _packs = modpackInstaller;
     }
 
     internal InstallationCoordinator(
@@ -508,6 +511,11 @@ public sealed class InstallationCoordinator : INotifyPropertyChanged, IAsyncDisp
                     instance.ModLoader, instance.LoaderVersion!, progress, cancellation.Token).ConfigureAwait(false)
                 : await _installFabric(prepared, instanceRoot, instance.FabricConfiguration, progress, cancellation.Token)
                     .ConfigureAwait(false);
+            if (instance.PendingPackSha256 is not null)
+            {
+                if (_packs == null || modpackPlan != null) throw new ModpackException(ModpackError.InvalidManifest);
+                await _packs.InstallSharedAsync(instanceRoot, instance, progress, cancellation.Token).ConfigureAwait(false);
+            }
             if (modpackPlan is not null)
             {
                 if (_installModpack is null) throw new ModpackException(ModpackError.InvalidManifest);

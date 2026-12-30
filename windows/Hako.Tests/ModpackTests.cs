@@ -18,6 +18,86 @@ public sealed class ModpackTests
     private const string Loader = "0.16.10";
 
     [TestMethod]
+    public async Task SharedPackRoundTripPinsDownloadsAndExcludesPersonalData()
+    {
+        await using var temporary = new TemporaryDirectory();
+        var bytes = Bytes("remote mod");
+        var hash = Convert.ToHexString(SHA512.HashData(bytes)).ToLowerInvariant();
+        var payloads = new Dictionary<string, byte[]>
+        {
+            ["/v2/versions"] = JsonSerializer.SerializeToUtf8Bytes(new[] { new
+            {
+                id = "ver", project_id = "prj", version_number = "2",
+                files = new[] { new { filename = "mod.jar", size = bytes.Length, url = "https://cdn.modrinth.com/files/mod.jar",
+                    hashes = new { sha1 = Sha1(bytes), sha512 = hash } } }
+            } }),
+            ["/v2/projects"] = Bytes("""[{"id":"prj","title":"Example"}]"""),
+            ["/files/mod.jar"] = bytes
+        };
+        using var http = new HttpClient(new PackHttpHandler([], payloads));
+        using var mojang = new MojangClient(http, new FixedHostArchitectureProvider());
+        using var fabric = new FabricClient(http, temporary.Paths, metaBase: FabricBase, modrinthBase: ApiBase);
+        var installer = new ModpackInstaller(fabric.Modrinth, mojang, fabric, temporary.Paths);
+        await using var store = temporary.CreateStore();
+        await store.LoadAsync();
+        var original = store.Create(new InstanceDraft
+        {
+            Name = "Source", ModLoader = InstanceModLoader.Fabric, FabricConfiguration = new(Loader),
+            Parameters = new InstanceParameters { MaximumMemoryMiB = 8192, JavaArguments = "private" }
+        }, Minecraft);
+        store.SetInstallationStatus(original.Id, InstanceInstallationState.Ready, false);
+        var root = store.GetInstanceDirectory(original.Id);
+        var game = Path.Combine(root, "minecraft");
+        foreach (var path in new[] { "mods", "resourcepacks", "config", "saves/world/datapacks", "logs" })
+            Directory.CreateDirectory(Path.Combine(game, path));
+        foreach (var path in new[] { "mods/local.jar.disabled", "resourcepacks/local.zip", "options.txt", "config/a.toml",
+            "saves/world/datapacks/secret.zip", "logs/latest.log", "extra.txt" })
+            File.WriteAllText(Path.Combine(game, path), "local");
+        File.WriteAllBytes(Path.Combine(game, "mods/mod.jar"), bytes);
+        InstanceContent.WriteRegistry(root, new ModRegistry { Files = { ["mod.jar"] = new ModOrigin
+            { Source = ModSource.Modrinth, ProjectID = "prj", VersionID = "ver", Sha512 = hash } } });
+        var exporter = new PackExporter(store, new InstanceContent(store), fabric.Modrinth);
+        var preview = await exporter.PreviewAsync(original.Id, GameLaunchDefaults.Standard, default);
+        CollectionAssert.AreEquivalent(new[] { "config", "options.txt" }, preview.Preview.Manifest.Profile.Extras);
+        Assert.IsFalse(preview.Choices.Contains("saves"));
+        var archive = await exporter.CreateAsync(preview, ["config", "extra.txt"], new Progress<double>(), default);
+        using (var zip = ZipFile.OpenRead(archive))
+        {
+            CollectionAssert.AreEquivalent(new[] { "manifest.json", "overrides/mods/local.jar",
+                "overrides/resourcepacks/local.zip", "overrides/config/a.toml", "overrides/extra.txt" },
+                zip.Entries.Select(e => e.FullName).ToArray());
+            using var reader = new StreamReader(zip.GetEntry("manifest.json")!.Open());
+            var text = reader.ReadToEnd();
+            Assert.IsFalse(text.Contains("private"));
+            StringAssert.Contains(text, "https://cdn.modrinth.com/files/mod.jar");
+        }
+        var import = await installer.InspectSharedAsync(archive, default);
+        Assert.IsTrue(import.Preview.WarnsAboutMemory(8UL << 30));
+        Assert.IsFalse(import.Preview.WarnsAboutMemory(10UL << 30));
+        Assert.AreEqual("ver", import.Preview.Manifest.ModrinthFiles.Single().VersionId);
+        await using var queue = new InstallationCoordinator(store, (_, _, _) => Task.FromResult(PreparedMinecraft()),
+            (prepared, _, _, _) => Task.FromResult(new InstallationResult(prepared.Architecture, "bin/javaw.exe", 21, false)),
+            modpackInstaller: installer);
+        await queue.StartAsync();
+        var created = await installer.QueueSharedAsync(import, "Friend", store, queue, default);
+        var ready = await WaitForTerminalStateAsync(store, created.Id);
+        Assert.AreEqual(InstanceInstallationState.Ready, ready.State, ready.ErrorMessage);
+        Assert.AreEqual(Loader, ready.EffectiveLoaderVersion);
+        Assert.IsNull(ready.PendingPackSha256);
+        var result = store.GetInstanceDirectory(created.Id);
+        Assert.IsFalse(File.Exists(Path.Combine(result, SharedPack.Pending)));
+        Assert.AreEqual("ver", InstanceContent.ReadRegistry(result).Files["mod.jar"].VersionID);
+        CollectionAssert.AreEqual(bytes, File.ReadAllBytes(Path.Combine(result, "minecraft/mods/mod.jar")));
+        Assert.IsTrue(File.Exists(Path.Combine(result, "minecraft/mods/local.jar.disabled")));
+        Assert.IsTrue(File.Exists(Path.Combine(result, "minecraft/resourcepacks/local.zip")));
+        Assert.IsTrue(File.Exists(Path.Combine(result, "minecraft/config/a.toml")));
+        using (var zip = ZipFile.Open(archive, ZipArchiveMode.Update))
+            zip.CreateEntry("overrides/mods/undeclared.jar");
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => installer.InspectSharedAsync(archive, default));
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => installer.QueueSharedAsync(import, "Changed", store, queue, default));
+    }
+
+    [TestMethod]
     public async Task PaginationKeepsCategoryAndStopsAtEmptyPageDespiteStaleTotal()
     {
         using var temporary = new TemporaryDirectory();

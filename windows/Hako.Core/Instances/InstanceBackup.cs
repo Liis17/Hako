@@ -225,7 +225,7 @@ public sealed class InstanceBackup
         }
     }
 
-    private static byte[]? ReadBuildIcon(string root, GameInstance instance)
+    internal static byte[]? ReadBuildIcon(string root, GameInstance instance)
     {
         if (!string.IsNullOrEmpty(instance.IconSymbol)) return null;
         var path = InstanceStorage.ContainedPath("icon.png", root, allowBaseReparsePoint: true);

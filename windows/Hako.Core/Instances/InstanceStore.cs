@@ -527,6 +527,7 @@ public sealed class InstanceStore : INotifyPropertyChanged, IAsyncDisposable
                 System.IO.Directory.CreateDirectory(Path.Combine(directory, "java"));
                 System.IO.Directory.CreateDirectory(Path.Combine(directory, "minecraft"));
                 WriteIconIfProvided(directory, draft.IconData);
+                if (draft.StagedPack != null) File.Move(draft.StagedPack, Path.Combine(directory, SharedPack.Pending));
 
                 instance = new GameInstance
                 {
@@ -545,6 +546,7 @@ public sealed class InstanceStore : INotifyPropertyChanged, IAsyncDisposable
                     ModLoader = draft.ModLoader,
                     LoaderVersion = draft.LoaderVersion,
                     FabricConfiguration = draft.ModLoader == InstanceModLoader.Fabric ? draft.FabricConfiguration : null,
+                    PendingPackSha256 = draft.PackSha256,
                     ModpackVersionID = modpackPlan?.VersionId,
                     Architecture = draft.Architecture
                 };
@@ -689,6 +691,7 @@ public sealed class InstanceStore : INotifyPropertyChanged, IAsyncDisposable
             var updated = current with
             {
                 State = InstanceInstallationState.Ready,
+                PendingPackSha256 = null,
                 PauseRequested = false,
                 ErrorCode = null,
                 ErrorMessage = null,
@@ -703,6 +706,11 @@ public sealed class InstanceStore : INotifyPropertyChanged, IAsyncDisposable
             {
                 Instances = registry.Instances.Select(instance => instance.Id == id ? updated : instance).ToList()
             });
+            if (current.PendingPackSha256 != null)
+            {
+                try { File.Delete(InstanceStorage.ContainedPath(SharedPack.Pending, _storage.Directory(current.FolderName))); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Debug.WriteLine(e.Message); }
+            }
             NotifyInstancesChanged();
         }
         finally
