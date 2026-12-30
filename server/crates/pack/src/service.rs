@@ -163,6 +163,16 @@ impl PackService {
         pack_id: Uuid,
         archive: StagedArchive,
     ) -> PackResult<PackMetadata> {
+        self.publish(owner_id, pack_id, archive, None).await
+    }
+
+    pub async fn publish(
+        &self,
+        owner_id: Uuid,
+        pack_id: Uuid,
+        archive: StagedArchive,
+        code: Option<&str>,
+    ) -> PackResult<PackMetadata> {
         let revision = 1;
         let etag = new_etag();
         let s3_key = object_key(owner_id, pack_id, revision, &etag);
@@ -186,8 +196,8 @@ impl PackService {
             let mut transaction = upload_lock.as_mut().begin().await?;
             let row = sqlx::query_as::<_, PackRow>(
                 "INSERT INTO packs (owner_id, pack_id, revision, etag, s3_key, size_bytes, \
-                 sha256, name, minecraft_version, loader, created_at, updated_at) \
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11) \
+                 sha256, name, minecraft_version, loader, created_at, updated_at, share_code, share_manifest) \
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11, $12, $13::jsonb) \
                  ON CONFLICT (owner_id, pack_id) DO NOTHING \
                  RETURNING owner_id, pack_id, revision, etag, s3_key, size_bytes, sha256, name, \
                  minecraft_version, loader, created_at, updated_at",
@@ -203,6 +213,8 @@ impl PackService {
             .bind(&archive.manifest.minecraft_version)
             .bind(&archive.manifest.loader)
             .bind(now)
+            .bind(code)
+            .bind(code.map(|_| archive.manifest.document.to_string()))
             .fetch_optional(&mut *transaction)
             .await?;
 
@@ -234,6 +246,29 @@ impl PackService {
         .fetch_optional(&self.pool)
         .await?
         .ok_or_else(PackError::not_found)?;
+        self.stream(row).await
+    }
+
+    async fn shared_row(&self, code: &str) -> PackResult<PackRow> {
+        sqlx::query_as::<_, PackRow>(
+            "SELECT owner_id, pack_id, revision, etag, s3_key, size_bytes, sha256, name, \
+             minecraft_version, loader, created_at, updated_at FROM packs WHERE share_code = $1",
+        )
+        .bind(code.to_ascii_lowercase())
+        .fetch_optional(&self.pool)
+        .await?
+        .ok_or_else(PackError::not_found)
+    }
+
+    pub async fn shared_metadata(&self, code: &str) -> PackResult<PackMetadata> {
+        metadata_from_row(self.shared_row(code).await?)
+    }
+
+    pub async fn shared_archive(&self, code: &str) -> PackResult<(PackMetadata, ObjectStream)> {
+        self.stream(self.shared_row(code).await?).await
+    }
+
+    async fn stream(&self, row: PackRow) -> PackResult<(PackMetadata, ObjectStream)> {
         let stream = self
             .store
             .get(&row.s3_key)
@@ -303,7 +338,7 @@ impl PackService {
                 }
 
                 let row = sqlx::query_as::<_, PackRow>(
-                    "UPDATE packs SET revision = $3, etag = $4, s3_key = $5, size_bytes = $6, \
+                    "UPDATE packs SET share_code = NULL, share_manifest = NULL, revision = $3, etag = $4, s3_key = $5, size_bytes = $6, \
                      sha256 = $7, name = $8, minecraft_version = $9, loader = $10, updated_at = $11 \
                      WHERE owner_id = $1 AND pack_id = $2 AND revision = $12 AND etag = $13 \
                      RETURNING owner_id, pack_id, revision, etag, s3_key, size_bytes, sha256, name, \
@@ -687,6 +722,7 @@ mod tests {
             size_bytes: 12,
             sha256: "test-digest".to_owned(),
             manifest: ManifestMetadata {
+                document: serde_json::Value::Null,
                 name: name.to_owned(),
                 minecraft_version: "1.21.4".to_owned(),
                 loader: "fabric".to_owned(),

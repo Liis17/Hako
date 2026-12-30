@@ -347,6 +347,62 @@ async fn postgres_pack_api_full_lifecycle_and_isolation() {
     let pack_id = Uuid::new_v4();
     let initial_archive = make_archive("First revision");
 
+    let shared = request(
+        &app,
+        "POST",
+        "/v1/packs/shared",
+        Some("owner-one"),
+        &[("content-type", "application/zip")],
+        initial_archive.clone(),
+    )
+    .await;
+    assert_eq!(shared.status, StatusCode::CREATED);
+    let result = shared.json();
+    let code = result["code"].as_str().unwrap();
+    assert_eq!(code.split('-').map(str::len).collect::<Vec<_>>(), [4, 4, 4]);
+    let route = format!("/v1/packs/shared/{code}");
+    let info = request(&app, "GET", &route, None, &[], vec![]).await.json();
+    assert_eq!(info["name"], "First revision");
+    assert!(info.get("owner_id").is_none());
+    assert_eq!(
+        request(&app, "GET", &format!("{route}/archive"), None, &[], vec![])
+            .await
+            .body,
+        initial_archive
+    );
+    let private = format!("/v1/packs/{}", info["pack_id"].as_str().unwrap());
+    let tag = format!("\"{}\"", info["etag"].as_str().unwrap());
+    assert_eq!(
+        request(
+            &app,
+            "DELETE",
+            &private,
+            Some("owner-two"),
+            &[("if-match", &tag)],
+            vec![]
+        )
+        .await
+        .status,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        request(
+            &app,
+            "DELETE",
+            &private,
+            Some("owner-one"),
+            &[("if-match", &tag)],
+            vec![]
+        )
+        .await
+        .status,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        request(&app, "GET", &route, None, &[], vec![]).await.status,
+        StatusCode::NOT_FOUND
+    );
+
     let missing_condition = request(
         &app,
         "POST",
