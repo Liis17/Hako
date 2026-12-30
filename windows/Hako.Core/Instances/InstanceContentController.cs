@@ -125,6 +125,7 @@ public sealed record InstanceContentState
     public bool IsCheckingUpdates { get; init; }
     public InstanceContentOperation? BusyOperation { get; init; }
     public string? CurrentProjectId { get; init; }
+    public (int Completed, int Total)? BulkProgress { get; init; }
     public ContentFailure? Error { get; init; }
     public ContentFailure? UpdateMessage { get; init; }
     public long Revision { get; init; }
@@ -402,7 +403,7 @@ public sealed partial class InstanceContentController
                              .ThenBy(item => item.Item.LogicalName, StringComparer.OrdinalIgnoreCase))
                 {
                     token.ThrowIfCancellationRequested();
-                    operation.SetCurrentProject(update.Project.Id);
+                    operation.SetCurrentProject(update.Project.Id, (results.Count, updates.Count));
                     try
                     {
                         if (update.Api is not null)
@@ -1433,7 +1434,7 @@ public sealed partial class InstanceContentController
             // The per-instance operation gate is still held: no other mutation can own busy.
             // Read revisions govern publication of read results, never mutation cleanup.
             var previous = _states[key];
-            _states[key] = previous with { IsBusy = false, BusyOperation = null, CurrentProjectId = null };
+            _states[key] = previous with { IsBusy = false, BusyOperation = null, CurrentProjectId = null, BulkProgress = null };
             snapshot = Snapshot(_states[key]);
         }
 
@@ -1733,10 +1734,14 @@ public sealed partial class InstanceContentController
 
         public long Revision(InstanceContentStateKey key) => _revisions.GetValueOrDefault(key);
 
-        public void SetCurrentProject(string? projectId)
+        public void SetCurrentProject(string? projectId, (int Completed, int Total)? progress = null)
         {
             foreach (var key in _revisions.Keys.ToArray())
-                owner.ChangeState(key, Revision(key), state => state with { CurrentProjectId = projectId });
+                owner.ChangeState(key, Revision(key), state => state with
+                {
+                    CurrentProjectId = projectId,
+                    BulkProgress = progress ?? state.BulkProgress
+                });
         }
     }
 
