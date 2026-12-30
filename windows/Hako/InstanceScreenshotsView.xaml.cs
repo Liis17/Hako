@@ -29,6 +29,8 @@ public sealed partial class InstanceScreenshotsView : UserControl
     private bool _active;
     private bool _loading;
     private bool _operationBusy;
+    private bool _pressedWithSelection;
+    private bool _doubleTapStartedWithSelection;
     private string? _loadError;
     private string? _feedback;
 
@@ -200,7 +202,8 @@ public sealed partial class InstanceScreenshotsView : UserControl
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!IsCurrentLoad(instance.Id, generation, cancellationToken)) return;
-                if (!existing.TryGetValue(screenshot.Path, out var row)) row = new ScreenshotRow(screenshot);
+                if (!existing.TryGetValue(screenshot.Path, out var row))
+                    row = new ScreenshotRow(screenshot) { CanOpen = ScreenshotItems.SelectedItems.Count == 0 };
                 else
                 {
                     CancelThumbnailLoad(row);
@@ -296,6 +299,18 @@ public sealed partial class InstanceScreenshotsView : UserControl
         _thumbnailLoads.Clear();
     }
 
+    private void ScreenshotItems_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (ScreenshotItems.ItemsPanelRoot is not ItemsWrapGrid panel) return;
+        var width = e.NewSize.Width - ScreenshotItems.Padding.Left - ScreenshotItems.Padding.Right;
+        if (width <= 0) return;
+        const double minimumTileWidth = 224;
+        var columns = Math.Max(1, Math.Floor(width / minimumTileWidth));
+        panel.ItemWidth = Math.Floor(width / columns);
+        // Preserve a 16:9 preview inside the tile margins, padding and caption.
+        panel.ItemHeight = 78 + Math.Round((panel.ItemWidth - 32) * 9 / 16);
+    }
+
     private void ScreenshotTile_Loaded(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { Tag: ScreenshotRow row }) return;
@@ -307,12 +322,44 @@ public sealed partial class InstanceScreenshotsView : UserControl
     {
         if (sender is not FrameworkElement { Tag: ScreenshotRow row }) return;
         row.IsVisible = false;
+        row.IsHovered = false;
         CancelThumbnailLoad(row);
+    }
+
+    private void ScreenshotTile_PointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: ScreenshotRow row }) row.IsHovered = true;
+    }
+
+    private void ScreenshotTile_PointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: ScreenshotRow row }) row.IsHovered = false;
+    }
+
+    private void ScreenshotCheck_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not CheckBox { Tag: ScreenshotRow row }) return;
+        if (row.Selected) ScreenshotItems.SelectedItems.Remove(row);
+        else SelectScreenshot(row);
+    }
+
+    private void SelectScreenshot(ScreenshotRow row)
+    {
+        ScreenshotItems.SelectionMode = ListViewSelectionMode.Multiple;
+        ScreenshotItems.SelectedItems.Add(row);
+    }
+
+    private void ScreenshotTile_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        // The first click can deselect the last item before DoubleTapped fires.
+        _doubleTapStartedWithSelection = _pressedWithSelection;
+        _pressedWithSelection = ScreenshotItems.SelectedItems.Count > 0;
     }
 
     private async void ScreenshotTile_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
         e.Handled = true;
+        if (_doubleTapStartedWithSelection || _pressedWithSelection) return;
         if ((sender as FrameworkElement)?.Tag is ScreenshotRow row) await OpenScreenshotAsync(row);
     }
 
@@ -323,6 +370,7 @@ public sealed partial class InstanceScreenshotsView : UserControl
 
     private async Task OpenScreenshotAsync(ScreenshotRow row)
     {
+        if (ScreenshotItems.SelectedItems.Count > 0) return;
         try
         {
             var file = await StorageFile.GetFileFromPathAsync(row.Path);
@@ -355,7 +403,16 @@ public sealed partial class InstanceScreenshotsView : UserControl
         LoadScreenshots();
     }
 
-    private void ScreenshotItems_SelectionChanged(object sender, SelectionChangedEventArgs e) => RefreshAvailability();
+    private void ScreenshotItems_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        foreach (ScreenshotRow row in e.RemovedItems) row.Selected = false;
+        foreach (ScreenshotRow row in e.AddedItems) row.Selected = true;
+        var empty = ScreenshotItems.SelectedItems.Count == 0;
+        if (empty) ScreenshotItems.SelectionMode = ListViewSelectionMode.None;
+        if (empty || ScreenshotItems.SelectedItems.Count == e.AddedItems.Count)
+            foreach (var row in _rows) row.CanOpen = empty;
+        RefreshAvailability();
+    }
 
     private void RefreshSelectionText() => ScreenshotsSelectionCount.Text = ScreenshotItems.SelectedItems.Count == 0
         ? "" : string.Format(HakoStrings.Get("ScreenshotsSelectionFormat"), ScreenshotItems.SelectedItems.Count);
@@ -366,7 +423,7 @@ public sealed partial class InstanceScreenshotsView : UserControl
     {
         if ((sender as FrameworkElement)?.Tag is not ScreenshotRow row) return;
         if (!ScreenshotItems.SelectedItems.Contains(row)) ScreenshotItems.SelectedItems.Clear();
-        if (!ScreenshotItems.SelectedItems.Contains(row)) ScreenshotItems.SelectedItems.Add(row);
+        if (!ScreenshotItems.SelectedItems.Contains(row)) SelectScreenshot(row);
         await DeleteSelectedAsync();
     }
 
@@ -426,6 +483,13 @@ public sealed partial class InstanceScreenshotsView : UserControl
 
     private void ScreenshotItems_KeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
     {
+        if (e.Key == Windows.System.VirtualKey.Space && ScreenshotItems.SelectedItems.Count == 0
+            && e.OriginalSource is GridViewItem { Content: ScreenshotRow row })
+        {
+            e.Handled = true;
+            SelectScreenshot(row);
+            return;
+        }
         if (e.Key == Windows.System.VirtualKey.Delete && ScreenshotItems.SelectedItems.Count > 0)
         {
             e.Handled = true;
@@ -446,12 +510,31 @@ public sealed class ScreenshotRow : INotifyPropertyChanged
 {
     private InstanceScreenshot _screenshot;
     private BitmapImage? _thumbnail;
+    private bool _selected;
+    private bool _canOpen = true;
+    private bool _isHovered;
     private CultureInfo _culture = CultureInfo.CurrentCulture;
 
     internal ScreenshotRow(InstanceScreenshot screenshot) => _screenshot = screenshot;
     public event PropertyChangedEventHandler? PropertyChanged;
     internal InstanceScreenshot Screenshot => _screenshot;
     internal bool IsVisible { get; set; }
+    public bool Selected
+    {
+        get => _selected;
+        internal set { _selected = value; OnPropertyChanged(); }
+    }
+    public bool CanOpen
+    {
+        get => _canOpen;
+        internal set { _canOpen = value; OnPropertyChanged(); OnPropertyChanged(nameof(CheckVisibility)); }
+    }
+    internal bool IsHovered
+    {
+        get => _isHovered;
+        set { _isHovered = value; OnPropertyChanged(nameof(CheckVisibility)); }
+    }
+    public Visibility CheckVisibility => IsHovered || !CanOpen ? Visibility.Visible : Visibility.Collapsed;
     internal string Path => _screenshot.Path;
     public string Name => _screenshot.Name;
     public string CreatedText => _screenshot.CreatedAt?.ToLocalTime().ToString("g", _culture) ?? "";
