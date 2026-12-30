@@ -29,6 +29,7 @@ public sealed partial class InstanceContentView : UserControl
     private readonly ModrinthCatalogView _catalogPane = new();
     private bool _catalogVisible;
     private bool _importing;
+    private (int Updated, int Total)? _modUpdateSummary;
     private bool _pendingOpenCheck;
     private string? _availabilityBlockReason;
     private MenuFlyout? _itemMenu;
@@ -79,6 +80,8 @@ public sealed partial class InstanceContentView : UserControl
         _catalogPane.Configure(services, instance, target, targetName);
         if (changed)
         {
+            _modUpdateSummary = null;
+            ContentActionFeedbackText.Visibility = Visibility.Collapsed;
             HideDropHint();
             _state = services.ContentController.GetState(instance.Id, target);
             _appliedRevision = _state.Revision;
@@ -93,8 +96,7 @@ public sealed partial class InstanceContentView : UserControl
             StartLocalReadAndCheck();
     }
 
-    /// <summary>Progress caption, or null when idle; the page header shows it so the list does not shift.</summary>
-    public event EventHandler<string?>? ProgressChanged;
+    internal event Action<string?, bool, double?>? ProgressChanged;
 
     public void SetActive(bool active)
     {
@@ -119,6 +121,7 @@ public sealed partial class InstanceContentView : UserControl
         }
         else
         {
+            _modUpdateSummary = null;
             HideDropHint();
             _itemMenu?.Hide();
             if (_services is { } services) services.ContentController.StateChanged -= ContentController_StateChanged;
@@ -266,7 +269,9 @@ public sealed partial class InstanceContentView : UserControl
         var blocked = BlockReason(services, instance, _target, _state);
         var running = services.Store.ManagementBlockedError(instance) == InstanceStorageError.BuildRunning;
         BlockReasonText.Text = blocked ?? "";
-        BlockReasonText.Visibility = blocked is null || running ? Visibility.Collapsed : Visibility.Visible;
+        var updatingMods = _kind == ModrinthContentKind.Mod &&
+            _state.BusyOperation is InstanceContentOperation.Update or InstanceContentOperation.UpdateAll;
+        BlockReasonText.Visibility = blocked is null || running || updatingMods ? Visibility.Collapsed : Visibility.Visible;
         var canMutate = blocked is null && !_state.IsBusy && !_state.IsCheckingUpdates && !_importing;
         if (!canMutate) HideDropHint();
         if (!canMutate) _itemMenu?.Hide();
@@ -284,10 +289,25 @@ public sealed partial class InstanceContentView : UserControl
         UpdateAllButton.IsEnabled = canMutate;
         UpdateAllButton.Visibility = _state.HasUpdates ? Visibility.Visible : Visibility.Collapsed;
 
-        var loading = _active && (_state.IsLoading || _state.IsCheckingUpdates || _importing);
-        ProgressChanged?.Invoke(this, !loading ? null : _importing
-            ? HakoStrings.Get("ContentActionBusy")
-            : HakoStrings.Get(_state.IsCheckingUpdates ? "ContentCheckingUpdates" : "ContentLoading"));
+        var loading = _state.IsLoading || _state.IsCheckingUpdates || _importing;
+        if (loading) _modUpdateSummary = null;
+        string? caption = null;
+        double? fraction = null;
+        if (_active && updatingMods)
+        {
+            caption = HakoStrings.Get("ContentUpdatingMods");
+            if (_state.BulkProgress is { Total: > 1 } step)
+            {
+                caption += $"  {step.Completed + 1}/{step.Total}";
+                if (step.Completed > 0) fraction = (double)step.Completed / step.Total;
+            }
+        }
+        else if (_active && loading)
+            caption = HakoStrings.Get(_importing ? "ContentActionBusy" :
+                _state.IsCheckingUpdates ? "ContentCheckingUpdates" : "ContentLoading");
+        else if (_active && _modUpdateSummary is { } summary)
+            caption = string.Format(HakoStrings.Get("ContentModUpdateSummary"), summary.Updated, summary.Total);
+        ProgressChanged?.Invoke(caption, _active && (loading || updatingMods), fraction);
         ContentCount.Text = string.Format(HakoStrings.Get("ContentActiveCount"),
             _state.Items.Count(item => item.Enabled), _state.Items.Count);
         ContentEmptyText.Visibility = _state.Items.Count == 0 && !_state.IsLoading && !_state.IsBusy
@@ -524,17 +544,22 @@ public sealed partial class InstanceContentView : UserControl
         if (_services is not { } services || _instance is not { } instance || !CanMutate()) return;
         try
         {
-            var result = await services.ContentController.UpdateAllAsync(instance.Id, _target);
+            var target = _target;
+            _modUpdateSummary = null;
+            ContentActionFeedbackText.Visibility = Visibility.Collapsed;
+            var result = await services.ContentController.UpdateAllAsync(instance.Id, target);
+            if (!_active || _instance?.Id != instance.Id || _target != target) return;
             var succeeded = result.Items.Count(item => item.Succeeded);
             var failed = result.Items.Where(item => !item.Succeeded).ToArray();
-            var lines = new List<string>
-            {
-                string.Format(HakoStrings.Get("ContentUpdateAllSummary"), succeeded, failed.Length)
-            };
+            var lines = new List<string>();
+            if (_kind == ModrinthContentKind.Mod)
+                _modUpdateSummary = (succeeded, result.Items.Count);
+            else
+                lines.Add(string.Format(HakoStrings.Get("ContentUpdateAllSummary"), succeeded, failed.Length));
             lines.AddRange(failed.Select(item => string.Format(HakoStrings.Get("ContentBulkFailureLine"),
                 item.Filename, item.Failure is null ? HakoStrings.Get("ContentFailureOperationFailed") : FormatFailureDetails(item.Failure))));
             ContentActionFeedbackText.Text = string.Join(Environment.NewLine, lines);
-            ContentActionFeedbackText.Visibility = Visibility.Visible;
+            ContentActionFeedbackText.Visibility = lines.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         }
         catch (Exception exception)
         {
@@ -549,7 +574,13 @@ public sealed partial class InstanceContentView : UserControl
             || (sender as FrameworkElement)?.Tag is not InstanceContentItem item || !CanMutate()) return;
         try
         {
-            var result = await services.ContentController.UpdateAsync(instance.Id, _target, item);
+            _modUpdateSummary = null;
+            ContentActionFeedbackText.Visibility = Visibility.Collapsed;
+            var target = _target;
+            var result = await services.ContentController.UpdateAsync(instance.Id, target, item);
+            if (!_active || _instance?.Id != instance.Id || _target != target) return;
+            if (_kind == ModrinthContentKind.Mod)
+                _modUpdateSummary = (result.Succeeded ? 1 : 0, 1);
             if (!result.Succeeded && result.Failure is { } failure) ShowActionFailure(failure);
         }
         catch (Exception exception) { ShowActionFailure(ContentFailureCode.ContentOperationFailed, exception.Message); }

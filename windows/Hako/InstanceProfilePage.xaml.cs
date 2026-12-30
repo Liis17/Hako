@@ -44,9 +44,11 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
     {
         InitializeComponent();
         ParametersEditor.Changed += (_, _) => ScheduleSave(immediate: false);
-        ContentSection.ProgressChanged += (_, text) =>
+        ContentSection.ProgressChanged += (text, busy, fraction) =>
         {
-            ContentProgress.IsActive = text is not null;
+            ContentProgress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+            ContentProgress.IsIndeterminate = busy && fraction is null;
+            ContentProgress.Value = fraction ?? 0;
             ContentProgressPanel.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
             ContentProgressText.Text = text ?? "";
             RefreshUpdateMenuItems();

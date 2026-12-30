@@ -716,7 +716,15 @@ public sealed class InstanceContentControllerTests
             (_, _) => { dialogs++; return Task.FromResult(ContentConfirmationChoice.Primary); });
         await controller.CheckUpdatesAsync(instance.Id, ModrinthContentKind.Mod);
 
+        var progress = new List<(int Completed, int Total)>();
+        controller.StateChanged += (_, change) =>
+        {
+            if (change.State.BulkProgress is { } step) progress.Add(step);
+        };
         var result = await controller.UpdateAllAsync(instance.Id, ModrinthContentKind.Mod);
+
+        CollectionAssert.AreEqual(new[] { (0, 2), (1, 2) }, progress.Distinct().ToArray());
+        Assert.IsNull(controller.GetState(instance.Id, ModrinthContentKind.Mod).BulkProgress);
 
         Assert.AreEqual(0, dialogs);
         Assert.IsTrue(result.HasFailures, result.Items.FirstOrDefault(item => !item.Succeeded)?.Failure?.ToString());

@@ -398,6 +398,8 @@
   <data name="ContentEmptyResourcePacks" xml:space="preserve"><value>В этой сборке пока нет ресурспаков.</value></data>
   <data name="ContentLoading" xml:space="preserve"><value>Загружаем содержимое…</value></data>
   <data name="ContentCheckingUpdates" xml:space="preserve"><value>Проверяем обновления…</value></data>
+  <data name="ContentUpdatingMods" xml:space="preserve"><value>Обновляем моды…</value></data>
+  <data name="ContentModUpdateSummary" xml:space="preserve"><value>Обновлено модов: {0} из {1}</value></data>
   <data name="ContentNoUpdates" xml:space="preserve"><value>Обновлений нет.</value></data>
   <data name="ContentUpdateItem" xml:space="preserve"><value>Обновить до {0}</value></data>
   <data name="ContentUpdateButton" xml:space="preserve"><value>Обновить</value></data>
