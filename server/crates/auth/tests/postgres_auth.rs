@@ -48,6 +48,7 @@ struct MockBot {
     next_message_id: AtomicI64,
     fail_next_send_permanently: std::sync::atomic::AtomicBool,
     updates_notified: Notify,
+    message_sent: Notify,
 }
 
 struct FixedClock(RwLock<OffsetDateTime>);
@@ -88,7 +89,7 @@ impl BotClient for MockBot {
         _timeout_seconds: u64,
     ) -> Result<Vec<TelegramUpdate>, hako_auth::telegram::BotError> {
         self.updates_notified.notify_one();
-        Ok(Vec::new())
+        std::future::pending().await
     }
 
     async fn send_message(
@@ -113,6 +114,7 @@ impl BotClient for MockBot {
         if let Ok(mut messages) = self.sent.lock() {
             messages.push(sent);
         }
+        self.message_sent.notify_one();
         Ok(SentMessage {
             chat_id,
             message_id,
@@ -1300,7 +1302,7 @@ async fn postgres_auth_flow_and_telegram_updates() {
         .expect("remove registration session test function");
     drain_outbox(&auth, &bot).await;
 
-    // A permanent Telegram delivery failure is isolated before polling continues.
+    // A permanent delivery failure must not block later messages or polling.
     let rejected_message = format!("reject-{}", Uuid::new_v4());
     let delivered_message = format!("deliver-{}", Uuid::new_v4());
     for text in [&rejected_message, &delivered_message] {
@@ -1330,7 +1332,26 @@ async fn postgres_auth_flow_and_telegram_updates() {
     ));
     tokio::time::timeout(std::time::Duration::from_secs(5), updates_observed)
         .await
-        .expect("bot worker should resume getUpdates after skipping a rejected message");
+        .expect("bot worker should start polling");
+    tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        worker_bot.message_sent.notified(),
+    )
+    .await
+    .expect("worker should skip the rejected message");
+
+    auth.login(&changed_username, "Long poll PC")
+        .await
+        .expect("request login during getUpdates");
+    tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        worker_bot.message_sent.notified(),
+    )
+    .await
+    .expect("login should be sent while getUpdates is still pending");
+    assert!(worker_bot.sent.lock().unwrap().iter().any(|message| {
+        message.chat_id == telegram_id && message.text.contains("Long poll PC")
+    }));
     worker.abort();
     let _ = worker.await;
     let rejected_failed = sqlx::query_scalar::<_, bool>(

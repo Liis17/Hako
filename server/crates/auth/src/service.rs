@@ -4,6 +4,7 @@ use serde::Serialize;
 use serde_json::Value;
 use sqlx::{PgPool, Postgres, Transaction};
 use time::{format_description::well_known::Rfc3339, Duration, OffsetDateTime};
+use tokio::sync::Notify;
 use uuid::Uuid;
 
 use crate::{
@@ -27,11 +28,16 @@ const AVATAR_RETRY_DELAY: Duration = Duration::hours(1);
 pub struct AuthService {
     pool: PgPool,
     clock: SharedClock,
+    pub(crate) outbox_ready: Arc<Notify>,
 }
 
 impl AuthService {
     pub fn new(pool: PgPool, clock: SharedClock) -> Self {
-        Self { pool, clock }
+        Self {
+            pool,
+            clock,
+            outbox_ready: Arc::default(),
+        }
     }
 
     pub fn system(pool: PgPool) -> Self {
@@ -142,6 +148,7 @@ impl AuthService {
         )
         .await?;
         transaction.commit().await?;
+        self.outbox_ready.notify_one();
 
         Ok(LoginResponse {
             request_id,
@@ -667,6 +674,7 @@ impl AuthService {
                 .await?;
         }
         transaction.commit().await?;
+        self.outbox_ready.notify_one();
         Ok(())
     }
 
