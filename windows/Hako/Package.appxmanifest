@@ -11,7 +11,7 @@
   <Identity
     Name="759bfb6e-0f86-4cd4-a5a8-3209347ae31f"
     Publisher="CN=daske"
-    Version="1.13.3.0" />
+    Version="1.14.0.0" />
 
   <mp:PhoneIdentity PhoneProductId="759bfb6e-0f86-4cd4-a5a8-3209347ae31f" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
@@ -46,9 +46,10 @@
       <Extensions>
         <uap:Extension Category="windows.fileTypeAssociation">
           <uap:FileTypeAssociation Name="hakoarchives">
-            <uap:DisplayName>Hako backup archive</uap:DisplayName>
+            <uap:DisplayName>Hako archive</uap:DisplayName>
             <uap:Logo>Assets\StoreLogo.png</uap:Logo>
             <uap:SupportedFileTypes>
+              <uap:FileType>.hakopack</uap:FileType>
               <uap:FileType>.hakobackup</uap:FileType>
               <uap:FileType>.hakoworld</uap:FileType>
             </uap:SupportedFileTypes>

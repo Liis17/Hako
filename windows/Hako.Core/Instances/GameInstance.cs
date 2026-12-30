@@ -125,12 +125,15 @@ public sealed record GameInstance
     public string? LoaderProfileSHA1 { get; init; }
     public Dictionary<string, string>? LoaderFileHashes { get; init; }
     public string? FabricProfileSHA1 { get; init; }
+    public string? PendingPackSha256 { get; init; }
     public string? ModpackVersionID { get; init; }
     public string? Architecture { get; init; }
 }
 
 public sealed record InstanceDraft
 {
+    internal string? StagedPack { get; init; }
+    internal string? PackSha256 { get; init; }
     public string Name { get; init; } = "";
     public string IconSymbol { get; init; } = "shippingbox.fill";
     [JsonIgnore]

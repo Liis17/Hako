@@ -632,7 +632,41 @@
   <data name="PlaytimeHelperStartFailed" xml:space="preserve"><value>Не удалось запустить фоновый помощник учёта времени. Пока Hako открыт, время будет обновляться.</value></data>
   <data name="PlaytimeErrorDetails" xml:space="preserve"><value>Подробности: {0}</value></data>
   <data name="BuildsImport" xml:space="preserve"><value>Импорт</value></data>
-  <data name="BuildsImportHint" xml:space="preserve"><value>Восстановить сборку или мир из файла .hakobackup или .hakoworld</value></data>
+  <data name="BuildsImportHint" xml:space="preserve"><value>Импортировать сборку по ID или открыть файл .hakopack, .hakobackup или .hakoworld</value></data>
+  <data name="PackShare" xml:space="preserve"><value>Поделиться</value></data>
+  <data name="PackById" xml:space="preserve"><value>По ID</value></data>
+  <data name="PackAsFile" xml:space="preserve"><value>Файлом</value></data>
+  <data name="PackFromFile" xml:space="preserve"><value>Из файла</value></data>
+  <data name="PackLogin" xml:space="preserve"><value>Чтобы поделиться по ID, войдите в аккаунт Hako в настройках профиля.</value></data>
+  <data name="PackPreparing" xml:space="preserve"><value>Подготовка сборки</value></data>
+  <data name="PackExtras" xml:space="preserve"><value>Дополнительные файлы и папки</value></data>
+  <data name="PackPrivacy" xml:space="preserve"><value>Проверьте выбранные файлы. В конфигурациях могут быть личные данные.</value></data>
+  <data name="PackVisibility" xml:space="preserve"><value>Любой, у кого есть ID, сможет скачать сборку. Проверьте, нет ли личных данных в конфигурациях.</value></data>
+  <data name="PackCreate" xml:space="preserve"><value>Создать</value></data>
+  <data name="PackNoFiles" xml:space="preserve"><value>Нет доступных файлов.</value></data>
+  <data name="PackPublishing" xml:space="preserve"><value>Создание и отправка сборки</value></data>
+  <data name="PackCreating" xml:space="preserve"><value>Создание файла сборки</value></data>
+  <data name="PackCodeHint" xml:space="preserve"><value>Передайте этот ID другу. В разделе «Сборки» он сможет выбрать «Импорт → По ID».</value></data>
+  <data name="PackCode" xml:space="preserve"><value>ID сборки</value></data>
+  <data name="PackCopy" xml:space="preserve"><value>Скопировать ID</value></data>
+  <data name="PackFind" xml:space="preserve"><value>Найти сборку</value></data>
+  <data name="PackDownload" xml:space="preserve"><value>Скачать</value></data>
+  <data name="PackDownloading" xml:space="preserve"><value>Скачивание сборки</value></data>
+  <data name="PackMemoryWarning" xml:space="preserve"><value>Для игры выделено больше 80% оперативной памяти этого компьютера. Перед запуском уменьшите лимит в настройках сборки.</value></data>
+  <data name="PackTrust" xml:space="preserve"><value>Устанавливайте сборки только от тех, кому доверяете. Моды могут выполнять код на вашем компьютере.</value></data>
+  <data name="PackName" xml:space="preserve"><value>Название сборки</value></data>
+  <data name="PackImport" xml:space="preserve"><value>Импорт сборки</value></data>
+  <data name="PackInstall" xml:space="preserve"><value>Установить</value></data>
+  <data name="PackRename" xml:space="preserve"><value>Это имя уже занято. Введите другое название сборки.</value></data>
+  <data name="PackMemory" xml:space="preserve"><value>Оперативная память · {0} МиБ</value></data>
+  <data name="PackIncluded" xml:space="preserve"><value>В архиве</value></data>
+  <data name="PackDisabled" xml:space="preserve"><value>Отключено</value></data>
+  <data name="PackMissing" xml:space="preserve"><value>Сборка не найдена. Проверьте ID.</value></data>
+  <data name="PackNetwork" xml:space="preserve"><value>Не удалось связаться с сервером. Повторите попытку позже.</value></data>
+  <data name="PackTooLarge" xml:space="preserve"><value>Размер архива превышает ограничение сервера.</value></data>
+  <data name="PackVersionMissing" xml:space="preserve"><value>Точный файл {0} больше недоступен в Modrinth. Обновите или удалите его перед экспортом.</value></data>
+  <data name="PackFolderOccupied" xml:space="preserve"><value>Папка share занята сборкой. Переименуйте эту сборку перед экспортом.</value></data>
+  <data name="PackFailed" xml:space="preserve"><value>Не удалось обработать сборку. Проверьте доступ к файлам и свободное место.</value></data>
   <data name="BuildsSearchPlaceholder" xml:space="preserve"><value>Поиск сборок</value></data>
   <data name="BuildsSearchEmpty" xml:space="preserve"><value>По запросу ничего не найдено.</value></data>
   <data name="RestoreTitle" xml:space="preserve"><value>Восстановление из копии</value></data>

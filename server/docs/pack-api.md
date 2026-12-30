@@ -1,6 +1,6 @@
 # Pack API
 
-Pack stores private `.hakopack` files in S3-compatible object storage and keeps the current revision and owner in PostgreSQL. Every endpoint except `/healthz` requires `Authorization: Bearer <token>`. Pack checks the token using Auth's internal token endpoint and uses its `account_id` as the owner. Auth checks time out after two seconds; invalid tokens return `401`, and an unavailable Auth service returns `503`.
+Pack stores private and code-shared `.hakopack` files in S3-compatible object storage and keeps the current revision and owner in PostgreSQL. Every endpoint except `/healthz` and the two shared GET routes requires `Authorization: Bearer <token>`. Pack checks the token using Auth's internal token endpoint and uses its `account_id` as the owner. Auth checks time out after two seconds; invalid tokens return `401`, and an unavailable Auth service returns `503`.
 
 All API errors use the Auth JSON shape:
 
@@ -74,7 +74,15 @@ Replaces the current ZIP using the same body and content type as creation. `If-M
 
 Requires `If-Match: "<current-etag>"`. Missing condition returns `428`, stale condition returns `412`, and success returns `204`. The metadata row is removed and its S3 object is queued for delayed cleanup.
 
-Pack IDs are unique per owner, so two accounts can independently use the same UUID. Only the current revision is retained; history and public sharing are not part of this API.
+Pack IDs are unique per owner, so two accounts can independently use the same UUID. Only the current revision is retained; history is not retained.
+
+### Sharing by code
+
+Authenticated `POST /v1/packs/shared` takes a raw ZIP like private create and assigns a fresh UUID. The 201 JSON response contains `code` (twelve random base32 characters grouped as xxxx-xxxx-xxxx) and `pack` (owner metadata). PostgreSQL records the validated manifest including content lists as JSONB alongside the owner and code. Private uploads never receive codes.
+
+Anyone holding the code can use `GET /v1/packs/shared/{code}` for PackMetadata or `GET /v1/packs/shared/{code}/archive` for the ZIP. The lookup accepts ASCII uppercase. Treat codes and request paths as sensitive. No owner identity or session is returned. Owner deletion or private replacement invalidates a share immediately for new requests. Downloads already started may finish. Configure edge request limits and avoid logging share paths.
+
+Windows uses version 1 with optional modrinth_files fields `url`, `name`, `icon` and a restricted profile (loader version, memory, symbol, local content and extra paths). Only selected game files and local content are placed under overrides. Item icons under overrides/.icons are preview data only.
 
 ## Cleanup and storage
 

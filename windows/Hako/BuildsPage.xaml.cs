@@ -71,7 +71,10 @@ public sealed partial class BuildsPage : Page
     private void RefreshStrings()
     {
         BuildsTitle.Text = HakoStrings.Get("BuildsTitle");
-        ImportButton.Content = HakoStrings.Get("BuildsImport");
+        ImportLabel.Text = HakoStrings.Get("BuildsImport");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ImportButton, ImportLabel.Text);
+        ImportFileItem.Text = HakoStrings.Get("PackFromFile");
+        ImportIdItem.Text = HakoStrings.Get("PackById");
         ToolTipService.SetToolTip(ImportButton, HakoStrings.Get("BuildsImportHint"));
         _searchBox.PlaceholderText = HakoStrings.Get("BuildsSearchPlaceholder");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_searchBox, _searchBox.PlaceholderText);
@@ -136,6 +139,12 @@ public sealed partial class BuildsPage : Page
 
     private void CreateButton_Click(object sender, RoutedEventArgs e) => MainWindow.RequestCreation(App.CurrentWindow);
 
+    private async void ImportId_Click(object sender, RoutedEventArgs e)
+    {
+        if (_services is not { } services) return;
+        if (await PackDialogs.ByIdAsync(services) is { } result) services.App.OpenInstance(result.InstanceId);
+    }
+
     private async void ImportButton_Click(object sender, RoutedEventArgs e)
     {
         if (App.MainWindowId is not { } windowId || _services is not { } services) return;
@@ -145,7 +154,7 @@ public sealed partial class BuildsPage : Page
         var picker = new FileOpenPicker(windowId)
         {
             SuggestedFolder = Directory.Exists(backups) ? backups : services.Store.GameRoot,
-            FileTypeFilter = { ".hakobackup", ".hakoworld" }
+            FileTypeFilter = { ".hakopack", ".hakobackup", ".hakoworld" }
         };
         var file = await picker.PickSingleFileAsync();
         if (file is not null) App.QueueRestoreFiles([file.Path]);

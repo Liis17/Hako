@@ -29,11 +29,12 @@ public sealed class InstanceStoreTests
     {
         await using var temporary = new TemporaryDirectory();
         var store = await LoadStoreAsync(temporary);
-        foreach (var value in new[] { "backups", "WORLDS", "con", "PRN", "Aux", "nul", "COM1", "com9", "LPT1", "lpt9" })
+        foreach (var value in new[] { "backups", "WORLDS", "sHaRe", "con", "PRN", "Aux", "nul", "COM1", "com9", "LPT1", "lpt9" })
         {
             Assert.ThrowsExactly<InstanceStorageException>(() => store.ValidateName(value));
         }
 
+        Assert.AreEqual("share", InstanceStore.ValidateArchiveName("share"));
         var created = store.Create(new InstanceDraft { Name = "My Build" }, "1.20.4");
         Assert.ThrowsExactly<InstanceStorageException>(() => store.ValidateName("my build"));
         Assert.AreEqual("My_Build", store.ValidateName("My Build", excluding: created.Id));

@@ -165,6 +165,9 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
         ResourcePacksFolderMenuItem.Text = HakoStrings.Get("InstanceFolderResourcePacks");
         WorldsFolderMenuItem.Text = HakoStrings.Get("InstanceFolderWorlds");
         ScreenshotsFolderMenuItem.Text = HakoStrings.Get("InstanceFolderScreenshots");
+        ShareMenuItem.Text = HakoStrings.Get("PackShare");
+        ShareIdMenuItem.Text = HakoStrings.Get("PackById");
+        ShareFileMenuItem.Text = HakoStrings.Get("PackAsFile");
         BackupMenuItem.Text = HakoStrings.Get("InstanceBackup");
         BackupWithoutWorldsMenuItem.Text = HakoStrings.Get("InstanceBackupWithoutWorlds");
         DeleteMenuItem.Text = HakoStrings.Get("DeleteBuildMenu");
@@ -281,7 +284,7 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
             : Visibility.Collapsed;
 
         VersionInfoText.Text = InstanceText.Details(instance);
-        ChangeVersionButton.IsEnabled = !_busyOperation && services.Store.ManagementBlockedError(instance) is null;
+        ChangeVersionButton.IsEnabled = instance.PendingPackSha256 == null && !_busyOperation && services.Store.ManagementBlockedError(instance) is null;
         FolderText.Text = string.Format(HakoStrings.Get("InstanceFolderFormat"), FolderDisplayPath(services, instance));
         UpdateName();
     }
@@ -818,6 +821,7 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
         ModsFolderMenuItem.Visibility = _instance is { ModLoader: not InstanceModLoader.Vanilla } ? Visibility.Visible : Visibility.Collapsed;
         DuplicateMenuItem.IsEnabled = ready && blocked is null && !_busyOperation;
         BackupMenuItem.IsEnabled = ready && blocked is null && !_busyOperation;
+        ShareMenuItem.IsEnabled = BackupMenuItem.IsEnabled;
         BackupWithoutWorldsMenuItem.IsEnabled = BackupMenuItem.IsEnabled;
         ToolTipService.SetToolTip(DuplicateMenuItem, blocked is { } duplicateError ? HakoStrings.Get(duplicateError.ResourceKey()) : null);
         var backupTooltip = blocked is { } backupError ? HakoStrings.Get(backupError.ResourceKey()) : null;
@@ -962,6 +966,24 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
             plan?.Dispose();
             _busyOperation = false;
             OperationPanel.Visibility = Visibility.Collapsed;
+            Refresh();
+        }
+    }
+
+    private async void ShareMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_services is not { } services || Current() is not { } instance || _busyOperation) return;
+        _busyOperation = true;
+        RefreshSections(services, instance);
+        try
+        {
+            await FlushSettingsAsync();
+            await _saving;
+            await PackDialogs.ShareAsync(services, _id, ReferenceEquals(sender, ShareIdMenuItem));
+        }
+        finally
+        {
+            _busyOperation = false;
             Refresh();
         }
     }

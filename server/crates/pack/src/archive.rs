@@ -94,6 +94,7 @@ impl PackLimits {
 
 #[derive(Debug)]
 pub struct ManifestMetadata {
+    pub document: Value,
     pub name: String,
     pub minecraft_version: String,
     pub loader: String,
@@ -348,6 +349,7 @@ fn validate_archive(
         name: read_string("name")?,
         minecraft_version: read_string("minecraft_version")?,
         loader: read_string("loader")?,
+        document: manifest_value,
     })
 }
 

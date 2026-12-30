@@ -204,7 +204,7 @@ public sealed class WorldBackup
         return packs;
     }
 
-    private static async Task<byte[]?> TryReadPackIconAsync(InstanceContentItem item,
+    internal static async Task<byte[]?> TryReadPackIconAsync(InstanceContentItem item,
         CancellationToken cancellationToken)
     {
         try
@@ -238,7 +238,7 @@ public sealed class WorldBackup
             return output.ToArray();
         }
         catch (OperationCanceledException) { throw; }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
         {
             return null;
         }

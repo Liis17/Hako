@@ -8,7 +8,7 @@ use axum::{
     },
     http::{header, HeaderMap, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, post},
     Json, Router,
 };
 use futures_util::{stream, StreamExt};
@@ -47,6 +47,9 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/healthz", get(healthz))
         .route("/v1/packs", get(list_packs))
+        .route("/v1/packs/shared", post(create_share))
+        .route("/v1/packs/shared/{code}", get(share_info))
+        .route("/v1/packs/shared/{code}/archive", get(download_share))
         .route(
             "/v1/packs/{pack_id}",
             get(get_metadata).post(create_pack).delete(delete_pack),
@@ -134,6 +137,53 @@ async fn create_pack(
     metadata_response(metadata, StatusCode::CREATED)
 }
 
+async fn create_share(
+    State(state): State<AppState>,
+    request: Request,
+) -> PackResult<impl IntoResponse> {
+    let (parts, body) = request.into_parts();
+    let identity = authenticate(&state, &parts.headers).await?;
+    validate_content_type(&parts.headers)?;
+    let archive = receive_archive(body, content_length(&parts.headers)?, &state.limits).await?;
+    let code = share_code();
+    let metadata = state
+        .service
+        .publish(identity.account_id, Uuid::new_v4(), archive, Some(&code))
+        .await?;
+    Ok((
+        StatusCode::CREATED,
+        Json(serde_json::json!({"code": code, "pack": metadata})),
+    ))
+}
+
+fn share_code() -> String {
+    const ALPHABET: &[u8; 32] = b"abcdefghijkmnpqrstuvwxyz23456789";
+    // Skip the UUID version and variant bytes to obtain twelve independent symbols.
+    let id = Uuid::new_v4();
+    let mut code = String::with_capacity(14);
+    for (i, &pos) in [0, 1, 2, 3, 4, 5, 7, 9, 10, 11, 12, 13].iter().enumerate() {
+        if i == 4 || i == 8 {
+            code.push('-');
+        }
+        code.push(ALPHABET[(id.as_bytes()[pos] & 31) as usize] as char);
+    }
+    code
+}
+
+async fn share_info(
+    State(state): State<AppState>,
+    Path(code): Path<String>,
+) -> PackResult<Response> {
+    metadata_response(state.service.shared_metadata(&code).await?, StatusCode::OK)
+}
+
+async fn download_share(
+    State(state): State<AppState>,
+    Path(code): Path<String>,
+) -> PackResult<Response> {
+    download(state.service.shared_archive(&code)).await
+}
+
 async fn download_archive(
     State(state): State<AppState>,
     path: Result<Path<String>, PathRejection>,
@@ -142,13 +192,16 @@ async fn download_archive(
     let identity = authenticate(&state, &headers).await?;
     let Path(pack_id) = path.map_err(|_| PackError::bad_request())?;
     let pack_id = parse_pack_id(&pack_id)?;
+    download(state.service.archive(identity.account_id, pack_id)).await
+}
+
+async fn download(
+    source: impl std::future::Future<Output = PackResult<(PackMetadata, crate::store::ObjectStream)>>,
+) -> PackResult<Response> {
     let deadline = tokio::time::Instant::now() + MAX_DOWNLOAD_DURATION;
-    let (metadata, source) = tokio::time::timeout_at(
-        deadline,
-        state.service.archive(identity.account_id, pack_id),
-    )
-    .await
-    .map_err(|_| PackError::storage_unavailable())??;
+    let (metadata, source) = tokio::time::timeout_at(deadline, source)
+        .await
+        .map_err(|_| PackError::storage_unavailable())??;
     let body_stream = stream::unfold(
         (source, deadline, false),
         |(mut source, deadline, done)| async move {
