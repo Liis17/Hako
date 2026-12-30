@@ -662,6 +662,8 @@ Hako</value></data>
   <data name="PackMissing" xml:space="preserve"><value>Build not found. Check the ID.</value></data>
   <data name="PackNetwork" xml:space="preserve"><value>Could not reach the server. Try again later.</value></data>
   <data name="PackTooLarge" xml:space="preserve"><value>The archive exceeds the server size limit.</value></data>
+  <data name="PackVersionMissing" xml:space="preserve"><value>The exact file {0} is no longer available on Modrinth. Update or remove it before exporting.</value></data>
+  <data name="PackFolderOccupied" xml:space="preserve"><value>A build occupies the share folder. Rename that build before exporting.</value></data>
   <data name="PackFailed" xml:space="preserve"><value>Unable to process this build. Check file permissions and available storage.</value></data>
   <data name="BuildsSearchPlaceholder" xml:space="preserve"><value>Search builds</value></data>
   <data name="BuildsSearchEmpty" xml:space="preserve"><value>No builds match your search.</value></data>

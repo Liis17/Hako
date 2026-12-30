@@ -88,6 +88,7 @@ public sealed partial class InstanceContentController
     {
         ArgumentNullException.ThrowIfNull(minecraft);
         var instance = FindInstance(instanceId);
+        if (instance.PendingPackSha256 != null) throw ControllerException.With(ContentFailureCode.BuildInstalling);
         if (_store.ManagementBlockedError(instance) is { } blocked)
             throw ControllerException.With(blocked == InstanceStorageError.BuildInstalling
                 ? ContentFailureCode.BuildInstalling : ContentFailureCode.BuildBusy);

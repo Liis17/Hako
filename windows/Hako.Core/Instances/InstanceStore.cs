@@ -733,7 +733,7 @@ public sealed class InstanceStore : INotifyPropertyChanged, IAsyncDisposable
         {
             var registry = GetRegistrySnapshot();
             var current = Find(registry, id);
-            if (current.State is InstanceInstallationState.Queued or InstanceInstallationState.Installing)
+            if (current.PendingPackSha256 != null || current.State is InstanceInstallationState.Queued or InstanceInstallationState.Installing)
                 throw new InstanceStorageException(InstanceStorageError.BuildInstalling, ManagementMessage(InstanceStorageError.BuildInstalling));
             if (Volatile.Read(ref _launchBusy).Contains(id))
                 throw new InstanceStorageException(InstanceStorageError.BuildRunning, ManagementMessage(InstanceStorageError.BuildRunning));

@@ -62,10 +62,12 @@ internal static class SharedPack
         stream.Position = 0;
         using var zip = new ZipArchive(stream, ZipArchiveMode.Read);
         var index = new Dictionary<string, ZipArchiveEntryRecord>(StringComparer.OrdinalIgnoreCase);
+        var collisionKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (zip.Entries.Count != entries.Count) throw new InvalidDataException();
         foreach (var e in entries)
         {
-            if (e.IsSymbolicLink || e.IsDirectory || zip.Entries[e.Index].FullName != e.Name ||
+            var key = e.Name.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase) ? e.Name[..^9] : e.Name;
+            if (!collisionKeys.Add(key) || e.IsSymbolicLink || e.IsDirectory || zip.Entries[e.Index].FullName != e.Name ||
                 !index.TryAdd(e.Name, e)) throw new InvalidDataException();
         }
 

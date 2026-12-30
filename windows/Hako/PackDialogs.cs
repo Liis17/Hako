@@ -250,13 +250,18 @@ internal static class PackDialogs
         var bar = new ProgressBar { IsIndeterminate = true, Maximum = 1, Margin = new Thickness(0, 12, 0, 12) };
         var dialog = new ContentDialog { Title = Get(title), Content = bar, CloseButtonText = Get("CancelButton") };
         var result = await HakoDialogs.ShowProgressAsync(dialog, ct => run(bar, ct));
-        if (!result.Cancelled) return result.Value;
+        // If cancellation raced the registry commit, navigate to the build that was actually queued.
+        if (!result.Cancelled || result.Value is GameInstance) return result.Value;
         if (result.Value != null) cancelled?.Invoke(result.Value);
         return null;
     }
 
-    private static Task ErrorAsync(Exception e) => HakoDialogs.ShowErrorAsync(Get(e switch
+    private static Task ErrorAsync(Exception e) => HakoDialogs.ShowErrorAsync(e is MissingPackVersionException missing
+        ? string.Format(Get("PackVersionMissing"), missing.FileName)
+        : Get(e switch
     {
+        ShareFolderOccupiedException => "PackFolderOccupied",
+        HttpRequestException { StatusCode: HttpStatusCode.BadRequest or HttpStatusCode.UnsupportedMediaType } => "ModpackErrorInvalid",
         HttpRequestException { StatusCode: HttpStatusCode.Unauthorized } => "PackLogin",
         HttpRequestException { StatusCode: HttpStatusCode.NotFound } => "PackMissing",
         HttpRequestException { StatusCode: HttpStatusCode.RequestEntityTooLarge } => "PackTooLarge",

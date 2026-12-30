@@ -34,6 +34,7 @@ public sealed class InstanceStorageException : IOException
 
 public sealed class InstanceStorage(HakoPaths paths)
 {
+    internal const string ShareFolder = "share";
     public const string BackupsFolder = "backups";
     public const string WorldsFolder = "worlds";
 
@@ -182,6 +183,11 @@ public sealed class InstanceStorage(HakoPaths paths)
 
     public void EnsureAvailable(string folderName, IReadOnlyCollection<GameInstance> instances, Guid? excluding = null)
     {
+        // Keep pre-existing profiles and backups readable. A restore to a new build can pick "share 2".
+        if (folderName.Equals(ShareFolder, StringComparison.OrdinalIgnoreCase) &&
+            !instances.Any(x => x.Id == excluding && x.FolderName.Equals(ShareFolder, StringComparison.OrdinalIgnoreCase)))
+            throw new InstanceStorageException(InstanceStorageError.BuildFolderExists, "This folder is reserved for shared builds.");
+
         if (instances.Any(instance => instance.Id != excluding
             && string.Equals(instance.FolderName, folderName, StringComparison.OrdinalIgnoreCase)))
         {

@@ -662,6 +662,8 @@
   <data name="PackMissing" xml:space="preserve"><value>Сборка не найдена. Проверьте ID.</value></data>
   <data name="PackNetwork" xml:space="preserve"><value>Не удалось связаться с сервером. Повторите попытку позже.</value></data>
   <data name="PackTooLarge" xml:space="preserve"><value>Размер архива превышает ограничение сервера.</value></data>
+  <data name="PackVersionMissing" xml:space="preserve"><value>Точный файл {0} больше недоступен в Modrinth. Обновите или удалите его перед экспортом.</value></data>
+  <data name="PackFolderOccupied" xml:space="preserve"><value>Папка share занята сборкой. Переименуйте эту сборку перед экспортом.</value></data>
   <data name="PackFailed" xml:space="preserve"><value>Не удалось обработать сборку. Проверьте доступ к файлам и свободное место.</value></data>
   <data name="BuildsSearchPlaceholder" xml:space="preserve"><value>Поиск сборок</value></data>
   <data name="BuildsSearchEmpty" xml:space="preserve"><value>По запросу ничего не найдено.</value></data>

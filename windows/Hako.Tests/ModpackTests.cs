@@ -91,6 +91,9 @@ public sealed class ModpackTests
         Assert.AreEqual(import.Sha256, failed.PendingPackSha256);
         Assert.IsFalse(File.Exists(Path.Combine(store.GetInstanceDirectory(created.Id), "minecraft/mods/local.jar.disabled")));
         payloads["/files/mod.jar"] = bytes;
+        var blocked = Assert.ThrowsExactly<InstanceStorageException>(() =>
+            store.ChangeVersionUnderContentLease(created.Id, PreparedMinecraft(), new FabricConfiguration("0.17.1")));
+        Assert.AreEqual(InstanceStorageError.BuildInstalling, blocked.Error);
         await queue.RetryAsync(created.Id);
         var ready = await WaitForTerminalStateAsync(store, created.Id);
         Assert.AreEqual(InstanceInstallationState.Ready, ready.State, ready.ErrorMessage);
@@ -104,6 +107,10 @@ public sealed class ModpackTests
         Assert.IsTrue(File.Exists(Path.Combine(result, "minecraft/resourcepacks/local.zip")));
         Assert.IsTrue(File.Exists(Path.Combine(result, "minecraft/config/a.toml")));
         Assert.IsTrue(File.Exists(Path.Combine(result, "minecraft/resourcepacks/[Local] Textures/pack.mcmeta")));
+        payloads["/v2/versions"] = Bytes("[]");
+        var missing = await Assert.ThrowsExactlyAsync<MissingPackVersionException>(() =>
+            exporter.PreviewAsync(original.Id, GameLaunchDefaults.Standard, default));
+        Assert.AreEqual("mod.jar", missing.FileName);
         using (var zip = ZipFile.Open(archive, ZipArchiveMode.Update))
             zip.CreateEntry("overrides/mods/undeclared.jar");
         await Assert.ThrowsExactlyAsync<InvalidDataException>(() => installer.InspectSharedAsync(archive, default));

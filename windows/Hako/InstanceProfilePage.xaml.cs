@@ -282,7 +282,7 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
             : Visibility.Collapsed;
 
         VersionInfoText.Text = InstanceText.Details(instance);
-        ChangeVersionButton.IsEnabled = !_busyOperation && services.Store.ManagementBlockedError(instance) is null;
+        ChangeVersionButton.IsEnabled = instance.PendingPackSha256 == null && !_busyOperation && services.Store.ManagementBlockedError(instance) is null;
         FolderText.Text = string.Format(HakoStrings.Get("InstanceFolderFormat"), FolderDisplayPath(services, instance));
         UpdateName();
     }

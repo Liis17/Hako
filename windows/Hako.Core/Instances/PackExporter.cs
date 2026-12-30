@@ -4,6 +4,12 @@ using Hako.Core.Minecraft;
 
 namespace Hako.Core.Instances;
 
+internal sealed class ShareFolderOccupiedException : IOException;
+internal sealed class MissingPackVersionException(string name) : IOException
+{
+    public string FileName { get; } = name;
+}
+
 public sealed record PackExport(Guid Id, PackPreview Preview, string[] Choices)
 {
     internal Dictionary<string, InstanceContentItem> Sources { get; init; } = [];
@@ -32,10 +38,11 @@ public sealed class PackExporter(InstanceStore store, InstanceContent content, M
                 PackFile file = new(path, item.LogicalName, item.Enabled, null);
                 if (item.Origin is { Source: ModSource.Modrinth } origin)
                 {
-                    var version = versions[origin.VersionID];
-                    var match = version.Files.FirstOrDefault(f => f.Sha512.Equals(origin.Sha512, StringComparison.OrdinalIgnoreCase));
-                    if (version.ProjectId != origin.ProjectID || match == null || match.Size != new FileInfo(item.Path).Length)
-                        throw new InvalidDataException();
+                    if (!versions.TryGetValue(origin.VersionID, out var version) || version.ProjectId != origin.ProjectID ||
+                        version.Files.FirstOrDefault(f => f.Sha512.Equals(origin.Sha512, StringComparison.OrdinalIgnoreCase) &&
+                            f.IsInstallable(Path.GetExtension(item.LogicalName))) is not { } match ||
+                        match.Size != new FileInfo(item.Path).Length)
+                        throw new MissingPackVersionException(item.LogicalName);
                     projects.TryGetValue(origin.ProjectID, out var project);
                     file = file with { Name = project?.Title ?? item.LogicalName, ProjectId = origin.ProjectID,
                         VersionId = version.Id, Url = match.Url.AbsoluteUri, Size = match.Size, Sha512 = match.Sha512 };
@@ -130,9 +137,9 @@ public sealed class PackExporter(InstanceStore store, InstanceContent content, M
             foreach (var file in manifest.Profile.LocalFiles) Add(file.Path, sources[file.Path].Path);
             foreach (var extra in extras) Add(extra, InstanceStorage.ContainedPath("minecraft/" + extra, root));
             manifest = manifest with { Profile = manifest.Profile with { Extras = extras } };
-            if (store.List().Any(x => x.FolderName.Equals("share", StringComparison.OrdinalIgnoreCase)))
-                throw new IOException();
-            var folder = InstanceStorage.ContainedPath("share", store.GameRoot, allowBaseReparsePoint: true);
+            if (store.List().Any(x => x.FolderName.Equals(InstanceStorage.ShareFolder, StringComparison.OrdinalIgnoreCase)))
+                throw new ShareFolderOccupiedException();
+            var folder = InstanceStorage.ContainedPath(InstanceStorage.ShareFolder, store.GameRoot, allowBaseReparsePoint: true);
             Directory.CreateDirectory(folder);
             var path = Path.Combine(folder, $"{instance.FolderName}_{DateTime.Now:yyyy-MM-dd_HH-mm-ss-fff}.hakopack");
             var temp = Path.Combine(folder, Guid.NewGuid().ToString("N") + ".partial");
