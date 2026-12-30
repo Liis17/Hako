@@ -725,6 +725,101 @@ public sealed class RestoreArchiveTests
         AssertNoStaging(store);
     }
 
+    [TestMethod]
+    public async Task BackupWritesUpdatedFabricApiFromInstalledMod()
+    {
+        await using var temporary = new TemporaryDirectory();
+        var fixture = CreateFabricFixture("Fabric", includeModpack: false);
+        var api = fixture.Manifest.Profile.FabricConfiguration!.Api!;
+        var store = temporary.CreateStore();
+        await store.LoadAsync();
+        var instance = store.Create(new InstanceDraft
+        {
+            Name = "Fabric",
+            ModLoader = InstanceModLoader.Fabric,
+            FabricConfiguration = new FabricConfiguration("0.16.9", api with { Filename = "previous.jar", VersionID = "old" })
+        }, "1.20.4");
+        store.SetInstallationStatus(instance.Id, InstanceInstallationState.Ready, pauseRequested: false);
+        var root = store.GetInstanceDirectory(instance.Id);
+        var mods = Directory.CreateDirectory(Path.Combine(root, "minecraft", "mods"));
+        await File.WriteAllBytesAsync(Path.Combine(mods.FullName, api.Filename), fixture.FabricApiJar!);
+        InstanceContent.WriteRegistry(root, new ModRegistry { Files = { [api.Filename] = ModOrigin.FromApi(api) } });
+        var result = await new InstanceBackup(store, new InstanceContent(store)).CreateAsync(instance.Id);
+        Assert.IsTrue(result.Succeeded, result.Failure?.Diagnostic);
+        using var zip = ZipFile.OpenRead(result.Path!);
+        using var stream = zip.GetEntry("data.json")!.Open();
+        var manifest = JsonSerializer.Deserialize(stream, HakoJsonContext.Default.InstanceBackupManifest);
+        Assert.AreEqual(api, manifest!.Profile.FabricConfiguration!.Api);
+    }
+
+    [TestMethod]
+    public async Task StaleFabricApiUsesMatchingRegistryAndStillChecksJar()
+    {
+        await using var temporary = new TemporaryDirectory();
+        var store = temporary.CreateStore();
+        await store.LoadAsync();
+        var fixture = CreateFabricFixture("Fabric", includeModpack: false);
+        var profile = fixture.Manifest.Profile;
+        var fabric = profile.FabricConfiguration!;
+        var api = fabric.Api!;
+        var stale = fabric with { Api = api with { Filename = "previous.jar", VersionID = "old" } };
+        fixture = fixture with { Manifest = fixture.Manifest with { Profile = profile with { FabricConfiguration = stale } } };
+        var registry = new ModRegistry { Files = { [api.Filename] = ModOrigin.FromApi(api) } };
+        var path = Path.Combine(temporary.Root, "updated.hakobackup");
+        void AddRegistry(ZipArchive zip) => AddEntry(zip, "minecraft/.hako-mods.json",
+            JsonSerializer.SerializeToUtf8Bytes(registry, HakoJsonContext.Default.ModRegistry));
+        await WriteInstanceArchiveAsync(path, fixture, additionalEntries: AddRegistry);
+        var restore = CreateRestore(store);
+        var result = await restore.PrepareAsync(path);
+        Assert.IsTrue(result.Succeeded, result.Failure?.Diagnostic);
+        Assert.AreEqual(api, result.Staged!.InstanceManifest!.Profile.FabricConfiguration!.Api);
+        await restore.DiscardAsync(result.Staged);
+
+        fixture.FabricApiJar![^1] ^= 1;
+        var damaged = Path.Combine(temporary.Root, "damaged.hakobackup");
+        await WriteInstanceArchiveAsync(damaged, fixture, additionalEntries: AddRegistry);
+        Assert.AreEqual(RestoreArchiveFailureReason.InvalidInstance, (await restore.PrepareAsync(damaged)).Failure?.Reason);
+    }
+
+    [TestMethod]
+    public async Task NativeRestoreRequiresOnlyInstalledArchitectureLibraries()
+    {
+        await using var temporary = new TemporaryDirectory();
+        var store = temporary.CreateStore();
+        await store.LoadAsync();
+        var fixture = CreateFixture(javaExecutable: "bin/javaw.exe");
+        var metadata = JsonNode.Parse(fixture.VersionJson)!;
+        metadata["libraries"] = JsonSerializer.SerializeToNode(new[] { "windows", "windows-arm64" }.Select(platform => new
+        {
+            name = $"org.lwjgl:lwjgl:3:natives-{platform}",
+            rules = new[] { new { action = "allow", os = new { name = "windows" } } },
+            downloads = new { artifact = new { path = $"lib/{platform}.jar", size = ClientJar.Length,
+                sha1 = Convert.ToHexString(SHA1.HashData(ClientJar)), url = $"https://libraries.minecraft.net/lib/{platform}.jar" } }
+        }));
+        var bytes = Encoding.UTF8.GetBytes(metadata.ToJsonString());
+        fixture = fixture with
+        {
+            VersionJson = bytes,
+            Manifest = fixture.Manifest with
+            {
+                Profile = fixture.Manifest.Profile with { MetadataSHA1 = Convert.ToHexString(SHA1.HashData(bytes)) }
+            }
+        };
+        var restore = CreateRestore(store);
+        var path = Path.Combine(temporary.Root, "x64.hakobackup");
+        await WriteInstanceArchiveAsync(path, fixture, additionalEntries: zip =>
+        {
+            AddNativeJavaEntries(zip);
+            AddEntry(zip, "minecraft/libraries/lib/windows.jar", ClientJar);
+        });
+        var result = await restore.PrepareAsync(path);
+        Assert.IsTrue(result.Succeeded, result.Failure?.Diagnostic);
+        await restore.DiscardAsync(result.Staged!);
+        var missing = Path.Combine(temporary.Root, "missing.hakobackup");
+        await WriteInstanceArchiveAsync(missing, fixture, additionalEntries: AddNativeJavaEntries);
+        Assert.AreEqual(RestoreArchiveFailureReason.InvalidInstance, (await restore.PrepareAsync(missing)).Failure?.Reason);
+    }
+
     private static RestoreArchive CreateRestore(InstanceStore store) =>
         new(store, new FixedArchitectureProvider(), _ => long.MaxValue);
 

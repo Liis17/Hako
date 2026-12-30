@@ -316,6 +316,8 @@ public sealed class RestoreArchive
 
             if (instanceManifest is not null)
             {
+                instanceManifest = instanceManifest.WithCurrentFabricApi(file =>
+                    InstanceContent.ReadRegistry(stagingDirectory).Files.GetValueOrDefault(file.ToLowerInvariant()));
                 if (!needsJavaInstallation)
                 {
                     var java = InspectJava(stagingDirectory, instanceManifest);
@@ -1230,23 +1232,23 @@ public sealed class RestoreArchive
 
         var fabricOverrides = new HashSet<string>(fabricProfile?.Libraries.Select(library => LibraryKey(library.Name))
             ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
-        foreach (var library in minecraft.Libraries.Where(library => library.IsAllowed(architecture.Value)))
+        var overriddenPaths = minecraft.Libraries
+            .Where(library => fabricOverrides.Contains(LibraryKey(library.Name)))
+            .Select(library => library.Downloads?.Artifact?.Path)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        IReadOnlyList<LibraryInstallation> libraries;
+        try
         {
-            if (library.Downloads?.Artifact is { Path: { Length: > 0 } artifactPath } artifact
-                && !fabricOverrides.Contains(LibraryKey(library.Name)))
-            {
-                await ValidateLibraryAsync(root, artifactPath, artifact, cancellationToken).ConfigureAwait(false);
-            }
-
-            if (library.Natives?.TryGetValue("windows", out var classifierPattern) == true
-                && library.Downloads?.Classifiers is { } classifiers)
-            {
-                var classifier = classifierPattern.Replace("${arch}", architecture.Value.NativeArchSubstitution(), StringComparison.Ordinal);
-                if (classifiers.TryGetValue(classifier, out var native) && native.Path is { Length: > 0 } nativePath)
-                {
-                    await ValidateLibraryAsync(root, nativePath, native, cancellationToken).ConfigureAwait(false);
-                }
-            }
+            libraries = MojangCompatibility.Libraries(minecraft, architecture.Value);
+        }
+        catch (MojangException exception)
+        {
+            throw Failure(RestoreArchiveFailureReason.InvalidInstance, "Invalid Minecraft library set.", exception);
+        }
+        foreach (var library in libraries)
+        {
+            if (!library.IsNative && overriddenPaths.Contains(library.Path)) continue;
+            await ValidateLibraryAsync(root, library.Path, library.Download, cancellationToken).ConfigureAwait(false);
         }
 
         if (fabricProfile is not null)
