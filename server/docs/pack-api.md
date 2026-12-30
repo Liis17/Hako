@@ -1,6 +1,6 @@
 # Pack API
 
-Pack stores private `.hakopack` files in S3-compatible object storage and keeps the current revision and owner in PostgreSQL. Every endpoint except `/healthz` and the two shared GET routes requires `Authorization: Bearer <token>`. Pack checks the token using Auth's internal token endpoint and uses its `account_id` as the owner. Auth checks time out after two seconds; invalid tokens return `401`, and an unavailable Auth service returns `503`.
+Pack stores private and code-shared `.hakopack` files in S3-compatible object storage and keeps the current revision and owner in PostgreSQL. Every endpoint except `/healthz` and the two shared GET routes requires `Authorization: Bearer <token>`. Pack checks the token using Auth's internal token endpoint and uses its `account_id` as the owner. Auth checks time out after two seconds; invalid tokens return `401`, and an unavailable Auth service returns `503`.
 
 All API errors use the Auth JSON shape:
 

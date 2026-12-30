@@ -53,6 +53,9 @@ public sealed class ModpackTests
         foreach (var path in new[] { "mods/local.jar.disabled", "resourcepacks/local.zip", "options.txt", "config/a.toml",
             "saves/world/datapacks/secret.zip", "logs/latest.log", "extra.txt" })
             File.WriteAllText(Path.Combine(game, path), "local");
+        var localPack = Directory.CreateDirectory(Path.Combine(game, "resourcepacks", "[Local] Textures")).FullName;
+        File.WriteAllText(Path.Combine(localPack, "pack.mcmeta"), """{"pack":{"pack_format":22,"description":"Textures"}}""");
+        File.WriteAllBytes(Path.Combine(localPack, "pack.png"), [1, 2, 3]);
         File.WriteAllBytes(Path.Combine(game, "mods/mod.jar"), bytes);
         InstanceContent.WriteRegistry(root, new ModRegistry { Files = { ["mod.jar"] = new ModOrigin
             { Source = ModSource.Modrinth, ProjectID = "prj", VersionID = "ver", Sha512 = hash } } });
@@ -63,7 +66,8 @@ public sealed class ModpackTests
         var archive = await exporter.CreateAsync(preview, ["config", "extra.txt"], new Progress<double>(), default);
         using (var zip = ZipFile.OpenRead(archive))
         {
-            CollectionAssert.AreEquivalent(new[] { "manifest.json", "overrides/mods/local.jar",
+            CollectionAssert.AreEquivalent(new[] { "manifest.json", "overrides/mods/local.jar", "overrides/.icons/0",
+                "overrides/resourcepacks/[Local] Textures/pack.mcmeta", "overrides/resourcepacks/[Local] Textures/pack.png",
                 "overrides/resourcepacks/local.zip", "overrides/config/a.toml", "overrides/extra.txt" },
                 zip.Entries.Select(e => e.FullName).ToArray());
             using var reader = new StreamReader(zip.GetEntry("manifest.json")!.Open());
@@ -72,6 +76,7 @@ public sealed class ModpackTests
             StringAssert.Contains(text, "https://cdn.modrinth.com/files/mod.jar");
         }
         var import = await installer.InspectSharedAsync(archive, default);
+        CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, import.Preview.Icons["overrides/.icons/0"]);
         Assert.IsTrue(import.Preview.WarnsAboutMemory(8UL << 30));
         Assert.IsFalse(import.Preview.WarnsAboutMemory(10UL << 30));
         Assert.AreEqual("ver", import.Preview.Manifest.ModrinthFiles.Single().VersionId);
@@ -79,7 +84,14 @@ public sealed class ModpackTests
             (prepared, _, _, _) => Task.FromResult(new InstallationResult(prepared.Architecture, "bin/javaw.exe", 21, false)),
             modpackInstaller: installer);
         await queue.StartAsync();
+        payloads["/files/mod.jar"] = Bytes("wrong data");
         var created = await installer.QueueSharedAsync(import, "Friend", store, queue, default);
+        var failed = await WaitForTerminalStateAsync(store, created.Id);
+        Assert.AreEqual(InstanceInstallationState.Failed, failed.State);
+        Assert.AreEqual(import.Sha256, failed.PendingPackSha256);
+        Assert.IsFalse(File.Exists(Path.Combine(store.GetInstanceDirectory(created.Id), "minecraft/mods/local.jar.disabled")));
+        payloads["/files/mod.jar"] = bytes;
+        await queue.RetryAsync(created.Id);
         var ready = await WaitForTerminalStateAsync(store, created.Id);
         Assert.AreEqual(InstanceInstallationState.Ready, ready.State, ready.ErrorMessage);
         Assert.AreEqual(Loader, ready.EffectiveLoaderVersion);
@@ -91,6 +103,7 @@ public sealed class ModpackTests
         Assert.IsTrue(File.Exists(Path.Combine(result, "minecraft/mods/local.jar.disabled")));
         Assert.IsTrue(File.Exists(Path.Combine(result, "minecraft/resourcepacks/local.zip")));
         Assert.IsTrue(File.Exists(Path.Combine(result, "minecraft/config/a.toml")));
+        Assert.IsTrue(File.Exists(Path.Combine(result, "minecraft/resourcepacks/[Local] Textures/pack.mcmeta")));
         using (var zip = ZipFile.Open(archive, ZipArchiveMode.Update))
             zip.CreateEntry("overrides/mods/undeclared.jar");
         await Assert.ThrowsExactlyAsync<InvalidDataException>(() => installer.InspectSharedAsync(archive, default));

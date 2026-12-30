@@ -17,13 +17,16 @@ public static class ModpackPaths
         "gitlab.com"
     };
 
-    public static void Validate(string path)
+    public static void Validate(string path) => Validate(path, allowBrackets: false);
+
+    internal static void Validate(string path, bool allowBrackets)
     {
         if (string.IsNullOrEmpty(path) || path.Length > 32_760
             || path.StartsWith('/') || path.StartsWith('\\')
             || Path.IsPathRooted(path)
             || path.Contains('\\') || path.Contains(':')
-            || path.Any(character => char.IsControl(character) || "<>\"|?*[]".Contains(character)))
+            || !allowBrackets && (path.Contains('[') || path.Contains(']'))
+            || path.Any(character => char.IsControl(character) || "<>\"|?*".Contains(character)))
         {
             throw new ModpackException(ModpackError.UnsafePath);
         }
@@ -100,14 +103,14 @@ internal enum ModpackPathKind
     Directory
 }
 
-internal sealed class ModpackPathRegistry
+internal sealed class ModpackPathRegistry(bool allowBrackets = false)
 {
     private sealed record Entry(string Path, ModpackPathKind Kind, bool ExplicitDirectory = false);
     private readonly Dictionary<string, Entry> _entries = new(StringComparer.OrdinalIgnoreCase);
 
     public void AddFile(string path, bool replacing = false)
     {
-        ModpackPaths.Validate(path);
+        ModpackPaths.Validate(path, allowBrackets);
         var parts = path.Split('/');
         AddParents(parts);
         var key = ModpackPaths.Key(path);
@@ -129,7 +132,7 @@ internal sealed class ModpackPathRegistry
 
     public void AddDirectory(string path, bool explicitEntry = false)
     {
-        ModpackPaths.Validate(path);
+        ModpackPaths.Validate(path, allowBrackets);
         var parts = path.Split('/');
         AddParents(parts);
         var key = ModpackPaths.Key(path);

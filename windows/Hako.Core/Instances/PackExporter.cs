@@ -154,7 +154,7 @@ public sealed class PackExporter(InstanceStore store, InstanceContent content, M
                     foreach (var (relative, source) in files)
                     {
                         ct.ThrowIfCancellationRequested();
-                        ModpackPaths.Validate(relative);
+                        ModpackPaths.Validate(relative, allowBrackets: true);
                         using var input = File.OpenRead(InstanceStorage.ContainedPath(Path.GetRelativePath(root, source), root));
                         using var entry = zip.CreateEntry("overrides/" + relative, CompressionLevel.Fastest).Open();
                         int read;

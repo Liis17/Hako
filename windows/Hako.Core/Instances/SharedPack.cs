@@ -46,7 +46,7 @@ internal static class SharedPack
 
     internal static bool IsExtra(string path)
     {
-        try { ModpackPaths.Validate(path); }
+        try { ModpackPaths.Validate(path, allowBrackets: true); }
         catch (ModpackException) { return false; }
         return !Reserved.Contains(path.Split('/')[0]);
     }
@@ -104,11 +104,17 @@ internal static class SharedPack
             profile is not { MemoryMiB: > 0, LocalFiles: not null, Extras: not null, Symbol: not null } ||
             manifest.ModrinthFiles is null || manifest.Icon is not (null or "icon.png") ||
             (loader == InstanceModLoader.Vanilla ? profile.LoaderVersion != null : string.IsNullOrWhiteSpace(profile.LoaderVersion)) ||
-            profile.Extras.Any(p => !IsExtra(p))) throw new InvalidDataException();
+            profile.Extras.Any(p => !IsExtra(p) || p.Contains('/'))) throw new InvalidDataException();
 
         var icons = new Dictionary<string, byte[]>();
-        if (manifest.Icon != null) icons.Add(manifest.Icon, await ReadBytes(manifest.Icon, MaxIcon));
-        var paths = new ModpackPathRegistry();
+        if (manifest.Icon != null)
+        {
+            var icon = await ReadBytes(manifest.Icon, MaxIcon);
+            if (!icon.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 })) throw new InvalidDataException();
+            icons.Add(manifest.Icon, icon);
+        }
+        var extras = profile.Extras.ToHashSet(StringComparer.Ordinal);
+        var paths = new ModpackPathRegistry(allowBrackets: true);
         var local = new Dictionary<string, PackFile>(StringComparer.OrdinalIgnoreCase);
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         long remoteSize = 0;
@@ -117,7 +123,7 @@ internal static class SharedPack
         {
             token.ThrowIfCancellationRequested();
             if (item == null || string.IsNullOrWhiteSpace(item.Name)) throw new InvalidDataException();
-            ModpackPaths.Validate(item.Path);
+            ModpackPaths.Validate(item.Path, allowBrackets: true);
             var mod = item.Path.StartsWith("mods/", StringComparison.Ordinal);
             if (item.Path.Count(c => c == '/') != 1 || !names.Add(item.Path) ||
                 (mod ? loader == InstanceModLoader.Vanilla || !item.Path.EndsWith(".jar", StringComparison.OrdinalIgnoreCase)
@@ -134,7 +140,8 @@ internal static class SharedPack
         }
         foreach (var item in manifest.ModrinthFiles)
         {
-            if (string.IsNullOrWhiteSpace(item.ProjectId) || string.IsNullOrWhiteSpace(item.VersionId) ||
+            if (item.ProjectId is not { Length: > 0 and <= 128 } || !item.ProjectId.All(char.IsAsciiLetterOrDigit) ||
+                item.VersionId is not { Length: > 0 and <= 128 } || !item.VersionId.All(char.IsAsciiLetterOrDigit) ||
                 string.IsNullOrWhiteSpace(item.Url) || item.Sha512 is not { Length: 128 } || !item.Sha512.All(Uri.IsHexDigit) ||
                 item.Size is <= 0 or > 2147483648 || (remoteSize += item.Size) > 20L << 30 ||
                 item.Path.StartsWith("resourcepacks/") && !item.Path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
@@ -164,7 +171,7 @@ internal static class SharedPack
                 present.Add(file.Path);
                 destination = Destination(file, legacy) + relative[file.Path.Length..];
             }
-            else if (!IsExtra(relative) || !profile.Extras.Any(p => relative == p || relative.StartsWith(p + "/", StringComparison.Ordinal)))
+            else if (!IsExtra(relative) || !extras.Contains(parts[0]))
                 throw new InvalidDataException();
 
             if (staging == null) continue;

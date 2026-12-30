@@ -15,7 +15,9 @@ public sealed class PackClient
 {
     private static readonly HttpClient Service = new(new HttpClientHandler { AllowAutoRedirect = false })
     {
-        BaseAddress = HakoAuthApiClient.ServiceBaseAddress, Timeout = TimeSpan.FromHours(1)
+        BaseAddress = HakoAuthApiClient.ServiceBaseAddress,
+        MaxResponseContentBufferSize = 64 * 1024,
+        Timeout = TimeSpan.FromHours(1)
     };
     private const string Route = "v1/packs/shared";
     private readonly HttpClient _client;

@@ -5,7 +5,7 @@ The Rust workspace contains two independent services backed by PostgreSQL and, f
 | Component | Purpose | Listener |
 | --- | --- | --- |
 | `hako-auth` (`crates/auth/`) | Telegram registration and login approval, session API, and internal token checks | Public `8081`, internal `8091` |
-| `hako-pack` (`crates/pack/`) | Private `.hakopack` metadata and archive API | `8082` |
+| `hako-pack` (`crates/pack/`) | Private `.hakopack` storage and opt-in sharing by code | `8082` |
 | PostgreSQL | Auth and Pack use separate databases and roles; migrations run when each service starts | Compose network only |
 | S3-compatible storage | Stores archive bytes; Pack metadata and delayed deletion queue stay in PostgreSQL | External, optional at startup |
 
@@ -64,7 +64,7 @@ Compose reads `.env` from the repository root. Required values have no default; 
 | `HAKO_PACK_AUTH_INTERNAL_URL` | Pack | `http://auth:8091` | Base URL for Auth's internal API |
 | `HAKO_PACK_SERVICE_SECRET` | Pack | Required; must equal `HAKO_AUTH_SERVICE_SECRET` | Value sent in `X-Service-Secret` to Auth |
 | `HAKO_S3_ENDPOINT` | Pack | Optional group | S3-compatible endpoint URL |
-| `HAKO_S3_BUCKET` | Pack | Optional group | Bucket for private archives |
+| `HAKO_S3_BUCKET` | Pack | Optional group | Bucket for private and code-shared archives |
 | `HAKO_S3_REGION` | Pack | Optional group | Signing region |
 | `HAKO_S3_ACCESS_KEY_ID` | Pack | Optional group | S3 access key |
 | `HAKO_S3_SECRET_ACCESS_KEY` | Pack | Optional group | S3 secret key |

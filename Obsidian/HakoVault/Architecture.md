@@ -410,6 +410,6 @@ dotnet test windows/Hako.Tests/Hako.Tests.csproj -c Debug
 
 ## Серверная часть
 
-`server/` — отдельный Rust workspace с пакетами `hako-auth` и `hako-pack`. Общий `server/Dockerfile` собирает каждый пакет в отдельный образ; корневой `compose.yaml` запускает Auth, Pack и PostgreSQL с отдельными базами и ролями. Pack хранит байты `.hakopack` во внешнем S3-совместимом хранилище. Подробности контрактов и размещения — [[Server/Auth]], [[Server/Pack]] и [[Server/Deployment]].
+`server/` — отдельный Rust workspace с пакетами `hako-auth` и `hako-pack`. Общий `server/Dockerfile` собирает каждый пакет в отдельный образ; корневой `compose.yaml` запускает Auth, Pack и PostgreSQL с отдельными базами и ролями. Pack хранит байты `.hakopack` во внешнем S3-совместимом хранилище. Windows-клиент обменивается сборками файлами и через Pack по ID. Только для публикации по ID нужна сессия Hako, для скачивания достаточно кода. Подробности контрактов и размещения — [[Server/Auth]], [[Server/Pack]] и [[Server/Deployment]].
 
 CI job `server` в `.github/workflows/tests.yml` проверяет форматирование, Clippy, Rust-тесты и интеграционные тесты с PostgreSQL. Auth интегрирован с macOS- и Windows-клиентами для независимого входа Hako через Telegram. Windows дополнительно отправляет завершённые игровые сегменты и однократно переносит локальное общее время в профиль Hako через API игрового времени; детали — [[Data/Persistence#Игровое время Windows]] и [[Server/Auth]]. macOS-учёт времени пока локальный. Сборки, версии и релизы клиентов и сервисов независимы.

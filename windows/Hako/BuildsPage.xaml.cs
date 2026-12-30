@@ -72,6 +72,7 @@ public sealed partial class BuildsPage : Page
     {
         BuildsTitle.Text = HakoStrings.Get("BuildsTitle");
         ImportLabel.Text = HakoStrings.Get("BuildsImport");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ImportButton, ImportLabel.Text);
         ImportFileItem.Text = HakoStrings.Get("PackFromFile");
         ImportIdItem.Text = HakoStrings.Get("PackById");
         ToolTipService.SetToolTip(ImportButton, HakoStrings.Get("BuildsImportHint"));
