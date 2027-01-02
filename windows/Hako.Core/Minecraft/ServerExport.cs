@@ -91,6 +91,10 @@ internal sealed class ServerExport(GameInstance instance, string root, HttpClien
             var data = settings.Target == ServerTarget.Docker ? Directory.CreateDirectory(Path.Combine(stage, "data")).FullName : stage;
             progress.Report(("ServerCore", 0));
             await CoreAsync(data, alternative, progress, token);
+            if (settings.Login == ServerLogin.Cubicle)
+                await Download(new("https://authlib-injector.yushi.moe/artifact/56/authlib-injector-1.2.8.jar",
+                    "9c7f4343e6c82034958ffb48c14a2cb0c85928be7283103ce17da00c6d5a7b10"),
+                    Path.Combine(data, "authlib-injector.jar"), token);
             if (settings.Target != ServerTarget.Docker)
             {
                 progress.Report(("ServerJava", 30));

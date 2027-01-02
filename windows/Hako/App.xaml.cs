@@ -34,6 +34,10 @@ public partial class App : Application
     private readonly string? _startupErrorResourceKey;
 
     internal static ProfilePreviewOptions? LaunchOptions { get; set; }
+    internal static CubicleClient Cubicle => _cubicle ??= new(
+        new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(25) },
+        LaunchPaths!.DataRoot);
+    private static CubicleClient? _cubicle;
     internal static HakoPaths? LaunchPaths { get; set; }
     internal static string? PreviewRoot { get; set; }
     internal static string[] InitialRestorePaths { get; set; } = [];
@@ -314,7 +318,7 @@ public partial class App : Application
             try
             {
                 if (lastSuccess is not null && _window is MainWindow mainWindow
-                    && _services?.App.Screen is not (LauncherScreen.Login or LauncherScreen.HakoLogin or LauncherScreen.Welcome or LauncherScreen.Loading))
+                    && _services?.App.Screen is not (LauncherScreen.Login or LauncherScreen.CubicleLogin or LauncherScreen.HakoLogin or LauncherScreen.Welcome or LauncherScreen.Loading))
                 {
                     await mainWindow.NavigateToRestoreAsync(lastSuccess);
                 }

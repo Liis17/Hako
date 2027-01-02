@@ -10,7 +10,7 @@ public class ServerExportTests
 {
     private static readonly GameInstance Vanilla = new() { VersionID = "1.21.4", JavaMajorVersion = 21 };
     private static readonly ServerSettings Settings = new(ServerTarget.Docker, ServerEngine.Paper,
-        "Привет\\n\nonline-mode=false", 4096, 25000, 12, 10, 8, "survival", "normal", true, true, false, false, false, false);
+        "Привет\\n\nonline-mode=false", 4096, 25000, 12, 10, 8, "survival", "normal", true, ServerLogin.Original, false, false, false, false);
 
     [TestMethod]
     public void PropertiesEscapeUserTextAndValidateNumbers()
@@ -20,6 +20,22 @@ public class ServerExportTests
         StringAssert.Contains(text, "\nonline-mode=true");
         Assert.ThrowsExactly<ArgumentException>(() => (Settings with { Port = 65536 }).Properties());
         Assert.ThrowsExactly<ArgumentException>(() => (Settings with { Memory = -1 }).Properties());
+    }
+
+    [TestMethod]
+    public void LoginControlsVerificationAndOnlyAttachesAgentToServer()
+    {
+        StringAssert.Contains((Settings with { Login = ServerLogin.None }).Properties(), "\nonline-mode=false");
+        foreach (var target in Enum.GetValues<ServerTarget>())
+        {
+            var server = Settings with { Target = target, Login = ServerLogin.Cubicle };
+            StringAssert.Contains(server.Properties(), "\nonline-mode=true");
+            var neo = Vanilla with { VersionID = "1.21.1", ModLoader = InstanceModLoader.NeoForge, LoaderVersion = "21.1.77" };
+            var script = server.Launcher(neo).Text;
+            StringAssert.Contains(script, "-javaagent:authlib-injector.jar=https://api.cubicle.fooxboy.net/identity/yggdrasil @libraries/");
+            Assert.AreEqual(2, script.Split("-javaagent:").Length);
+            Assert.IsFalse((server with { Login = ServerLogin.Original }).Launcher(neo).Text.Contains("-javaagent:"));
+        }
     }
 
     [TestMethod]

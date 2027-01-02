@@ -207,8 +207,48 @@ public sealed partial class SettingsPage : Page, INavigationGuard
         ProfilePanel.Visibility = section == SettingsSection.Profile ? Visibility.Visible : Visibility.Collapsed;
         GamePanel.Visibility = section == SettingsSection.Game ? Visibility.Visible : Visibility.Collapsed;
         StoragePanel.Visibility = section == SettingsSection.Storage ? Visibility.Visible : Visibility.Collapsed;
+        if (section == SettingsSection.Profile && (sectionChanged || CubicleAction.Content == null))
+            _ = LoadCubicleAsync();
         if (sectionChanged && section == SettingsSection.Storage) StartStorageLoad();
         UpdateSkinVisibility();
+    }
+
+    private bool _cubicleSignedIn;
+    private string? _cubicleError;
+
+    internal async Task LoadCubicleAsync(bool logout = false)
+    {
+        CubicleAction.IsEnabled = false;
+        try
+        {
+            var name = await App.Cubicle.ProfileAsync(logout);
+            _cubicleSignedIn = name != null;
+            CubicleAvatar.DisplayName = name ?? "";
+            CubicleName.Text = name ?? "";
+            _cubicleError = null;
+        }
+        catch (Exception)
+        {
+            _cubicleSignedIn = !logout;
+            _cubicleError = logout ? "CubicleLogoutError" : "CubicleError";
+            CubicleAvatar.DisplayName = "";
+        }
+        RefreshCubicleStrings();
+        CubicleAction.IsEnabled = true;
+    }
+
+    private void RefreshCubicleStrings()
+    {
+        if (_cubicleError != null || !_cubicleSignedIn) CubicleName.Text = HakoStrings.Get(_cubicleError ?? "CubicleGuest");
+        CubicleDetails.Text = _cubicleError == null ? HakoStrings.Get(_cubicleSignedIn ? "CubicleStats" : "CubicleIntro") : "";
+        CubicleAction.Content = HakoStrings.Get(_cubicleSignedIn ? "LogoutButton" : "CubicleEnter");
+        CubicleAction.Style = (Style)Application.Current.Resources[_cubicleSignedIn ? "DefaultButtonStyle" : "AccentButtonStyle"];
+    }
+
+    private async void CubicleAction_Click(object sender, RoutedEventArgs e)
+    {
+        if (_cubicleSignedIn) await LoadCubicleAsync(true);
+        else _coordinator?.OpenCubicleLogin();
     }
 
     public void RefreshProfile()
@@ -283,6 +323,7 @@ public sealed partial class SettingsPage : Page, INavigationGuard
         HakoPlaytimePending.Visibility = cloud?.PendingDurationMs > 0 ? Visibility.Visible : Visibility.Collapsed;
         HakoPlaytimeError.Text = HakoStrings.Get("HakoPlaytimeSyncError");
         HakoPlaytimeError.Visibility = cloud?.HasError == true ? Visibility.Visible : Visibility.Collapsed;
+        if (CubicleAction.Content != null) RefreshCubicleStrings();
         HakoProviderTitle.Text = HakoStrings.Get("HakoProfileTitle");
         HakoProfileStatus.Text = hakoSession?.Account.Username ?? HakoStrings.Get("HakoProfileNotConnected");
         _ = LoadHakoAvatarAsync();

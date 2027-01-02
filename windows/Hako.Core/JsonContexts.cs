@@ -10,6 +10,11 @@ namespace Hako.Core;
     WriteIndented = true,
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSerializable(typeof(CubicleCatalog))]
+[JsonSerializable(typeof(CubicleSession))]
+[JsonSerializable(typeof(CubicleChallenge))]
+[JsonSerializable(typeof(Dictionary<string, string>))]
+[JsonSerializable(typeof(System.Text.Json.JsonElement))]
 [JsonSerializable(typeof(UserSettings))]
 [JsonSerializable(typeof(AppRelease[]))]
 [JsonSerializable(typeof(InstanceRegistryFile))]

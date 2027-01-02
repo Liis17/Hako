@@ -67,7 +67,16 @@ internal static class ServerDialog
         var view = Number("ServerView", 2, 32, 10);
         var simulation = Number("ServerSimulation", 2, 32, 10);
         var pvp = Check("ServerPvp", true);
-        var online = Check("ServerOnline", true);
+        var login = Choice("ServerLogin", [Get("ServerNone"), Get("ServerOriginal"), "Cubicle"]);
+        login.SelectedIndex = (int)ServerLogin.Original;
+        var loginHint = Label(Get("ServerOriginalHint"));
+        panel.Children.Add(loginHint);
+        login.SelectionChanged += (_, _) => loginHint.Text = Get((ServerLogin)login.SelectedIndex switch
+        {
+            ServerLogin.None => "ServerNoneHint",
+            ServerLogin.Cubicle => "ServerCubicleHint",
+            _ => "ServerOriginalHint"
+        });
         var whitelist = Check("ServerWhitelist");
         var hardcore = Check("ServerHardcore");
         var commands = Check("ServerCommands");
@@ -120,7 +129,7 @@ internal static class ServerDialog
 
         ServerSettings Read() => new((ServerTarget)target.SelectedIndex, engines[engine.SelectedIndex].Engine, description.Text,
             (int)memory.Value, (int)port.Value, (int)players.Value, (int)view.Value, (int)simulation.Value,
-            modes[mode.SelectedIndex], levels[difficulty.SelectedIndex], pvp.IsChecked == true, online.IsChecked == true,
+            modes[mode.SelectedIndex], levels[difficulty.SelectedIndex], pvp.IsChecked == true, (ServerLogin)login.SelectedIndex,
             whitelist.IsChecked == true, hardcore.IsChecked == true, commands.IsChecked == true, eula.IsChecked == true);
 
         void UpdateHint()

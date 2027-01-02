@@ -885,7 +885,9 @@
   <data name="ServerView" xml:space="preserve"><value>Дальность прорисовки (чанки)</value></data>
   <data name="ServerSimulation" xml:space="preserve"><value>Дальность симуляции (чанки)</value></data>
   <data name="ServerPvp" xml:space="preserve"><value>Бой между игроками</value></data>
-  <data name="ServerOnline" xml:space="preserve"><value>Проверять аккаунты игроков</value></data>
+  <data name="ServerLogin" xml:space="preserve"><value>Авторизация</value></data>
+  <data name="ServerNone" xml:space="preserve"><value>Без логина</value></data>
+  <data name="ServerOriginal" xml:space="preserve"><value>Оригинальный</value></data>
   <data name="ServerWhitelist" xml:space="preserve"><value>Только игроки из белого списка</value></data>
   <data name="ServerHardcore" xml:space="preserve"><value>Хардкор</value></data>
   <data name="ServerCommands" xml:space="preserve"><value>Разрешить командные блоки</value></data>
@@ -905,4 +907,26 @@
   <data name="ServerDone" xml:space="preserve"><value>Сервер создан</value></data>
   <data name="ServerFailed" xml:space="preserve"><value>Не удалось создать сервер</value></data>
   <data name="ServerExists" xml:space="preserve"><value>Сервер с таким именем уже существует. Выберите другую папку.</value></data>
+  <data name="CubicleGuest" xml:space="preserve"><value>Аккаунт не подключён</value></data>
+  <data name="CubicleIntro" xml:space="preserve"><value>Используйте логин и пароль Cubicle. Аккаунты Microsoft и Hako останутся подключены.</value></data>
+  <data name="CubicleStats" xml:space="preserve"><value>Cubicle не передаёт уровень и время игры.</value></data>
+  <data name="CubicleLogoutError" xml:space="preserve"><value>Не удалось подтвердить выход на сервере Cubicle.</value></data>
+  <data name="CubicleError" xml:space="preserve"><value>Не удалось получить данные Cubicle. Проверьте подключение и попробуйте снова.</value></data>
+  <data name="CubicleRejected" xml:space="preserve"><value>Cubicle отклонил запрос. Проверьте введённые данные.</value></data>
+  <data name="CubicleEnter" xml:space="preserve"><value>Войти в Cubicle</value></data>
+  <data name="CubicleTitle" xml:space="preserve"><value>Вход в Cubicle</value></data>
+  <data name="CubicleUsername" xml:space="preserve"><value>Имя пользователя</value></data>
+  <data name="CubiclePassword" xml:space="preserve"><value>Пароль</value></data>
+  <data name="CubicleEmail" xml:space="preserve"><value>Укажите адрес электронной почты</value></data>
+  <data name="CubicleCode" xml:space="preserve"><value>Код из письма</value></data>
+  <data name="CubicleResend" xml:space="preserve"><value>Отправить повторно</value></data>
+  <data name="CubicleSend" xml:space="preserve"><value>Отправить код</value></data>
+  <data name="CubicleVerify" xml:space="preserve"><value>Введите код, отправленный на почту.</value></data>
+  <data name="CubicleConfirm" xml:space="preserve"><value>Подтвердить</value></data>
+  <data name="CubicleServers" xml:space="preserve"><value>Серверы Cubicle</value></data>
+  <data name="CubicleRefresh" xml:space="preserve"><value>Обновить список серверов</value></data>
+  <data name="CubicleEmpty" xml:space="preserve"><value>Нет опубликованных серверов</value></data>
+  <data name="ServerNoneHint" xml:space="preserve"><value>Сервер не проверяет, кому принадлежит ник.</value></data>
+  <data name="ServerOriginalHint" xml:space="preserve"><value>Вход с официальным аккаунтом Minecraft.</value></data>
+  <data name="ServerCubicleHint" xml:space="preserve"><value>Для режима Session установится authlib-injector. Сервер проверит аккаунт Cubicle без проверки лицензии Minecraft.</value></data>
 </root>

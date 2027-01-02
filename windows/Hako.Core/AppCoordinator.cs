@@ -17,7 +17,9 @@ public enum LauncherScreen
     InstanceCreation,
     ModpackCatalog,
     ModpackCreation,
-    Settings
+    Settings,
+    CubicleLogin,
+    CubicleServers
 }
 
 public enum SettingsSection
@@ -383,6 +385,10 @@ public sealed class AppCoordinator : INotifyPropertyChanged
         }
     }
 
+    public void OpenCubicleLogin() => Screen = LauncherScreen.CubicleLogin;
+
+    public void OpenCubicleServers() => Screen = LauncherScreen.CubicleServers;
+
     public void OpenSettings(SettingsSection section = SettingsSection.General)
     {
         SelectedSettingsSection = section;
@@ -396,7 +402,7 @@ public sealed class AppCoordinator : INotifyPropertyChanged
     /// <summary>Archive activation opens the launcher as a guest only when neither provider is signed in.</summary>
     public void EnsureAvailableForRestoreActivation()
     {
-        if (!HasProviderSession && !IsGuest && Screen is not (LauncherScreen.Login or LauncherScreen.HakoLogin))
+        if (!HasProviderSession && !IsGuest && Screen is not (LauncherScreen.Login or LauncherScreen.CubicleLogin or LauncherScreen.HakoLogin))
         {
             ContinueWithoutAccount();
         }

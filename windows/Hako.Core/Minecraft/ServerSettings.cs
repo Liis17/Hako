@@ -5,11 +5,12 @@ using Hako.Core.Instances;
 namespace Hako.Core.Minecraft;
 
 internal enum ServerTarget { Windows, Linux, LinuxArm, Mac, MacIntel, Docker }
+internal enum ServerLogin { None, Original, Cubicle }
 internal enum ServerEngine { Mojang, Paper, Purpur }
 
 internal sealed record ServerSettings(ServerTarget Target, ServerEngine Engine, string Motd, int Memory,
     int Port, int Players, int ViewDistance, int SimulationDistance, string Mode, string Difficulty,
-    bool Pvp, bool Online, bool Whitelist, bool Hardcore, bool CommandBlocks, bool AcceptEula)
+    bool Pvp, ServerLogin Login, bool Whitelist, bool Hardcore, bool CommandBlocks, bool AcceptEula)
 {
     internal string Properties()
     {
@@ -35,7 +36,7 @@ internal sealed record ServerSettings(ServerTarget Target, ServerEngine Engine, 
             gamemode={Mode}
             difficulty={Difficulty}
             pvp={Flag(Pvp)}
-            online-mode={Flag(Online)}
+            online-mode={Flag(Login != ServerLogin.None)}
             white-list={Flag(Whitelist)}
             hardcore={Flag(Hardcore)}
             enable-command-block={Flag(CommandBlocks)}
@@ -111,6 +112,8 @@ internal sealed record ServerSettings(ServerTarget Target, ServerEngine Engine, 
             else
                 script.Append($"if [ ! -f .installed ]; then\n  {java} -jar installer.jar {install}\n  touch .installed\nfi\n");
         }
+        if (Login == ServerLogin.Cubicle)
+            args = "-javaagent:authlib-injector.jar=https://api.cubicle.fooxboy.net/identity/yggdrasil " + args;
         if (!windows) script.Append("exec ");
         script.Append($"{java} -Xmx{Memory}M {args} nogui\n");
         var text = script.ToString();
