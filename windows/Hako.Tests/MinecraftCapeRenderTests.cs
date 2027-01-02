@@ -29,7 +29,28 @@ public sealed class MinecraftCapeRenderTests
         }
     }
 
-    private static unsafe byte[] Render(MinecraftSkinTriangle[] triangles)
+    [TestMethod]
+    public void HatUnderside_FirstRowMeetsTheBackOfTheHead()
+    {
+        var layers = new MinecraftSkinTriangle[MinecraftSkinGeometry.TranslucentTriangleCapacity];
+        MinecraftSkinGeometry.BuildFrame(false, false, MathF.PI, -MathF.PI / 4, 0, false,
+            new MinecraftSkinTriangle[MinecraftSkinGeometry.OpaqueTriangleCapacity], layers, out _, out var count);
+        var pixels = new byte[64 * 96 * 4];
+        for (var y = 0; y < 8; y++)
+        for (var x = 48; x < 56; x++)
+        {
+            var offset = (y * 64 + x) * 4;
+            pixels[offset] = (byte)(10 + y);
+            pixels[offset + 3] = 255;
+        }
+
+        var image = Render(layers[..count], pixels);
+        // At 48 screen pixels per world unit, the underside spans rows 23..41.
+        Assert.AreEqual((byte)10, image[(24 * 96 + 48) * 4], "Back edge");
+        Assert.AreEqual((byte)17, image[(40 * 96 + 48) * 4], "Front edge");
+    }
+
+    private static unsafe byte[] Render(MinecraftSkinTriangle[] triangles, byte[]? atlasPixels = null)
     {
         D3D11.D3D11CreateDevice(null, DriverType.Warp, DeviceCreationFlags.None,
             new[] { FeatureLevel.Level_11_0 }, out ID3D11Device device, out ID3D11DeviceContext context).CheckError();
@@ -56,7 +77,7 @@ public sealed class MinecraftCapeRenderTests
             using var sampler = device.CreateSamplerState(SamplerDescription.PointClamp);
             using var atlas = device.CreateTexture2D(Format.R8G8B8A8_UNorm, 64, 96, bindFlags: BindFlags.ShaderResource);
             using var atlasView = device.CreateShaderResourceView(atlas);
-            var pixels = new byte[64 * 96 * 4];
+            var pixels = atlasPixels ?? new byte[64 * 96 * 4];
             for (var y = 64; y < 96; y++)
             for (var x = 0; x < 64; x++)
             {
