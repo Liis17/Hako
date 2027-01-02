@@ -862,4 +862,47 @@
   <data name="CatalogCategorymodels" xml:space="preserve"><value>Модели</value></data>
   <data name="CatalogCategoryenvironment" xml:space="preserve"><value>Окружение</value></data>
   <data name="CatalogCategoryfonts" xml:space="preserve"><value>Шрифты</value></data>
+  <data name="ServerCreate" xml:space="preserve"><value>Создать сервер</value></data>
+  <data name="ServerPrepare" xml:space="preserve"><value>Проверка ядер и модов</value></data>
+  <data name="ServerIcon" xml:space="preserve"><value>Выбрать иконку</value></data>
+  <data name="ServerIconError" xml:space="preserve"><value>Выберите изображение PNG или JPEG.</value></data>
+  <data name="ServerDescription" xml:space="preserve"><value>Описание в списке серверов</value></data>
+  <data name="ServerPlatform" xml:space="preserve"><value>Платформа запуска</value></data>
+  <data name="ServerEngine" xml:space="preserve"><value>Ядро сервера</value></data>
+  <data name="ServerMemory" xml:space="preserve"><value>Максимум памяти (МиБ)</value></data>
+  <data name="ServerPort" xml:space="preserve"><value>Порт сервера</value></data>
+  <data name="ServerPlayers" xml:space="preserve"><value>Максимум игроков</value></data>
+  <data name="ServerMode" xml:space="preserve"><value>Режим игры</value></data>
+  <data name="ServerDifficulty" xml:space="preserve"><value>Сложность</value></data>
+  <data name="Server_survival" xml:space="preserve"><value>Выживание</value></data>
+  <data name="Server_creative" xml:space="preserve"><value>Творческий</value></data>
+  <data name="Server_adventure" xml:space="preserve"><value>Приключение</value></data>
+  <data name="Server_spectator" xml:space="preserve"><value>Наблюдатель</value></data>
+  <data name="Server_peaceful" xml:space="preserve"><value>Мирная</value></data>
+  <data name="Server_easy" xml:space="preserve"><value>Лёгкая</value></data>
+  <data name="Server_normal" xml:space="preserve"><value>Нормальная</value></data>
+  <data name="Server_hard" xml:space="preserve"><value>Сложная</value></data>
+  <data name="ServerView" xml:space="preserve"><value>Дальность прорисовки (чанки)</value></data>
+  <data name="ServerSimulation" xml:space="preserve"><value>Дальность симуляции (чанки)</value></data>
+  <data name="ServerPvp" xml:space="preserve"><value>Бой между игроками</value></data>
+  <data name="ServerOnline" xml:space="preserve"><value>Проверять аккаунты игроков</value></data>
+  <data name="ServerWhitelist" xml:space="preserve"><value>Только игроки из белого списка</value></data>
+  <data name="ServerHardcore" xml:space="preserve"><value>Хардкор</value></data>
+  <data name="ServerCommands" xml:space="preserve"><value>Разрешить командные блоки</value></data>
+  <data name="ServerConfig" xml:space="preserve"><value>Копировать config и defaultconfigs. Проверьте их на наличие личных данных.</value></data>
+  <data name="ServerMods" xml:space="preserve"><value>Серверные моды</value></data>
+  <data name="ServerNoMods" xml:space="preserve"><value>Нет активных модов для сервера.</value></data>
+  <data name="ServerUnknown" xml:space="preserve"><value>Совместимость с сервером неизвестна. Выберите только проверенные моды.</value></data>
+  <data name="ServerEula" xml:space="preserve"><value>Я принимаю Minecraft EULA</value></data>
+  <data name="ServerEulaHint" xml:space="preserve"><value>Без принятия EULA сервер не запустится. Принять её можно позже в eula.txt.</value></data>
+  <data name="ServerChooseFolder" xml:space="preserve"><value>Выбрать папку</value></data>
+  <data name="ServerDocker" xml:space="preserve"><value>Docker загрузит образ при первом запуске. Данные сохранятся в папке data.</value></data>
+  <data name="ServerLocal" xml:space="preserve"><value>Hako скачает отдельную Java. При первом запуске может понадобиться интернет.</value></data>
+  <data name="ServerCreating" xml:space="preserve"><value>Создание сервера</value></data>
+  <data name="ServerCore" xml:space="preserve"><value>Загрузка ядра и загрузчика</value></data>
+  <data name="ServerJava" xml:space="preserve"><value>Установка Java</value></data>
+  <data name="ServerFiles" xml:space="preserve"><value>Сохранение настроек и файлов запуска</value></data>
+  <data name="ServerDone" xml:space="preserve"><value>Сервер создан</value></data>
+  <data name="ServerFailed" xml:space="preserve"><value>Не удалось создать сервер</value></data>
+  <data name="ServerExists" xml:space="preserve"><value>Сервер с таким именем уже существует. Выберите другую папку.</value></data>
 </root>

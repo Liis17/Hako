@@ -4,7 +4,7 @@ using Hako.Core.Instances;
 
 namespace Hako.Core.Minecraft;
 
-internal enum ServerTarget { Windows, Linux, Mac, Docker }
+internal enum ServerTarget { Windows, Linux, LinuxArm, Mac, MacIntel, Docker }
 internal enum ServerEngine { Mojang, Paper, Purpur }
 
 internal sealed record ServerSettings(ServerTarget Target, ServerEngine Engine, string Motd, int Memory,
@@ -72,8 +72,8 @@ internal sealed record ServerSettings(ServerTarget Target, ServerEngine Engine, 
         var java = Target switch
         {
             ServerTarget.Windows => @".\java\bin\java.exe",
-            ServerTarget.Mac => "./java/Contents/Home/bin/java",
-            ServerTarget.Linux => "./java/bin/java",
+            ServerTarget.Mac or ServerTarget.MacIntel => "./java/Contents/Home/bin/java",
+            ServerTarget.Linux or ServerTarget.LinuxArm => "./java/bin/java",
             _ => "java"
         };
         var script = new StringBuilder();

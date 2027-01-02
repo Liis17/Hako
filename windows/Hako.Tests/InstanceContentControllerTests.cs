@@ -15,6 +15,32 @@ namespace Hako.Tests;
 public sealed class InstanceContentControllerTests
 {
     [TestMethod]
+    public async Task ServerExportResolvesPackModsAndExcludesDisabledAndClientOnlyFiles()
+    {
+        await using var temporary = new TemporaryDirectory();
+        var (_, instance, root, content) = await CreateReadyInstanceAsync(temporary);
+        using var server = new ModrinthServer();
+        var mods = Directory.CreateDirectory(Path.Combine(root, "minecraft", "mods"));
+        foreach (var (id, side) in new[] { ("client01", "unsupported"), ("server01", "required"), ("either01", "optional") })
+        {
+            var bytes = Encoding.UTF8.GetBytes(id);
+            var name = id + ".jar";
+            server.AddProject(id, id, "mod", serverSide: side);
+            server.Recognize(Hash(bytes), server.AddVersion(id, id + "v", "1.0", "release", "2025-01-01T00:00:00Z",
+                ModrinthContentKind.Mod, [server.File(name, bytes)]));
+            await File.WriteAllBytesAsync(Path.Combine(mods.FullName, name), bytes);
+        }
+        await File.WriteAllTextAsync(Path.Combine(mods.FullName, "local.jar"), "local");
+        await File.WriteAllTextAsync(Path.Combine(mods.FullName, "off.jar.disabled"), "disabled");
+        using var modrinth = server.CreateModrinth(temporary.Paths);
+        using var http = new HttpClient();
+        var result = await new ServerExport(instance, root, http).ModsAsync(content, modrinth, default);
+        CollectionAssert.AreEquivalent(new[] { "server01.jar", "either01.jar" },
+            result.Where(m => m.Confirmed).Select(m => Path.GetFileName(m.Path)).ToArray());
+        Assert.AreEqual("local.jar", Path.GetFileName(result.Single(m => !m.Confirmed).Path));
+    }
+
+    [TestMethod]
     public async Task InstallWalksRequiredDependenciesBreadthFirstDeduplicatesCyclesAndResolvesVersionOnly()
     {
         await using var temporary = new TemporaryDirectory();

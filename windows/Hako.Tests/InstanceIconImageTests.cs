@@ -24,6 +24,11 @@ public sealed class InstanceIconImageTests
             Assert.AreEqual(BitmapDecoder.PngDecoderId, decoder.DecoderInformation.CodecId, name);
             Assert.AreEqual(256u, decoder.PixelWidth, name);
             Assert.AreEqual(256u, decoder.PixelHeight, name);
+
+            var serverIcon = await DecodeAsync(await Hako.InstanceIconImage.NormalizeAsync(path, 64));
+            Assert.AreEqual(BitmapDecoder.PngDecoderId, serverIcon.DecoderInformation.CodecId, name);
+            Assert.AreEqual(64u, serverIcon.PixelWidth, name);
+            Assert.AreEqual(64u, serverIcon.PixelHeight, name);
         }
     }
 

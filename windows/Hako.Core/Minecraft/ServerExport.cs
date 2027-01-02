@@ -81,7 +81,8 @@ internal sealed class ServerExport(GameInstance instance, string root, HttpClien
         var destination = Path.Combine(parent, name);
         var temp = ".hako-" + Guid.NewGuid().ToString("N");
         var stage = Path.Combine(parent, temp);
-        if (Path.GetRelativePath(root, parent) is var relative && !Path.IsPathRooted(relative)
+        var relative = Path.GetRelativePath(root, parent);
+        if (!Path.IsPathRooted(relative)
             && relative != ".." && !relative.StartsWith(@"..\", StringComparison.Ordinal)) throw new InvalidDataException();
         if (Directory.Exists(destination)) throw new IOException(destination);
         InstanceStorage.CreateDirectoryExclusiveAt(parent, temp);
@@ -89,11 +90,11 @@ internal sealed class ServerExport(GameInstance instance, string root, HttpClien
         {
             var data = settings.Target == ServerTarget.Docker ? Directory.CreateDirectory(Path.Combine(stage, "data")).FullName : stage;
             progress.Report(("ServerCore", 0));
-            await CoreAsync(data, alternative, token);
+            await CoreAsync(data, alternative, progress, token);
             if (settings.Target != ServerTarget.Docker)
             {
                 progress.Report(("ServerJava", 30));
-                await RuntimeAsync(stage, settings, token);
+                await RuntimeAsync(stage, settings, progress, token);
             }
             progress.Report(("ServerMods", 70));
             if (instance.ModLoader != InstanceModLoader.Vanilla)
@@ -125,6 +126,11 @@ internal sealed class ServerExport(GameInstance instance, string root, HttpClien
             Directory.Move(stage, destination);
             return destination;
         }
+        catch (OperationCanceledException exception) when (!token.IsCancellationRequested)
+        {
+            InstanceFileTree.DeleteOwnedDirectory(stage);
+            throw new TimeoutException("Server download timed out.", exception);
+        }
         catch
         {
             InstanceFileTree.DeleteOwnedDirectory(stage);
@@ -132,7 +138,7 @@ internal sealed class ServerExport(GameInstance instance, string root, HttpClien
         }
     }
 
-    private async Task CoreAsync(string data, ServerFile? alternative, CancellationToken token)
+    private async Task CoreAsync(string data, ServerFile? alternative, IProgress<(string, double)> progress, CancellationToken token)
     {
         var game = instance.VersionID;
         var loader = instance.EffectiveLoaderVersion;
@@ -140,7 +146,7 @@ internal sealed class ServerExport(GameInstance instance, string root, HttpClien
         {
             var url = LoaderCatalog.InstallerUrl(instance.ModLoader, game, loader!);
             var hash = (await http.GetStringAsync(url + ".sha1", token)).Trim().Split(' ')[0];
-            await Download(new(url, hash), Path.Combine(data, "installer.jar"), token);
+            await Download(new(url, hash), Path.Combine(data, "installer.jar"), token, value => progress.Report(("ServerCore", 29 * value)));
             return;
         }
         if (alternative == null)
@@ -151,7 +157,7 @@ internal sealed class ServerExport(GameInstance instance, string root, HttpClien
             MojangClient.ValidateDownload(server);
             alternative = new(server.Url, server.Sha1);
         }
-        await Download(alternative, Path.Combine(data, "server.jar"), token);
+        await Download(alternative, Path.Combine(data, "server.jar"), token, value => progress.Report(("ServerCore", 29 * value)));
         if (instance.ModLoader == InstanceModLoader.Fabric)
         {
             using var versions = await Metadata("https://meta.fabricmc.net/v2/versions/installer", token);
@@ -171,11 +177,13 @@ internal sealed class ServerExport(GameInstance instance, string root, HttpClien
         }
     }
 
-    private async Task RuntimeAsync(string stage, ServerSettings settings, CancellationToken token)
+    private async Task RuntimeAsync(string stage, ServerSettings settings, IProgress<(string, double)> progress, CancellationToken token)
     {
         var (os, arch) = settings.Target switch
         {
             ServerTarget.Mac => ("mac", "aarch64"),
+            ServerTarget.MacIntel => ("mac", "x64"),
+            ServerTarget.LinuxArm => ("linux", "aarch64"),
             ServerTarget.Linux => ("linux", "x64"),
             _ => ("windows", "x64")
         };
@@ -184,7 +192,8 @@ internal sealed class ServerExport(GameInstance instance, string root, HttpClien
         var package = metadata.RootElement[0].GetProperty("binary").GetProperty("package");
         var windows = settings.Target == ServerTarget.Windows;
         var archive = Path.Combine(stage, windows ? "java.zip" : "java.tar.gz");
-        await Download(new(Text(package, "link"), Text(package, "checksum")), archive, token);
+        await Download(new(Text(package, "link"), Text(package, "checksum")), archive, token,
+            value => progress.Report(("ServerJava", 30 + 35 * value)));
         if (!windows) return;
         var runtime = Directory.CreateDirectory(Path.Combine(stage, "runtime"));
         using (var zip = ZipFile.OpenRead(archive))
@@ -208,13 +217,28 @@ internal sealed class ServerExport(GameInstance instance, string root, HttpClien
     private async Task<JsonDocument> Metadata(string url, CancellationToken token) =>
         JsonDocument.Parse(await http.GetByteArrayAsync(url, token));
 
-    private async Task Download(ServerFile file, string path, CancellationToken token)
+    private async Task Download(ServerFile file, string path, CancellationToken token, Action<double>? report = null)
     {
         if (new Uri(file.Url).Scheme != Uri.UriSchemeHttps) throw new InvalidDataException();
         using var response = await http.GetAsync(file.Url, HttpCompletionOption.ResponseHeadersRead, token);
         response.EnsureSuccessStatusCode();
         await using var stream = File.Open(path, FileMode.CreateNew, FileAccess.ReadWrite);
-        await response.Content.CopyToAsync(stream, token);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        await using var input = await response.Content.ReadAsStreamAsync(token);
+        var buffer = new byte[81920];
+        var lastPercent = 0;
+        while (true)
+        {
+            timeout.CancelAfter(TimeSpan.FromSeconds(60));
+            var count = await input.ReadAsync(buffer, timeout.Token);
+            if (count == 0) break;
+            await stream.WriteAsync(buffer.AsMemory(0, count), token);
+            if (report == null || response.Content.Headers.ContentLength is not > 0) continue;
+            var percent = (int)(100 * stream.Position / response.Content.Headers.ContentLength.Value);
+            if (percent <= lastPercent) continue;
+            report(percent / 100d);
+            lastPercent = percent;
+        }
         if (file.Hash == null) return;
         stream.Position = 0;
         var hash = file.Hash.Length switch

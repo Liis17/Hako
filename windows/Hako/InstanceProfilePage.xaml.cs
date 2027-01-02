@@ -165,6 +165,7 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
         ResourcePacksFolderMenuItem.Text = HakoStrings.Get("InstanceFolderResourcePacks");
         WorldsFolderMenuItem.Text = HakoStrings.Get("InstanceFolderWorlds");
         ScreenshotsFolderMenuItem.Text = HakoStrings.Get("InstanceFolderScreenshots");
+        CreateServerMenuItem.Text = HakoStrings.Get("ServerCreate");
         ShareMenuItem.Text = HakoStrings.Get("PackShare");
         ShareIdMenuItem.Text = HakoStrings.Get("PackById");
         ShareFileMenuItem.Text = HakoStrings.Get("PackAsFile");
@@ -821,6 +822,7 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
         ModsFolderMenuItem.Visibility = _instance is { ModLoader: not InstanceModLoader.Vanilla } ? Visibility.Visible : Visibility.Collapsed;
         DuplicateMenuItem.IsEnabled = ready && blocked is null && !_busyOperation;
         BackupMenuItem.IsEnabled = ready && blocked is null && !_busyOperation;
+        CreateServerMenuItem.IsEnabled = BackupMenuItem.IsEnabled;
         ShareMenuItem.IsEnabled = BackupMenuItem.IsEnabled;
         BackupWithoutWorldsMenuItem.IsEnabled = BackupMenuItem.IsEnabled;
         ToolTipService.SetToolTip(DuplicateMenuItem, blocked is { } duplicateError ? HakoStrings.Get(duplicateError.ResourceKey()) : null);
@@ -877,6 +879,37 @@ public sealed partial class InstanceProfilePage : Page, INavigationGuard
             await InstanceContentView.OpenLocationAsync(folder);
         }
         catch (Exception) { await HakoDialogs.ShowErrorAsync(HakoStrings.Get("ContentOpenFailed")); }
+    }
+
+    private async void CreateServerMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_services is not { } services || Current() is not { } instance || _busyOperation) return;
+        _busyOperation = true;
+        RefreshSections(services, instance);
+        try
+        {
+            await FlushSettingsAsync();
+            await _saving;
+            if (!services.Store.TryBeginContent(instance.Id, out var lease, out var reason))
+            {
+                if (reason is { } error) await HakoDialogs.ShowErrorAsync(HakoStrings.Get(error.ResourceKey()));
+                return;
+            }
+            using (lease)
+            {
+                if (Current() is { State: InstanceInstallationState.Ready } ready)
+                    await ServerDialog.ShowAsync(services, ready);
+            }
+        }
+        catch (Exception exception)
+        {
+            await HakoDialogs.ShowErrorAsync(HakoStrings.Get("ServerFailed") + "\n" + InstanceText.Error(exception));
+        }
+        finally
+        {
+            _busyOperation = false;
+            Refresh();
+        }
     }
 
     private async void DuplicateMenuItem_Click(object sender, RoutedEventArgs e)
