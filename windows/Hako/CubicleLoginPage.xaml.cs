@@ -10,7 +10,7 @@ public sealed partial class CubicleLoginPage : Page
 {
     private readonly CancellationTokenSource _lifetime = new();
     private AppCoordinator _app = null!;
-    private CubicleChallenge? _challenge;
+    private Cubicle.PublicApi.EmailChallenge? _challenge;
 
     public CubicleLoginPage()
     {
@@ -39,16 +39,16 @@ public sealed partial class CubicleLoginPage : Page
 
     private void Back_Click(object sender, RoutedEventArgs e) => _app.OpenSettings(SettingsSection.Profile);
 
-    private async Task ShowCodeAsync(int seconds)
+    private async Task ShowCodeAsync(TimeSpan delay, string? email)
     {
         Email.Visibility = Visibility.Collapsed;
         Code.Visibility = Resend.Visibility = Visibility.Visible;
-        Hint.Text = Get("CubicleVerify") + " " + _challenge?.Email;
+        Hint.Text = Get("CubicleVerify") + " " + email;
         Submit.Content = Get("CubicleConfirm");
         Resend.IsEnabled = false;
         try
         {
-            await Task.Delay(TimeSpan.FromSeconds(seconds), _lifetime.Token);
+            await Task.Delay(delay, _lifetime.Token);
             Resend.IsEnabled = true;
         }
         catch (OperationCanceledException) { }
@@ -71,28 +71,28 @@ public sealed partial class CubicleLoginPage : Page
                 if (_challenge != null)
                 {
                     Username.Visibility = Secret.Visibility = Visibility.Collapsed;
-                    if (_challenge.Kind.EndsWith("EMAIL_MISSING", StringComparison.Ordinal))
+                    if (_challenge.IsEmailMissing)
                     {
                         Email.Visibility = Visibility.Visible;
                         Hint.Text = Get("CubicleEmail");
                         Submit.Content = Get("CubicleSend");
                     }
-                    else _ = ShowCodeAsync(_challenge.ResendAfterSeconds);
+                    else _ = ShowCodeAsync(_challenge.ResendAfter, _challenge.MaskedEmail);
                     return;
                 }
             }
             else if (resend || Email.Visibility == Visibility.Visible)
             {
-                var wait = await App.Cubicle.SendCodeAsync(_challenge.PendingToken, resend ? null : Email.Text.Trim(), token);
-                _ = ShowCodeAsync(wait);
+                var wait = await App.Cubicle.SendCodeAsync(resend ? null : Email.Text.Trim(), token);
+                _ = ShowCodeAsync(wait.ResendAfter, wait.MaskedEmail);
                 return;
             }
-            else await App.Cubicle.ConfirmAsync(_challenge.PendingToken, Code.Text.Trim(), token);
+            else await App.Cubicle.ConfirmAsync(Code.Text.Trim(), token);
             if (!token.IsCancellationRequested) _app.OpenSettings(SettingsSection.Profile);
         }
         catch (Exception ex)
         {
-            ErrorText.Text = Get(ex is HttpRequestException { StatusCode: System.Net.HttpStatusCode.BadRequest }
+            ErrorText.Text = Get(ex is Cubicle.PublicApi.CubicleApiException { StatusCode: Grpc.Core.StatusCode.FailedPrecondition or Grpc.Core.StatusCode.InvalidArgument }
                 ? "CubicleRejected" : "CubicleError");
             ErrorText.Visibility = Visibility.Visible;
         }

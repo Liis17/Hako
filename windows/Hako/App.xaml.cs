@@ -35,8 +35,7 @@ public partial class App : Application
 
     internal static ProfilePreviewOptions? LaunchOptions { get; set; }
     internal static CubicleClient Cubicle => _cubicle ??= new(
-        new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(25) },
-        LaunchPaths!.DataRoot);
+        LaunchPaths!.DataRoot, _services!.Updates.Coordinator.CurrentVersion.ToString(3));
     private static CubicleClient? _cubicle;
     internal static HakoPaths? LaunchPaths { get; set; }
     internal static string? PreviewRoot { get; set; }
@@ -385,6 +384,7 @@ public partial class App : Application
         }
 
         _services = null;
+        if (_cubicle != null) await _cubicle.DisposeAsync();
         services.Updates.Dispose();
         try { await services.Mcp.DisposeAsync(); } catch (Exception) { }
         services.App.Hako.Dispose();

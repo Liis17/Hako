@@ -1,67 +1,123 @@
+using System.Security.Cryptography;
+using System.Text;
+using Cubicle.Proto.Catalog;
+using Cubicle.Proto.Identity;
+using Cubicle.Proto.Profiles;
+using Google.Protobuf.WellKnownTypes;
+using Grpc.Core;
 using Hako.Core;
-using System.Net;
-using System.Text.Json;
 
 namespace Hako.Tests;
 
 [TestClass]
 public class CubicleTests
 {
-    private sealed class Api : HttpMessageHandler
+    private sealed class Api : CallInvoker
     {
-        internal readonly List<(string Path, string? Token)> Calls = [];
         internal bool RejectRefresh;
+        internal int Refreshes;
 
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        public override AsyncUnaryCall<TResponse> AsyncUnaryCall<TRequest, TResponse>(
+            Method<TRequest, TResponse> method, string? host, CallOptions options, TRequest request)
         {
-            var path = request.RequestUri!.AbsolutePath;
-            Calls.Add((path, request.Headers.TryGetValues("x-auth-token", out var values) ? values.Single() : null));
-            if (RejectRefresh && path.EndsWith("/refresh")) return new(HttpStatusCode.BadRequest);
-            if (path.EndsWith("/refresh"))
+            object Reply()
             {
-                using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(token));
-                Assert.AreEqual("refresh-a", body.RootElement.GetProperty("refreshToken").GetString());
+                if (request is RefreshTokenRequest refresh)
+                {
+                    Refreshes++;
+                    Assert.AreEqual("refresh-a", refresh.RefreshToken);
+                    if (RejectRefresh) throw new RpcException(new Status(StatusCode.Unauthenticated, "expired"));
+                    return Session();
+                }
+                return request switch
+                {
+                    LoginRequest => new AuthResponse { Challenge = new AuthChallenge
+                    {
+                        Kind = AuthChallengeKind.EmailMissing, PendingToken = "pending"
+                    } },
+                    SetPendingEmailRequest => new SendEmailVerificationResponse { ResendAfterSeconds = 60 },
+                    ConfirmEmailRequest => new ConfirmEmailResponse { Verified = true, Auth = Session() },
+                    LogoutRequest => new LogoutResponse(),
+                    Cubicle.Proto.Public.V1.Profiles.GetMyProfileRequest => new PlayerProfile
+                    {
+                        Header = new ProfileHeader { Username = "Player", Level = 8, AvatarUrl = "https://example.org/avatar" },
+                        Playtime = new ProfilePlaytime { TotalMinutes = 125 }
+                    },
+                    _ when typeof(TResponse) == typeof(ServerList) => new ServerList { Servers = { new Server { FullName = "Test" } } },
+                    _ => throw new AssertFailedException(method.FullName)
+                };
             }
-            var json = path switch
-            {
-                "/v1/auth/login" => """{"challenge":{"kind":"AUTH_CHALLENGE_KIND_EMAIL_MISSING","pendingToken":"pending"}}""",
-                "/v1/auth/email" => """{"resendAfterSeconds":60}""",
-                "/v1/auth/email/confirm" => """{"auth":{"accessToken":{"value":"access-a","expiresAt":"2000-01-01T00:00:00Z"},"refreshToken":{"value":"refresh-a","expiresAt":"2099-01-01T00:00:00Z"}}}""",
-                "/v1/auth/minecraft-session" => """{"username":"Player","uuid":"069a79f444e94726a5befca90e38aaf5"}""",
-                "/v1/auth/refresh" => """{"accessToken":{"value":"access-b","expiresAt":"2099-01-01T00:00:00Z"},"refreshToken":{"value":"refresh-b","expiresAt":"2099-01-01T00:00:00Z"}}""",
-                "/v1/auth/logout" => "{}",
-                "/v1/servers" => """{"servers":[{"fullName":"Test","mcVersion":"1.21","domain":"example.org","port":25565}]}""",
-                _ => throw new AssertFailedException(path)
-            };
-            return new() { Content = new StringContent(json) };
+
+            Task<TResponse> result;
+            try { result = Task.FromResult((TResponse)Reply()); }
+            catch (RpcException ex) { result = Task.FromException<TResponse>(ex); }
+            return new(result, Task.FromResult(new Metadata()), () => Status.DefaultSuccess, () => new Metadata(), () => { });
         }
+
+        private static AuthResponse Session() => new()
+        {
+            AccessToken = new Token { Value = "access-b", ExpiresAt = Timestamp.FromDateTime(DateTime.UtcNow.AddHours(1)) },
+            RefreshToken = new Token { Value = "refresh-b" }
+        };
+
+        public override TResponse BlockingUnaryCall<TRequest, TResponse>(Method<TRequest, TResponse> method, string? host, CallOptions options, TRequest request) => throw new NotSupportedException();
+        public override AsyncServerStreamingCall<TResponse> AsyncServerStreamingCall<TRequest, TResponse>(Method<TRequest, TResponse> method, string? host, CallOptions options, TRequest request) => throw new NotSupportedException();
+        public override AsyncClientStreamingCall<TRequest, TResponse> AsyncClientStreamingCall<TRequest, TResponse>(Method<TRequest, TResponse> method, string? host, CallOptions options) => throw new NotSupportedException();
+        public override AsyncDuplexStreamingCall<TRequest, TResponse> AsyncDuplexStreamingCall<TRequest, TResponse>(Method<TRequest, TResponse> method, string? host, CallOptions options) => throw new NotSupportedException();
+    }
+
+    [TestMethod]
+    public async Task ChallengeProfileAndLogoutUseSdkSession()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var api = new Api();
+            await using (var client = new CubicleClient(root.FullName, "1.17.0", () => api))
+            {
+                Assert.AreEqual("Test", (await client.ServersAsync(default)).Single().FullName);
+                var challenge = await client.LoginAsync("Player", "fixture", default);
+                Assert.IsTrue(challenge!.IsEmailMissing);
+                Assert.IsNull(await client.ProfileAsync());
+                var sent = await client.SendCodeAsync("test@example.org", default);
+                Assert.AreEqual(TimeSpan.FromMinutes(1), sent.ResendAfter);
+                await client.ConfirmAsync("123456", default);
+            }
+            await using var restored = new CubicleClient(root.FullName, "1.17.0", () => api);
+            var profile = await restored.ProfileAsync();
+            Assert.AreEqual("Player", profile!.Header.Username);
+            Assert.AreEqual(8, profile.Header.Level);
+            Assert.AreEqual(125L, profile.Playtime.TotalMinutes);
+            await restored.ProfileAsync(logout: true);
+            Assert.IsNull(await restored.ProfileAsync());
+            Assert.AreEqual(0, root.GetFiles().Length);
+        }
+        finally { root.Delete(true); }
     }
 
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public async Task ChallengeSessionRefreshAndLogout(bool reject)
+    public async Task MigratesLegacyDeviceAndRotatesOrClearsTokens(bool reject)
     {
         var root = Directory.CreateTempSubdirectory();
         try
         {
+            const string legacy = """
+                {"accessToken":{"value":"access-a","expiresAt":"2000-01-01T00:00:00Z"},
+                 "refreshToken":{"value":"refresh-a","expiresAt":"2099-01-01T00:00:00Z"},
+                 "username":"Player","uuid":"069a79f444e94726a5befca90e38aaf5","device":"original-device"}
+                """;
+            var encrypted = ProtectedData.Protect(Encoding.UTF8.GetBytes(legacy), "Hako.Cubicle.v1"u8.ToArray(), DataProtectionScope.CurrentUser);
+            await File.WriteAllBytesAsync(Path.Combine(root.FullName, "cubicle-session.dat"), encrypted);
             var api = new Api { RejectRefresh = reject };
-            using var http = new HttpClient(api);
-            var client = new CubicleClient(http, root.FullName);
-            var challenge = await client.LoginAsync("Player", "fixture", default);
-            Assert.IsNull(await client.ProfileAsync());
-            Assert.AreEqual(60, await client.SendCodeAsync(challenge!.PendingToken, "test@example.org", default));
-            await client.ConfirmAsync(challenge.PendingToken, "123456", default);
-            Assert.AreEqual("pending", api.Calls[2].Token);
-            Assert.AreEqual("access-a", api.Calls[3].Token);
-            var restored = new CubicleClient(http, root.FullName);
-            Assert.AreEqual(reject ? null : "Player", await restored.ProfileAsync());
-            Assert.AreEqual("Test", (await restored.ServersAsync(default))!.Servers!.Single().FullName);
-            Assert.IsNull(api.Calls.Last().Token);
-            await restored.ProfileAsync(logout: true);
-            if (!reject) Assert.AreEqual(("/v1/auth/logout", "access-b"), api.Calls.Last());
-            Assert.IsNull(await client.ProfileAsync());
-            Assert.AreEqual(0, root.GetFiles().Length);
+            await using var client = new CubicleClient(root.FullName, "1.17.0", () => api);
+            Assert.AreEqual(reject ? null : "Player", (await client.ProfileAsync())?.Header.Username);
+            Assert.AreEqual(1, api.Refreshes);
+            var store = new CubicleTokenStore(root.FullName);
+            await store.OpenAsync();
+            Assert.AreEqual(reject ? null : "refresh-b", (await store.LoadAsync())?.RefreshToken);
+            if (!reject) Assert.AreEqual("original-device", store.Device);
         }
         finally { root.Delete(true); }
     }

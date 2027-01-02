@@ -294,6 +294,7 @@ package identity выполняет `DeploymentManager.Initialize`. Unpackaged-�
 | Технология | Роль | Источник |
 |------------|------|----------|
 | .NET 10 | Платформа: `net10.0-windows10.0.19041.0` для `Hako`, `net10.0` для `Hako.Core`, `net10.0-windows10.0.17763.0` для тестов | `windows/Hako/Hako.csproj`, `windows/Hako.Core/Hako.Core.csproj`, `windows/Hako.Tests/Hako.Tests.csproj` |
+| Cubicle.PublicApi 1.1.0 | Вход Cubicle, профиль и витрина через gRPC | `windows/Hako.Core/CubicleClient.cs` |
 | WinUI 3, Windows App SDK 2.5.1 (`Microsoft.WindowsAppSDK`), `Microsoft.Windows.SDK.BuildTools` 10.0.28000.2705 | Окна и страницы, `AppInstance`, MSIX-инструменты | `windows/Hako/Hako.csproj` |
 | Vortice.Direct3D11, Vortice.D3DCompiler | D3D11 renderer и компиляция встроенного HLSL для skin preview | `windows/Hako/Hako.csproj`, `windows/Hako/Graphics/` |
 | `System.Security.Cryptography.ProtectedData` 8.0.0 | DPAPI: `ProtectedData.Protect` и `Unprotect` | `windows/Hako.Core/Hako.Core.csproj` |

@@ -909,7 +909,7 @@
   <data name="ServerExists" xml:space="preserve"><value>Сервер с таким именем уже существует. Выберите другую папку.</value></data>
   <data name="CubicleGuest" xml:space="preserve"><value>Аккаунт не подключён</value></data>
   <data name="CubicleIntro" xml:space="preserve"><value>Используйте логин и пароль Cubicle. Аккаунты Microsoft и Hako останутся подключены.</value></data>
-  <data name="CubicleStats" xml:space="preserve"><value>Cubicle не передаёт уровень и время игры.</value></data>
+  <data name="CubicleLevel" xml:space="preserve"><value>Уровень {0}</value></data>
   <data name="CubicleLogoutError" xml:space="preserve"><value>Не удалось подтвердить выход на сервере Cubicle.</value></data>
   <data name="CubicleError" xml:space="preserve"><value>Не удалось получить данные Cubicle. Проверьте подключение и попробуйте снова.</value></data>
   <data name="CubicleRejected" xml:space="preserve"><value>Cubicle отклонил запрос. Проверьте введённые данные.</value></data>
