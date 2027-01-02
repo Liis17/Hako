@@ -7,6 +7,28 @@ namespace Hako.Tests;
 public sealed class MinecraftSkinGeometryTests
 {
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AllBodyFacesFollowTheSkinAtlasOrientation(bool slim)
+    {
+        var frame = BuildFrame(slim, hasCape: false);
+        foreach (var layer in new[] { frame.Opaque[..frame.OpaqueCount], frame.Translucent[..frame.TranslucentCount] })
+        {
+            foreach (var triangle in layer)
+            {
+                var vertices = new[] { triangle.A, triangle.B, triangle.C };
+                var horizontal = vertices.MaxBy(v => v.UV.X).Position - vertices.MinBy(v => v.UV.X).Position;
+                var down = vertices.MaxBy(v => v.UV.Y).Position - vertices.MinBy(v => v.UV.Y).Position;
+                var normal = Vector3.Cross(triangle.B.Position - triangle.A.Position, triangle.C.Position - triangle.A.Position);
+                var expectedDown = normal.Y == 0 ? -Vector3.UnitY : Vector3.UnitZ;
+                Assert.IsTrue(Vector3.Dot(down, expectedDown) > 0, $"Incorrect V at {triangle.A.UV}");
+                var expectedRight = normal.Y == 0 ? Vector3.Cross(Vector3.UnitY, normal) : Vector3.UnitX;
+                Assert.IsTrue(Vector3.Dot(horizontal, expectedRight) > 0, $"Incorrect U at {triangle.A.UV}");
+            }
+        }
+    }
+
+    [TestMethod]
     public void BuildFrame_UsesMinecraftFrontFaceUvLayoutAndExpectedTriangleCounts()
     {
         var frame = BuildFrame(slim: false, hasCape: false);

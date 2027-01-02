@@ -200,6 +200,9 @@ public static class MinecraftSkinGeometry
         var right = (uv.X + uv.Z - UvInset) / TextureWidth;
         var top = (uv.Y + textureYOffset + UvInset) / AtlasHeight;
         var bottom = (uv.Y + textureYOffset + uv.W - UvInset) / AtlasHeight;
+        // Both horizontal faces start at the back of the skin atlas layout.
+        // The underside has opposite winding, so its first two vertices are at the back.
+        if (face == 5) (top, bottom) = (bottom, top);
         // The turned cape keeps the lighting of the side it ends up on.
         var shade = cube.Shade(cube.PartIndex == 6 ? face switch { 0 => 1, 1 => 0, 2 => 3, 3 => 2, _ => face } : face);
         result[0] = TransformVertex(p0, left, bottom, shade, cube, rootRotation, capeRotation, limbRotations);
