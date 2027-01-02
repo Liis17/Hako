@@ -237,6 +237,7 @@ public sealed partial class MainWindow : Window
     private void ShowScreen()
     {
         var screen = _coordinator.Screen;
+        AppTitleBar.IsBackButtonVisible = screen is LauncherScreen.Login or LauncherScreen.HakoLogin or LauncherScreen.CubicleLogin;
         UpdateNoticeVisibility();
         if (screen is LauncherScreen.Builds or LauncherScreen.Instance or LauncherScreen.InstanceCreation
             or LauncherScreen.ModpackCatalog or LauncherScreen.ModpackCreation or LauncherScreen.CubicleServers or LauncherScreen.Settings)
@@ -360,6 +361,23 @@ public sealed partial class MainWindow : Window
     {
         if (visible) AppTitleBar.Content = search;
         else if (AppTitleBar.Content == search) AppTitleBar.Content = null;
+    }
+
+    private void AppTitleBar_BackRequested(TitleBar sender, object args)
+    {
+        if (!FlowFrame.IsEnabled) return;
+        switch (_coordinator.Screen)
+        {
+            case LauncherScreen.Login:
+                _coordinator.BackFromSignIn();
+                break;
+            case LauncherScreen.HakoLogin:
+                _coordinator.BackFromHakoSignIn();
+                break;
+            case LauncherScreen.CubicleLogin:
+                _coordinator.OpenSettings(SettingsSection.Profile);
+                break;
+        }
     }
 
     private void AppTitleBar_PaneToggleRequested(TitleBar sender, object args) =>

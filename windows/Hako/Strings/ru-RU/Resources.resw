@@ -31,7 +31,6 @@
   <data name="HakoAuthFreshLoginTitle" xml:space="preserve"><value>Нужен новый вход</value></data>
   <data name="HakoAuthFreshLoginDetails" xml:space="preserve"><value>Ответ на одноразовый обмен мог потеряться после подтверждения. Старый сеанс может оставаться активным в Telegram. Войдите в существующий аккаунт Hako по имени Telegram и подтвердите новый запрос; повторно использовать старый запрос нельзя.</value></data>
   <data name="HakoAuthFreshLoginButton" xml:space="preserve"><value>Начать новый вход</value></data>
-  <data name="BackButton" xml:space="preserve"><value>Назад</value></data>
   <data name="LoginInstructions" xml:space="preserve"><value>Введите код на странице Microsoft, чтобы войти в Xbox.</value></data>
   <data name="RequestingCode" xml:space="preserve"><value>Получаем код…</value></data>
   <data name="WaitingForCode" xml:space="preserve"><value>Откройте страницу Microsoft и введите этот код.</value></data>

@@ -49,7 +49,6 @@ public sealed partial class LoginPage : Page
 
     private void RefreshStrings()
     {
-        BackButton.Content = HakoStrings.Get("BackButton");
         LoginTitle.Text = HakoStrings.Get("LoginTitle");
         LoginInstructions.Text = HakoStrings.Get("LoginInstructions");
         RequestingText.Text = HakoStrings.Get("RequestingCode");
@@ -84,11 +83,6 @@ public sealed partial class LoginPage : Page
         {
             LoginNotice.Message = HakoStrings.Get(_noticeKey);
         }
-    }
-
-    private void BackButton_Click(object sender, RoutedEventArgs e)
-    {
-        _coordinator?.BackFromSignIn();
     }
 
     private async void OpenVerificationButton_Click(object sender, RoutedEventArgs e)

@@ -15,7 +15,6 @@ public sealed partial class CubicleLoginPage : Page
     public CubicleLoginPage()
     {
         InitializeComponent();
-        Back.Content = Get("BackButton");
         Heading.Text = Get("CubicleTitle");
         Hint.Text = Get("CubicleIntro");
         Username.PlaceholderText = Get("CubicleUsername");
@@ -36,8 +35,6 @@ public sealed partial class CubicleLoginPage : Page
         Secret.Password = Code.Text = "";
         _challenge = null;
     }
-
-    private void Back_Click(object sender, RoutedEventArgs e) => _app.OpenSettings(SettingsSection.Profile);
 
     private async Task ShowCodeAsync(TimeSpan delay, string? email)
     {

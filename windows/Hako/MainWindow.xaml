@@ -16,7 +16,8 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <TitleBar x:Name="AppTitleBar" Title="Hako" IsPaneToggleButtonVisible="False" PaneToggleRequested="AppTitleBar_PaneToggleRequested">
+        <TitleBar x:Name="AppTitleBar" Title="Hako" IsPaneToggleButtonVisible="False" PaneToggleRequested="AppTitleBar_PaneToggleRequested"
+                  BackRequested="AppTitleBar_BackRequested">
             <TitleBar.Resources>
                 <x:Double x:Key="TitleBarCompactHeight">32</x:Double>
                 <x:Double x:Key="TitleBarExpandedHeight">40</x:Double>
