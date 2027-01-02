@@ -204,7 +204,7 @@ macOS собирается после тестов на раннере GitHub `x
 и публикует его в релизе `macos-vX.Y.Z` ([[App/Updates]]). Ad-hoc подпись меняется с каждой сборкой, поэтому после
 обновления macOS может снова спросить доступ к записи токенов в Keychain.
 
-Windows собирается на `windows-2025` с .NET 8/MSBuild для x64 и ARM64; каждая архитектура получает self-contained MSIX.
+Windows собирается на `windows-2025` с .NET 10/MSBuild для x64 и ARM64; каждая архитектура получает self-contained MSIX.
 Релиз подписывается SHA-256 и RFC 3161 timestamp сертификатом из секретов `WINDOWS_SIGNING_PFX_BASE64` и
 `WINDOWS_SIGNING_PFX_PASSWORD` (пустой пароль допустим). PFX и импортированный закрытый ключ удаляются после сборки;
 в релиз прикладываются обе архитектуры, публичный `Hako.cer` и нужные runtime-зависимости. В конце описания каждого Windows-релиза workflow добавляет инструкцию импорта `Hako.cer` из того же релиза в «Локальный компьютер → Доверенные лица» через мастер сертификатов или PowerShell от имени администратора.
@@ -293,7 +293,8 @@ package identity выполняет `DeploymentManager.Initialize`. Unpackaged-�
 
 | Технология | Роль | Источник |
 |------------|------|----------|
-| .NET 8 | Платформа: `net8.0-windows10.0.19041.0` для `Hako`, `net8.0` для `Hako.Core`, `net8.0-windows10.0.17763.0` для тестов | `windows/Hako/Hako.csproj`, `windows/Hako.Core/Hako.Core.csproj`, `windows/Hako.Tests/Hako.Tests.csproj` |
+| .NET 10 | Платформа: `net10.0-windows10.0.19041.0` для `Hako`, `net10.0` для `Hako.Core`, `net10.0-windows10.0.17763.0` для тестов | `windows/Hako/Hako.csproj`, `windows/Hako.Core/Hako.Core.csproj`, `windows/Hako.Tests/Hako.Tests.csproj` |
+| Cubicle.PublicApi 1.1.0 | Вход Cubicle, профиль и витрина через gRPC | `windows/Hako.Core/CubicleClient.cs` |
 | WinUI 3, Windows App SDK 2.5.1 (`Microsoft.WindowsAppSDK`), `Microsoft.Windows.SDK.BuildTools` 10.0.28000.2705 | Окна и страницы, `AppInstance`, MSIX-инструменты | `windows/Hako/Hako.csproj` |
 | Vortice.Direct3D11, Vortice.D3DCompiler | D3D11 renderer и компиляция встроенного HLSL для skin preview | `windows/Hako/Hako.csproj`, `windows/Hako/Graphics/` |
 | `System.Security.Cryptography.ProtectedData` 8.0.0 | DPAPI: `ProtectedData.Protect` и `Unprotect` | `windows/Hako.Core/Hako.Core.csproj` |
@@ -403,7 +404,7 @@ dotnet test windows/Hako.Tests/Hako.Tests.csproj -c Debug
 
 - Хранение аккаунта через DPAPI и файлы, а не через `ApplicationData`: `ApplicationData.Current` падает
   в unpackaged-запуске (причина из плана пользователя). Подробности — [[Data/Persistence#Windows-клиент]].
-- JSON через source generation (`HakoJsonContext`): при `PublishTrimmed` в .NET 8 рефлексия отключена
+- JSON через source generation (`HakoJsonContext`): при `PublishTrimmed` в .NET 10 рефлексия отключена
   (причина из плана пользователя).
 - Один экземпляр приложения, сохранение аккаунта между запусками, вход без аккаунта
   (`ContinueWithoutAccount`, не сохраняется между запусками) и профиль внутри раздела «Настройки» — решения пользователя.

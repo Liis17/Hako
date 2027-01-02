@@ -28,13 +28,12 @@ public sealed partial class CubicleServersPage : Page
         Status.Text = "";
         try
         {
-            var result = await App.Cubicle.ServersAsync(_lifetime.Token);
-            var servers = result?.Servers ?? [];
+            var servers = await App.Cubicle.ServersAsync(_lifetime.Token);
             Servers.ItemsSource = servers.Select(server => new CubicleRow(server.FullName,
                 $"Minecraft {server.McVersion}   ·   {server.Domain}:{server.Port}",
                 Uri.TryCreate(server.Media?.Icon?.FileUrl, UriKind.Absolute, out var uri) && uri.Scheme == "https"
                     ? new BitmapImage(uri) { DecodePixelWidth = 112 } : null)).ToArray();
-            if (servers.Length == 0) Status.Text = HakoStrings.Get("CubicleEmpty");
+            if (servers.Count == 0) Status.Text = HakoStrings.Get("CubicleEmpty");
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception)

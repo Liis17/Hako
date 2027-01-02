@@ -909,7 +909,7 @@ Hako</value></data>
   <data name="ServerExists" xml:space="preserve"><value>A server with this name already exists. Choose another folder.</value></data>
   <data name="CubicleGuest" xml:space="preserve"><value>Not signed in</value></data>
   <data name="CubicleIntro" xml:space="preserve"><value>Use your Cubicle credentials. Your Microsoft and Hako accounts will stay connected.</value></data>
-  <data name="CubicleStats" xml:space="preserve"><value>Level and playtime are unavailable from Cubicle.</value></data>
+  <data name="CubicleLevel" xml:space="preserve"><value>Level {0}</value></data>
   <data name="CubicleLogoutError" xml:space="preserve"><value>Could not confirm sign-out with Cubicle.</value></data>
   <data name="CubicleError" xml:space="preserve"><value>Could not load Cubicle data. Check your connection and try again.</value></data>
   <data name="CubicleRejected" xml:space="preserve"><value>Cubicle rejected the request. Check your details.</value></data>

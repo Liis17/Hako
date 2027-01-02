@@ -122,6 +122,7 @@ public sealed partial class SettingsPage : Page, INavigationGuard
         UnsubscribeLanguageChanges();
         CharacterEditor.Close();
         if (_skinPreviewService is not null) _skinPreviewService.AppearanceChanged -= SkinAppearanceChanged;
+        _cubicleRequest?.Cancel();
         _screenVisible = false;
         SkinView.SetEligible(false);
         SkinView.HeadImageReady -= SkinView_HeadImageReady;
@@ -213,15 +214,30 @@ public sealed partial class SettingsPage : Page, INavigationGuard
         UpdateSkinVisibility();
     }
 
+    private int? _cubicleLevel;
+    private long? _cubicleMinutes;
     private bool _cubicleSignedIn;
+    private CancellationTokenSource? _cubicleRequest;
     private string? _cubicleError;
 
     internal async Task LoadCubicleAsync(bool logout = false)
     {
+        _cubicleRequest?.Cancel();
+        using var request = new CancellationTokenSource();
+        _cubicleRequest = logout ? null : request;
         CubicleAction.IsEnabled = false;
+        CubicleAvatar.ProfilePicture = null;
+        _cubicleLevel = null;
+        _cubicleMinutes = null;
         try
         {
-            var name = await App.Cubicle.ProfileAsync(logout);
+            var profile = await App.Cubicle.ProfileAsync(logout, request.Token);
+            if (request.IsCancellationRequested) return;
+            var name = profile?.Header?.Username;
+            _cubicleLevel = profile?.Header?.Level;
+            _cubicleMinutes = profile?.Playtime?.TotalMinutes;
+            if (Uri.TryCreate(profile?.Header?.AvatarUrl, UriKind.Absolute, out var avatar) && avatar.Scheme == "https")
+                CubicleAvatar.ProfilePicture = new BitmapImage(avatar) { DecodePixelWidth = 128 };
             _cubicleSignedIn = name != null;
             CubicleAvatar.DisplayName = name ?? "";
             CubicleName.Text = name ?? "";
@@ -229,9 +245,14 @@ public sealed partial class SettingsPage : Page, INavigationGuard
         }
         catch (Exception)
         {
+            if (request.IsCancellationRequested) return;
             _cubicleSignedIn = !logout;
             _cubicleError = logout ? "CubicleLogoutError" : "CubicleError";
             CubicleAvatar.DisplayName = "";
+        }
+        finally
+        {
+            if (_cubicleRequest == request) _cubicleRequest = null;
         }
         RefreshCubicleStrings();
         CubicleAction.IsEnabled = true;
@@ -240,7 +261,12 @@ public sealed partial class SettingsPage : Page, INavigationGuard
     private void RefreshCubicleStrings()
     {
         if (_cubicleError != null || !_cubicleSignedIn) CubicleName.Text = HakoStrings.Get(_cubicleError ?? "CubicleGuest");
-        CubicleDetails.Text = _cubicleError == null ? HakoStrings.Get(_cubicleSignedIn ? "CubicleStats" : "CubicleIntro") : "";
+        CubicleDetails.Text = _cubicleError != null ? "" : _cubicleLevel is { } level
+            ? string.Format(HakoStrings.Get("CubicleLevel"), level)
+            : HakoStrings.Get("CubicleIntro");
+        if (_cubicleMinutes is { } minutes)
+            CubicleDetails.Text += "  ·  " + PlaytimeFormatter.Format(minutes * 60d,
+                _coordinator?.Language ?? AppLanguages.Default, HakoStrings.Get);
         CubicleAction.Content = HakoStrings.Get(_cubicleSignedIn ? "LogoutButton" : "CubicleEnter");
         CubicleAction.Style = (Style)Application.Current.Resources[_cubicleSignedIn ? "DefaultButtonStyle" : "AccentButtonStyle"];
     }

@@ -28,7 +28,8 @@ public sealed class JavaLaunchValidationTests
     public async Task FakeJavaTimeoutIsReportedAndRemovedJavaOptionsAreNotPassedToProbe()
     {
         using var temporary = new TemporaryDirectory();
-        var script = CreateJavaScript(temporary.Root, "@echo off\n:again\ngoto again\n");
+        // Keep cmd busy without repeatedly reopening the batch file during termination.
+        var script = CreateJavaScript(temporary.Root, "@echo off\nfor /L %%i in (1,0,2) do @rem wait\n");
         var probe = new ScriptJavaProbe();
         var validation = new JavaLaunchValidation(probe);
 
@@ -76,7 +77,6 @@ public sealed class JavaLaunchValidationTests
                 StartInfo = new ProcessStartInfo
                 {
                     FileName = commandInterpreter,
-                    WorkingDirectory = Path.GetDirectoryName(executable)!,
                     UseShellExecute = false,
                     CreateNoWindow = true,
                     RedirectStandardOutput = true,
@@ -117,6 +117,7 @@ public sealed class JavaLaunchValidationTests
                     await process.WaitForExitAsync();
                 }
 
+                await Task.WhenAll(stdout, stderr);
                 if (cancellationToken.IsCancellationRequested)
                 {
                     throw;

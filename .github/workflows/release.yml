@@ -92,7 +92,7 @@ jobs:
       - uses: actions/checkout@v4
 
       # aka.ms redirects .NET downloads to a broken origin (HTTP 409); rely on the
-      # .NET 8 SDK shipped with the runner image instead of setup-dotnet.
+      # .NET 10 SDK shipped with the runner image instead of setup-dotnet.
       - uses: microsoft/setup-msbuild@v3
         with:
           msbuild-architecture: x64
@@ -136,8 +136,8 @@ jobs:
             $thumbprint = $certificate.Thumbprint
             Set-Content -LiteralPath $thumbprintPath -Value $thumbprint -NoNewline
 
-            $sdkLine = dotnet --list-sdks | Where-Object { $_ -match '^8\.0\.' } | Select-Object -Last 1
-            if (-not $sdkLine) { throw 'No .NET 8 SDK found on the runner image.' }
+            $sdkLine = dotnet --list-sdks | Where-Object { $_ -match '^10\.0\.' } | Select-Object -Last 1
+            if (-not $sdkLine) { throw 'No .NET 10 SDK found on the runner image.' }
             $sdkVersion = ($sdkLine -split '\s+', 2)[0]
             $env:MSBuildSDKsPath = Join-Path $env:ProgramFiles "dotnet\sdk\$sdkVersion\Sdks"
             $env:MSBuildEnableWorkloadResolver = 'false'
