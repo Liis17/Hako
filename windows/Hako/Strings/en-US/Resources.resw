@@ -862,4 +862,47 @@ Hako</value></data>
   <data name="CatalogCategorymodels" xml:space="preserve"><value>Models</value></data>
   <data name="CatalogCategoryenvironment" xml:space="preserve"><value>Environment</value></data>
   <data name="CatalogCategoryfonts" xml:space="preserve"><value>Fonts</value></data>
+  <data name="ServerCreate" xml:space="preserve"><value>Create server</value></data>
+  <data name="ServerPrepare" xml:space="preserve"><value>Checking engines and mods</value></data>
+  <data name="ServerIcon" xml:space="preserve"><value>Choose icon</value></data>
+  <data name="ServerIconError" xml:space="preserve"><value>Choose a PNG or JPEG image.</value></data>
+  <data name="ServerDescription" xml:space="preserve"><value>Server list description</value></data>
+  <data name="ServerPlatform" xml:space="preserve"><value>Target platform</value></data>
+  <data name="ServerEngine" xml:space="preserve"><value>Server engine</value></data>
+  <data name="ServerMemory" xml:space="preserve"><value>Maximum memory (MiB)</value></data>
+  <data name="ServerPort" xml:space="preserve"><value>Server port</value></data>
+  <data name="ServerPlayers" xml:space="preserve"><value>Player limit</value></data>
+  <data name="ServerMode" xml:space="preserve"><value>Game mode</value></data>
+  <data name="ServerDifficulty" xml:space="preserve"><value>Difficulty</value></data>
+  <data name="Server_survival" xml:space="preserve"><value>Survival</value></data>
+  <data name="Server_creative" xml:space="preserve"><value>Creative</value></data>
+  <data name="Server_adventure" xml:space="preserve"><value>Adventure</value></data>
+  <data name="Server_spectator" xml:space="preserve"><value>Spectator</value></data>
+  <data name="Server_peaceful" xml:space="preserve"><value>Peaceful</value></data>
+  <data name="Server_easy" xml:space="preserve"><value>Easy</value></data>
+  <data name="Server_normal" xml:space="preserve"><value>Normal</value></data>
+  <data name="Server_hard" xml:space="preserve"><value>Hard</value></data>
+  <data name="ServerView" xml:space="preserve"><value>View distance (chunks)</value></data>
+  <data name="ServerSimulation" xml:space="preserve"><value>Simulation distance (chunks)</value></data>
+  <data name="ServerPvp" xml:space="preserve"><value>Player versus player</value></data>
+  <data name="ServerOnline" xml:space="preserve"><value>Verify player accounts</value></data>
+  <data name="ServerWhitelist" xml:space="preserve"><value>Allowlisted players only</value></data>
+  <data name="ServerHardcore" xml:space="preserve"><value>Hardcore</value></data>
+  <data name="ServerCommands" xml:space="preserve"><value>Enable command blocks</value></data>
+  <data name="ServerConfig" xml:space="preserve"><value>Copy config and defaultconfigs. Check them for personal data.</value></data>
+  <data name="ServerMods" xml:space="preserve"><value>Server mods</value></data>
+  <data name="ServerNoMods" xml:space="preserve"><value>No active server mods.</value></data>
+  <data name="ServerUnknown" xml:space="preserve"><value>Server compatibility unknown. Select only mods you have verified.</value></data>
+  <data name="ServerEula" xml:space="preserve"><value>I accept the Minecraft EULA</value></data>
+  <data name="ServerEulaHint" xml:space="preserve"><value>The server requires EULA acceptance. You can accept it later in eula.txt.</value></data>
+  <data name="ServerChooseFolder" xml:space="preserve"><value>Choose folder</value></data>
+  <data name="ServerDocker" xml:space="preserve"><value>Docker will pull the image on first start. Files persist in the data folder.</value></data>
+  <data name="ServerLocal" xml:space="preserve"><value>Hako will download a private Java runtime. First start may require internet access.</value></data>
+  <data name="ServerCreating" xml:space="preserve"><value>Creating server</value></data>
+  <data name="ServerCore" xml:space="preserve"><value>Downloading engine and loader</value></data>
+  <data name="ServerJava" xml:space="preserve"><value>Installing Java</value></data>
+  <data name="ServerFiles" xml:space="preserve"><value>Saving settings and launch files</value></data>
+  <data name="ServerDone" xml:space="preserve"><value>Server created</value></data>
+  <data name="ServerFailed" xml:space="preserve"><value>Could not create server</value></data>
+  <data name="ServerExists" xml:space="preserve"><value>A server with this name already exists. Choose another folder.</value></data>
 </root>

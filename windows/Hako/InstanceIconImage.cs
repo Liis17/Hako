@@ -4,13 +4,13 @@ using Windows.Storage.Streams;
 
 namespace Hako;
 
-/// <summary>Turns a PNG or JPEG into the 256×256 PNG stored as a build's icon.png, cropped to a centered square as on macOS.</summary>
+/// <summary>Crops a PNG or JPEG to a square PNG for a build (256 px) or server (64 px).</summary>
 internal static class InstanceIconImage
 {
-    private const int Side = 256;
+    private const int DefaultSide = 256;
     private const long MaximumSourceBytes = 64L * 1024 * 1024;
 
-    public static async Task<byte[]> NormalizeAsync(string path)
+    public static async Task<byte[]> NormalizeAsync(string path, uint side = DefaultSide)
     {
         var source = await Task.Run(() =>
         {
@@ -23,10 +23,12 @@ internal static class InstanceIconImage
             return File.ReadAllBytes(path);
         });
 
-        return await NormalizeAsync(source);
+        return await NormalizeAsync(source, side);
     }
 
-    public static async Task<byte[]> NormalizeAsync(byte[] source)
+    public static Task<byte[]> NormalizeAsync(byte[] source) => NormalizeAsync(source, DefaultSide);
+
+    private static async Task<byte[]> NormalizeAsync(byte[] source, uint side)
     {
         if (source.Length == 0 || source.LongLength > MaximumSourceBytes)
         {
@@ -50,10 +52,10 @@ internal static class InstanceIconImage
             throw new InvalidDataException("The picture has no pixels.");
         }
 
-        // Scale the shorter side to 256 and crop the centre, like CGImage cropping on macOS.
-        var scale = (double)Side / Math.Min(width, height);
-        var scaledWidth = Math.Max(Side, (uint)Math.Round(width * scale));
-        var scaledHeight = Math.Max(Side, (uint)Math.Round(height * scale));
+        // Scale the shorter side and crop the centre, like CGImage cropping on macOS.
+        var scale = (double)side / Math.Min(width, height);
+        var scaledWidth = Math.Max(side, (uint)Math.Round(width * scale));
+        var scaledHeight = Math.Max(side, (uint)Math.Round(height * scale));
         var transform = new BitmapTransform
         {
             ScaledWidth = scaledWidth,
@@ -61,10 +63,10 @@ internal static class InstanceIconImage
             InterpolationMode = BitmapInterpolationMode.Fant,
             Bounds = new BitmapBounds
             {
-                X = (scaledWidth - Side) / 2,
-                Y = (scaledHeight - Side) / 2,
-                Width = Side,
-                Height = Side
+                X = (scaledWidth - side) / 2,
+                Y = (scaledHeight - side) / 2,
+                Width = side,
+                Height = side
             }
         };
         var pixels = await decoder.GetPixelDataAsync(
@@ -76,7 +78,7 @@ internal static class InstanceIconImage
 
         using var output = new InMemoryRandomAccessStream();
         var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, output);
-        encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, Side, Side, 96, 96, pixels.DetachPixelData());
+        encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, side, side, 96, 96, pixels.DetachPixelData());
         await encoder.FlushAsync();
 
         var result = new byte[output.Size];
