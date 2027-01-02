@@ -32,7 +32,7 @@ CurseForge пока не поддерживается.
 | Платформа | Технологии | Требования | Проект |
 |-----------|------------|------------|--------|
 | macOS | SwiftUI, SwiftData | macOS 27.0+, Xcode 27 | `macos/Hako/Hako.xcodeproj` |
-| Windows | WinUI 3, .NET 8 | Windows 10 1809+ | `windows/Hako/Hako.csproj` |
+| Windows | WinUI 3, .NET 10 | Windows 10 1809+ | `windows/Hako/Hako.csproj` |
 
 Платформы развиваются и выпускаются независимо: релизы помечаются тегами `macos-vX.Y.Z` и `windows-vX.Y.Z`.
 
