@@ -69,6 +69,14 @@ internal static class ServerDialog
         var pvp = Check("ServerPvp", true);
         var login = Choice("ServerLogin", [Get("ServerNone"), Get("ServerOriginal"), "Cubicle"]);
         login.SelectedIndex = (int)ServerLogin.Original;
+        var loginHint = Label(Get("ServerOriginalHint"));
+        panel.Children.Add(loginHint);
+        login.SelectionChanged += (_, _) => loginHint.Text = Get((ServerLogin)login.SelectedIndex switch
+        {
+            ServerLogin.None => "ServerNoneHint",
+            ServerLogin.Cubicle => "ServerCubicleHint",
+            _ => "ServerOriginalHint"
+        });
         var whitelist = Check("ServerWhitelist");
         var hardcore = Check("ServerHardcore");
         var commands = Check("ServerCommands");

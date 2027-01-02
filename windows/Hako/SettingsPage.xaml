@@ -356,6 +356,19 @@
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
+                            <Border Padding="16" CornerRadius="12" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                                <StackPanel Spacing="12">
+                                    <Grid ColumnDefinitions="72,*" ColumnSpacing="12">
+                                        <PersonPicture x:Name="CubicleAvatar" Width="64" Height="64" />
+                                        <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                                            <TextBlock Text="Cubicle" FontSize="18" FontWeight="SemiBold" />
+                                            <TextBlock x:Name="CubicleName" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                            <TextBlock x:Name="CubicleDetails" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <Button x:Name="CubicleAction" IsEnabled="False" Click="CubicleAction_Click" />
+                                </StackPanel>
+                            </Border>
                         </local:TilePanel>
                     </StackPanel>
                 </Grid>

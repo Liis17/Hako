@@ -239,8 +239,14 @@ public sealed partial class MainWindow : Window
         var screen = _coordinator.Screen;
         UpdateNoticeVisibility();
         if (screen is LauncherScreen.Builds or LauncherScreen.Instance or LauncherScreen.InstanceCreation
-            or LauncherScreen.ModpackCatalog or LauncherScreen.ModpackCreation or LauncherScreen.Settings)
+            or LauncherScreen.ModpackCatalog or LauncherScreen.ModpackCreation or LauncherScreen.CubicleServers or LauncherScreen.Settings)
         {
+            if (FlowFrame.Content is CubicleLoginPage login)
+            {
+                login.CloseForm();
+                FlowFrame.Content = null;
+                if (ShellFrame.Content is SettingsPage settings) _ = settings.LoadCubicleAsync();
+            }
             FlowFrame.Visibility = Visibility.Collapsed;
             RootNavigation.Visibility = Visibility.Visible;
             AppTitleBar.IsPaneToggleButtonVisible = true;
@@ -273,6 +279,9 @@ public sealed partial class MainWindow : Window
                 case LauncherScreen.ModpackCreation when ShellFrame.Content is not ModpackCreationPage:
                     ShellFrame.Navigate(typeof(ModpackCreationPage), new ModpackCreationContext(_services, _pendingModpack));
                     break;
+                case LauncherScreen.CubicleServers when ShellFrame.Content is not CubicleServersPage:
+                    ShellFrame.Navigate(typeof(CubicleServersPage));
+                    break;
                 case LauncherScreen.Settings when ShellFrame.Content is not SettingsPage:
                     ShellFrame.Navigate(
                         typeof(SettingsPage),
@@ -298,6 +307,7 @@ public sealed partial class MainWindow : Window
         var page = screen switch
         {
             LauncherScreen.Login => typeof(LoginPage),
+            LauncherScreen.CubicleLogin => typeof(CubicleLoginPage),
             LauncherScreen.HakoLogin => typeof(HakoLoginPage),
             LauncherScreen.Welcome => typeof(WelcomePage),
             _ => typeof(LoadingPage)
@@ -308,7 +318,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Collapses a closed notice: its margin would otherwise leave a gap under the title bar.</summary>
     private void UpdateNoticeVisibility() =>
         AppUpdateNotice.Visibility = AppUpdateNotice.IsOpen
-            && _coordinator.Screen is not (LauncherScreen.Loading or LauncherScreen.Welcome or LauncherScreen.Login or LauncherScreen.HakoLogin)
+            && _coordinator.Screen is not (LauncherScreen.Loading or LauncherScreen.Welcome or LauncherScreen.Login or LauncherScreen.CubicleLogin or LauncherScreen.HakoLogin)
             ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>Applies the saved colour theme; follows Windows unless one was chosen in settings.</summary>
@@ -363,6 +373,7 @@ public sealed partial class MainWindow : Window
             LauncherScreen.Builds => BuildsNavigationItem,
             LauncherScreen.Instance when _coordinator.SelectedInstanceId is { } id => _instanceItems.GetValueOrDefault(id),
             LauncherScreen.InstanceCreation or LauncherScreen.ModpackCatalog or LauncherScreen.ModpackCreation => CreateNavigationItem,
+            LauncherScreen.CubicleServers => CubicleNavigationItem,
             LauncherScreen.Settings => _coordinator.SelectedSettingsSection == SettingsSection.Profile
                 ? AccountNavigationItem
                 : SettingsNavigationItem,
@@ -486,6 +497,7 @@ public sealed partial class MainWindow : Window
         Action? action = tag switch
         {
             "Builds" => _coordinator.OpenBuilds,
+            "Cubicle" => () => _coordinator.OpenCubicleServers(),
             "Settings" => () => _coordinator.OpenSettings(),
             "Account" => () => _coordinator.OpenSettings(SettingsSection.Profile),
             Guid id => () => _coordinator.OpenInstance(id),

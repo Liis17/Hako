@@ -907,4 +907,26 @@ Hako</value></data>
   <data name="ServerDone" xml:space="preserve"><value>Server created</value></data>
   <data name="ServerFailed" xml:space="preserve"><value>Could not create server</value></data>
   <data name="ServerExists" xml:space="preserve"><value>A server with this name already exists. Choose another folder.</value></data>
+  <data name="CubicleGuest" xml:space="preserve"><value>Not signed in</value></data>
+  <data name="CubicleIntro" xml:space="preserve"><value>Use your Cubicle credentials. Your Microsoft and Hako accounts will stay connected.</value></data>
+  <data name="CubicleStats" xml:space="preserve"><value>Level and playtime are unavailable from Cubicle.</value></data>
+  <data name="CubicleLogoutError" xml:space="preserve"><value>Could not confirm sign-out with Cubicle.</value></data>
+  <data name="CubicleError" xml:space="preserve"><value>Could not load Cubicle data. Check your connection and try again.</value></data>
+  <data name="CubicleRejected" xml:space="preserve"><value>Cubicle rejected the request. Check your details.</value></data>
+  <data name="CubicleEnter" xml:space="preserve"><value>Sign in to Cubicle</value></data>
+  <data name="CubicleTitle" xml:space="preserve"><value>Sign in to Cubicle</value></data>
+  <data name="CubicleUsername" xml:space="preserve"><value>Username</value></data>
+  <data name="CubiclePassword" xml:space="preserve"><value>Password</value></data>
+  <data name="CubicleEmail" xml:space="preserve"><value>Enter your email address</value></data>
+  <data name="CubicleCode" xml:space="preserve"><value>Email code</value></data>
+  <data name="CubicleResend" xml:space="preserve"><value>Resend code</value></data>
+  <data name="CubicleSend" xml:space="preserve"><value>Send code</value></data>
+  <data name="CubicleVerify" xml:space="preserve"><value>Enter the code sent to your email.</value></data>
+  <data name="CubicleConfirm" xml:space="preserve"><value>Confirm</value></data>
+  <data name="CubicleServers" xml:space="preserve"><value>Cubicle servers</value></data>
+  <data name="CubicleRefresh" xml:space="preserve"><value>Refresh server list</value></data>
+  <data name="CubicleEmpty" xml:space="preserve"><value>No published servers</value></data>
+  <data name="ServerNoneHint" xml:space="preserve"><value>The server does not verify who owns a username.</value></data>
+  <data name="ServerOriginalHint" xml:space="preserve"><value>Requires an official Minecraft account.</value></data>
+  <data name="ServerCubicleHint" xml:space="preserve"><value>Installs authlib-injector for Session mode. The server verifies the Cubicle account without checking Minecraft ownership.</value></data>
 </root>
