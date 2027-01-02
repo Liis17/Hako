@@ -598,6 +598,9 @@ Minecraft из каталога Mojang, список с иконками, стр
 `windows/Hako.Core/Minecraft/ServerSettings.cs` формирует `server.properties` и запуск. Windows x64 получает распакованную
 Temurin и `start.cmd`. Linux и macOS (x64/ARM64) распаковывают архив Java при первом `sh start.sh`.
 Docker использует `docker compose up`, образ Eclipse Temurin и каталог `./data`, подключённый к `/server`.
+По умолчанию используется оригинальная проверка Minecraft. «Без логина» отключает online-mode.
+Cubicle сохраняет online-mode, но проверяет аккаунты Cubicle. Экспорт скачивает authlib-injector с проверкой
+SHA-256 в каталог сервера и подключает его только к игровой JVM, включая Docker.
 Forge, NeoForge и Quilt завершают установку при первом запуске. Для загрузки зависимостей нужен интернет.
 
 ### Скриншоты сборки Windows

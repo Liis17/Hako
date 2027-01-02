@@ -885,7 +885,9 @@
   <data name="ServerView" xml:space="preserve"><value>Дальность прорисовки (чанки)</value></data>
   <data name="ServerSimulation" xml:space="preserve"><value>Дальность симуляции (чанки)</value></data>
   <data name="ServerPvp" xml:space="preserve"><value>Бой между игроками</value></data>
-  <data name="ServerOnline" xml:space="preserve"><value>Проверять аккаунты игроков</value></data>
+  <data name="ServerLogin" xml:space="preserve"><value>Авторизация</value></data>
+  <data name="ServerNone" xml:space="preserve"><value>Без логина</value></data>
+  <data name="ServerOriginal" xml:space="preserve"><value>Оригинальный</value></data>
   <data name="ServerWhitelist" xml:space="preserve"><value>Только игроки из белого списка</value></data>
   <data name="ServerHardcore" xml:space="preserve"><value>Хардкор</value></data>
   <data name="ServerCommands" xml:space="preserve"><value>Разрешить командные блоки</value></data>
