@@ -74,7 +74,6 @@ public sealed partial class HakoLoginPage : Page
 
     private void RefreshStrings()
     {
-        BackButton.Content = HakoStrings.Get("BackButton");
         LoginTitle.Text = HakoStrings.Get("HakoAuthTitle");
         LoginInstructions.Text = HakoStrings.Get("HakoAuthInstructions");
         UsernameBox.PlaceholderText = HakoStrings.Get("HakoAuthUsernamePlaceholder");
@@ -143,11 +142,6 @@ public sealed partial class HakoLoginPage : Page
         var remaining = _coordinator.Hako.PendingTimeRemaining;
         PendingCountdown.Text = string.Format(HakoStrings.Get("HakoAuthPendingCountdown"),
             (int)remaining.TotalMinutes, remaining.Seconds);
-    }
-
-    private void BackButton_Click(object sender, RoutedEventArgs e)
-    {
-        _coordinator?.BackFromHakoSignIn();
     }
 
     private void LoginButton_Click(object sender, RoutedEventArgs e) => StartLogin(UsernameBox.Text);

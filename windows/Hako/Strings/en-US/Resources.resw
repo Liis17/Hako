@@ -31,7 +31,6 @@ Hako</value></data>
   <data name="HakoAuthFreshLoginTitle" xml:space="preserve"><value>A new sign-in is required</value></data>
   <data name="HakoAuthFreshLoginDetails" xml:space="preserve"><value>The one-time exchange response may have been lost after approval. The old server session may still be active in Telegram. Sign in to your existing Hako account with its Telegram username and approve a new request; the old request can't be reused.</value></data>
   <data name="HakoAuthFreshLoginButton" xml:space="preserve"><value>Start a new sign-in</value></data>
-  <data name="BackButton" xml:space="preserve"><value>Back</value></data>
   <data name="LoginInstructions" xml:space="preserve"><value>Enter the code on the Microsoft page to sign in to Xbox.</value></data>
   <data name="RequestingCode" xml:space="preserve"><value>Getting a code…</value></data>
   <data name="WaitingForCode" xml:space="preserve"><value>Open the Microsoft page and enter this code.</value></data>

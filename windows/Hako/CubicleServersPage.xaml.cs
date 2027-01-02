@@ -30,7 +30,7 @@ public sealed partial class CubicleServersPage : Page
         {
             var servers = await App.Cubicle.ServersAsync(_lifetime.Token);
             Servers.ItemsSource = servers.Select(server => new CubicleRow(server.FullName,
-                $"Minecraft {server.McVersion}   ·   {server.Domain}:{server.Port}",
+                $"Minecraft {server.McVersion}", $"{server.Domain}:{server.Port}",
                 Uri.TryCreate(server.Media?.Icon?.FileUrl, UriKind.Absolute, out var uri) && uri.Scheme == "https"
                     ? new BitmapImage(uri) { DecodePixelWidth = 112 } : null)).ToArray();
             if (servers.Count == 0) Status.Text = HakoStrings.Get("CubicleEmpty");
@@ -49,7 +49,4 @@ public sealed partial class CubicleServersPage : Page
     }
 }
 
-public sealed record CubicleRow(string Name, string Details, BitmapImage? Icon)
-{
-    public override string ToString() => Name;
-}
+public sealed record CubicleRow(string Name, string Version, string Address, BitmapImage? Icon);

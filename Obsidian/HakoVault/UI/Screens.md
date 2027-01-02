@@ -79,7 +79,8 @@ Microsoft. При успехе токены сохраняются в `TokenKeyc
 `LauncherScreen` из `AppCoordinator.Screen` (`windows/Hako.Core/AppCoordinator.cs`). Фон окна — системный
 `DesktopAcrylicBackdrop` в `windows/Hako/MainWindow.xaml`; «Основные → Фон окна» переключает его на `MicaBackdrop`
 (`MainWindow.ApplySavedBackdrop` после загрузки настроек и при смене). WinUI `TitleBar` высотой 40 показывает Hako и кнопку
-раскрытия панели навигации; экраны и `NavigationView` расположены под заголовком. Содержимое `NavigationView` лежит на непрозрачной
+раскрытия панели навигации. На экранах входа Microsoft, Hako и Cubicle слева в заголовке появляется штатная стрелка возврата.
+Экраны и `NavigationView` расположены под заголовком. Содержимое `NavigationView` лежит на непрозрачной
 подложке (`NavigationViewContentBackground`, свои цвета для светлой, тёмной и контрастной темы), чтобы текст читался поверх полупрозрачного фона.
 
 «Основные → Тема» выбирает тему Windows, светлую или тёмную (`AppTheme`, `MainWindow.ApplySavedTheme`): она задаётся
